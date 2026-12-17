@@ -1,0 +1,3 @@
+[submodule "psyq-recomp"]
+	path = psyq-recomp
+	url = ../psyq-recomp.git

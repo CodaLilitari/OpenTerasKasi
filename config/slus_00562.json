@@ -1,0 +1,5 @@
+{
+  "comment": "Recompiler settings for SLUS_005.62 (US). roots: function starts the analysis misses; overrides: guest functions answered by native code in src/. Addresses are the game's own; nothing here is game data.",
+  "roots": [],
+  "overrides": {}
+}

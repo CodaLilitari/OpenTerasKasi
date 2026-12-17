@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Recompile SLUS_005.62, build the headless runner, and run it.
+
+    python -B tools/build_headless.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi (Track 01).bin" --run
+
+1. checks the executable against data/disc-us.json (the US disc's SLUS_005.62);
+2. recompiles it with psyq-recomp into generated/slus_00562/ (never committed: it is derived
+   from the game), using config/slus_00562.json;
+3. compiles the generated C, psyq-recomp's runtime and src/ into build/motk-headless;
+4. with --run, runs it with the stack SYSTEM.CNF names, writing build/report.txt and, with
+   --trace, every BIOS call and register access.
+
+Needs Python 3.10+ and a C11 compiler: gcc or clang. Without --cc or $CC the script takes the
+first of gcc and clang that compiles C11, then LLVM's default install on Windows.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RUNTIME_SOURCES = ["cpu.c", "memory.c", "bios.c", "gte.c", "time.c", "irq.c", "timers.c", "gpu.c", "dma.c",
+                   "cdrom.c", "spu.c", "sio0.c", "mdec.c", "fiber.c", "card.c", "libetc.c", "libcd.c", "libcd_direct.c",
+                   "libgte.c", "libgpu.c", "libgpu_direct.c", "libpad.c", "libmcrd.c", "libpress.c", "libspu.c",
+                   "headless.c"]
+
+
+def toolkit() -> Path:
+    for candidate in (ROOT / "psyq-recomp", ROOT.parent / "psyq-recomp"):
+        if (candidate / "recomp" / "psxrecomp.py").exists():
+            return candidate
+    raise SystemExit("psyq-recomp not found: run `git submodule update --init`, or put it next to OpenTerasKasi")
+
+
+def find_cc() -> str | None:
+    """$CC, else the first of gcc and clang that compiles C11, else LLVM's default install on Windows."""
+    if os.environ.get("CC"):
+        return os.environ["CC"]
+    candidates = [shutil.which("gcc"), shutil.which("clang")]
+    if platform.system() == "Windows":
+        candidates.append(r"C:\Program Files\LLVM\bin\clang.exe")
+    with tempfile.TemporaryDirectory() as tmp:
+        probe = Path(tmp) / "probe.c"
+        probe.write_text("#include <stdint.h>\n#include <string.h>\nint main(void) { uint32_t x = 0; return (int)x; }\n")
+        for cc in candidates:
+            if cc and Path(cc).exists():
+                result = subprocess.run([cc, "-std=c11", "-c", str(probe), "-o", str(Path(tmp) / "probe.o")],
+                                        capture_output=True)
+                if result.returncode == 0:
+                    return cc
+    return None
+
+
+def compile_one(cc: str, flags: list[str], source: Path, obj: Path, newest_header: float) -> str | None:
+    if obj.exists() and obj.stat().st_mtime >= max(source.stat().st_mtime, newest_header):
+        return None
+    result = subprocess.run([cc, *flags, "-c", str(source), "-o", str(obj)], capture_output=True, text=True)
+    if result.returncode:
+        return f"error: {source.name}:\n{result.stderr}"
+    if result.stderr.strip() and "-w" not in flags:
+        return f"warning: {source.name}:\n{result.stderr}"
+    return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--exe", required=True, help="the boot executable extracted from your disc (SLUS_005.62)")
+    parser.add_argument("--disc", help="your disc's Track 01 .bin (raw 2352-byte sectors) for --run")
+    parser.add_argument("--input", help="with --run: buttons for the pad in slot 1, by frame")
+    parser.add_argument("--cc", help="the C compiler (default: $CC, else gcc or clang, whichever compiles C11)")
+    parser.add_argument("--opt", default="-O1", help="optimisation for the generated C (default -O1)")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    parser.add_argument("--run", action="store_true", help="run it after building")
+    parser.add_argument("--trace", help="with --run: write every BIOS call and register access here")
+    parser.add_argument("--waits", type=int, default=0, help="with --run: waits to log and run past before stopping")
+    parser.add_argument("--budget", type=int, default=0, help="with --run: stop after this many cycles")
+    parser.add_argument("--frames", type=int, default=0, help="with --run: stop after this many frames")
+    parser.add_argument("--frame", help="with --run: write the display area as a binary PPM here when the run ends")
+    parser.add_argument("--sound", help="with --run: write the SPU mix as a WAV here while the run goes")
+    parser.add_argument("--ram", help="with --run: write the 2 MB of guest RAM here when the run ends")
+    parser.add_argument("--watch", help="with --run: log RAM words per frame (FILE:ADDR[,ADDR...])")
+    parser.add_argument("--card", help="with --run: memory card image for slot 1 (created formatted if missing)")
+    parser.add_argument("--card2", help="with --run: memory card image for slot 2")
+    parser.add_argument("--disable-device", help="with --run: comma-separated device models to switch off")
+    parser.add_argument("--instant-cd", action="store_true", help="with --run: skip drive latency on non-streaming direct-disc CD reads")
+    parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
+    args = parser.parse_args(argv)
+
+    disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
+    exe = Path(args.exe)
+    digest = hashlib.sha256(exe.read_bytes()).hexdigest()
+    if digest != disc["boot"]["sha256"] and not args.force:
+        raise SystemExit(f"{exe}: sha256 {digest} is not the US boot executable "
+                         f"({disc['boot']['sha256']}); use --force to build anyway")
+    kit = toolkit()
+    generated = ROOT / "generated" / "slus_00562"
+    config = ROOT / "config" / "slus_00562.json"
+    build = ROOT / "build"
+    objects_dir = build / "obj"
+    objects_dir.mkdir(parents=True, exist_ok=True)
+
+    recompile = [sys.executable, "-B", str(kit / "recomp" / "psxrecomp.py"), str(exe), "--out", str(generated),
+                 "--config", str(config)]
+    sys.stdout.flush()
+    subprocess.run(recompile, check=True)
+
+    cc = args.cc or find_cc()
+    if not cc:
+        raise SystemExit("no C11 compiler found: install gcc or clang, or give --cc")
+    flags = ["-std=c11", "-fwrapv", "-fno-strict-aliasing", "-g", "-I", str(kit / "runtime"), "-I", str(generated)]
+    if platform.system() == "Windows":
+        flags.append("-D_CRT_SECURE_NO_WARNINGS")
+    jobs = [(source, objects_dir / f"gen_{source.stem}.o", flags + [args.opt, "-w"])
+            for source in sorted([*generated.glob("recomp_*.c"), *generated.glob("ovl_*.c")])]
+    jobs += [(kit / "runtime" / name, objects_dir / f"rt_{Path(name).stem}.o", flags + ["-O2", "-Wall"])
+             for name in RUNTIME_SOURCES]
+    jobs += [(source, objects_dir / f"src_{source.stem}.o", flags + ["-O2", "-Wall"])
+             for source in sorted((ROOT / "src").glob("*.c"))]
+    headers = [*(kit / "runtime").glob("*.h"), *generated.glob("*.h")]
+    newest_header = max(h.stat().st_mtime for h in headers)
+    with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
+        messages = [m for m in pool.map(lambda j: compile_one(cc, j[2], j[0], j[1], newest_header), jobs) if m]
+    if messages:
+        print("\n".join(messages), file=sys.stderr, flush=True)
+    if any(m.startswith("error:") for m in messages):
+        return 1
+    binary = build / ("motk-headless.exe" if platform.system() == "Windows" else "motk-headless")
+    link = [cc, *[str(obj) for _, obj, _ in jobs], "-o", str(binary)]
+    if platform.system() == "Linux":
+        link.append("-rdynamic")
+    subprocess.run(link, check=True)
+    print(f"built {binary.relative_to(ROOT)} from {len(jobs)} sources with {cc}", flush=True)
+    if not args.run:
+        return 0
+
+    stack = (disc.get("system_cnf") or {}).get("STACK") or f"{int(disc['boot']['s_addr'], 16) - 0xF0:08x}"
+    report = build / "report.txt"
+    command = [str(binary), str(exe), "--stack", "0x" + stack, "--report",
+               str(report), "--waits", str(args.waits)]
+    if args.trace:
+        command += ["--trace", args.trace]
+    if args.budget:
+        command += ["--budget", str(args.budget)]
+    if args.frames:
+        command += ["--frames", str(args.frames)]
+    if args.frame:
+        command += ["--frame", args.frame]
+    if args.sound:
+        command += ["--sound", args.sound]
+    if args.ram:
+        command += ["--ram", args.ram]
+    if args.watch:
+        command += ["--watch", args.watch]
+    if args.card:
+        command += ["--card", args.card]
+    if args.card2:
+        command += ["--card2", args.card2]
+    if args.disable_device:
+        command += ["--disable-device", args.disable_device]
+    if args.instant_cd:
+        command += ["--instant-cd"]
+    if args.disc:
+        command += ["--disc", args.disc]
+    if args.input:
+        command += ["--input", args.input]
+    result = subprocess.run(command)
+    print(f"report: {report.relative_to(ROOT)}", flush=True)
+    return 0 if result.returncode in (1, 2, 5, 6) else result.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())
