@@ -2,13 +2,14 @@
 
 ## Pick up here (17 December 2026)
 
-OpenTerasKasi has reached **full device-free live 3D gameplay with Red Book CD-DA soundtrack** (`psyq-recomp` `c2c28c5`):
+OpenTerasKasi has reached **full device-free live 3D gameplay, Red Book CD-DA soundtrack, GUI Setup/Asset Extractor, and deterministic 2-player Online Multiplayer** (`psyq-recomp` `6e0c9f5`):
 
 - **18 fighter overlays recompiled:** all 9 fighters × 2 slots (`hs_a/b`..`dv_a/b`) catalogued in [data/overlays-us.tsv](../data/overlays-us.tsv), sliced and SHA-256-verified from `/FILE.WFF` at build time, with 24 overlay-called main roots in `config/slus_00562.json`.
 - **Red Book CD-DA audio working:** `psyq-recomp`'s multi-track CUE parser and 75 Hz CD-DA sector feeder mix Tracks 02–17 at 44.1 kHz into the SPU alongside SFX and XA movie audio.
 - **All six hardware device models switched off (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`):** 62 PSY-Q library entry points replaced natively across `src/libetc_glue.c`, `src/libcd_direct_glue.c`, `src/libgpu_direct_glue.c`, `src/libpress_glue.c`, and `src/libspu_glue.c`. Only IRQ (`I_STAT`/`I_MASK`) and root-counter timer registers remain.
 - **Four pinned deterministic runs passing (`tools/check_runs.py`):** `fmv-220` (512×128 24-bit LucasArts FMV + XA sound), `title-550` (title screen), `charselect-850` (Arcade Mode Han Solo + green 3D hologram), and `fight-2200` (live 3D Bespin fight Han Solo vs. Chewbacca, 556,262 polygons, 65 SPU voices, 1,552 CD-DA sectors + WAV hash).
-- **SDL3 + Vulkan/D3D12 player building cleanly:** `tools/build_play.py` builds `build/motk-play` against system SDL3 (`3.4.2`) with `gpu_hw.c`.
+- **Deterministic 2-player Online Multiplayer (`docs/online.md`):** Direct P2P UDP (`--host` / `--join`), NAT-friendly UDP Relay & Lobby Directory (`tools/lobby_server.py`, UDP `7847`), LAN discovery (`UDP 7846`), and integrated GUI Lobby Browser (`tools/gui.py`), verified live by `tools/check_online.py` across 1,780 frames of Han Solo vs. Boba Fett (59/59 bit-identical 30-frame fingerprints, 0 desyncs, byte-identical final frames over both Direct UDP and Relay with `PSX_NET_LAG=25:5`).
+- **SDL3 + Vulkan/D3D12 player building cleanly:** `tools/build_play.py` builds `build/motk-play` against SDL3 with `gpu_hw.c`, `png_io.c`, and `net.c`.
 
 ## Open threads, in order
 

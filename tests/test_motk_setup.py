@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import csv
 import json
+import socket
 import socketserver
+import struct
 import sys
 import tempfile
 import threading
@@ -14,7 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import check_online  # noqa: E402
 import gui  # noqa: E402
+import lobby_server  # noqa: E402
 
 
 class SetupMetadataTest(unittest.TestCase):
@@ -53,7 +57,10 @@ class SetupMetadataTest(unittest.TestCase):
     def test_screenshots_documented(self) -> None:
         shot_dir = ROOT / "docs" / "screenshots"
         readme = (shot_dir / "README.md").read_text(encoding="utf-8")
-        for name in ("fmv-lucasarts.png", "title-screen.png", "character-select.png", "arcade-fight-bespin.png"):
+        for name in (
+            "fmv-lucasarts.png", "title-screen.png", "character-select.png",
+            "arcade-fight-bespin.png", "online-versus.png",
+        ):
             self.assertTrue((shot_dir / name).exists(), f"missing screenshot {name}")
             self.assertIn(name, readme)
 
@@ -101,6 +108,69 @@ class SetupMetadataTest(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_online_flags_lobby_server_and_relay(self) -> None:
+        self.assertTrue((ROOT / "runs" / "online-p1.txt").exists())
+        self.assertTrue((ROOT / "runs" / "online-p2.txt").exists())
+        cfg = gui.default_config()
+        self.assertEqual(gui.build_online_flags(cfg), [])
+        cfg["online_mode"] = "host_direct"
+        cfg["net_port"] = 7850
+        cfg["input_delay"] = 3
+        self.assertEqual(gui.build_online_flags(cfg), ["--host", "7850", "--input-delay", "3"])
+        cfg["online_mode"] = "join_direct"
+        cfg["net_host"] = "10.0.0.5:7850"
+        self.assertEqual(gui.build_online_flags(cfg), ["--join", "10.0.0.5:7850"])
+        cfg["online_mode"] = "host_relay"
+        cfg["relay_server"] = "127.0.0.1:7847"
+        cfg["room_code"] = 4321
+        self.assertEqual(
+            gui.build_online_flags(cfg),
+            ["--relay", "127.0.0.1:7847", "--room", "4321", "--relay-host", "--input-delay", "3"],
+        )
+        cfg["online_mode"] = "join_relay"
+        self.assertEqual(gui.build_online_flags(cfg), ["--relay", "127.0.0.1:7847", "--room", "4321"])
+
+        srv = lobby_server.LobbyRelayServer("127.0.0.1", 0)
+        stop = threading.Event()
+        th = threading.Thread(target=lambda: [srv.poll_once(0.02) for _ in iter(lambda: stop.is_set(), True)], daemon=True)
+        th.start()
+        try:
+            addr = ("127.0.0.1", srv.port)
+            h_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            g_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            h_sock.settimeout(1.0)
+            g_sock.settimeout(1.0)
+            try:
+                h_sock.sendto(lobby_server.pack_announce(1999, "Bespin Online", 7845, 1, 3, 1, 0, "SLUS-00562"), addr)
+                h_sock.sendto(lobby_server.pack_announce(2000, "Other Game", 7845, 1, 3, 1, 0, "SLUS-00809"), addr)
+                rooms = lobby_server.query_lobby_server(f"127.0.0.1:{srv.port}", game_id="SLUS-00562")
+                self.assertEqual(len(rooms), 1)
+                self.assertEqual(rooms[0]["room_name"], "Bespin Online")
+                self.assertTrue(rooms[0]["relay_mode"])
+                # Verify PXRL + PXNP packet forwarding
+                h_sock.sendto(struct.pack("<4sIB3x", b"PXRL", 1999, 0), addr)
+                g_sock.sendto(struct.pack("<4sIB3x", b"PXRL", 1999, 1), addr)
+                h_sock.sendto(b"PXNPtestpayload", addr)
+                got, _ = g_sock.recvfrom(64)
+                self.assertEqual(got, b"PXNPtestpayload")
+                h_sock.sendto(lobby_server.pack_remove(1999), addr)
+                rooms_after = lobby_server.query_lobby_server(f"127.0.0.1:{srv.port}", game_id="SLUS-00562")
+                self.assertEqual(rooms_after, [])
+            finally:
+                h_sock.close()
+                g_sock.close()
+        finally:
+            stop.set()
+            th.join(timeout=2)
+            srv.close()
+
+        parsed = check_online.parse_net_report(
+            "netplay: slot P1 (host, relay room 1999), delay 4 frames, rtt 63 ms, frames 1780, stalls 0, checks 59, desync none\n"
+        )
+        self.assertEqual(parsed["frames"], 1780)
+        self.assertEqual(parsed["checks"], 59)
+        self.assertEqual(parsed["desync"], "none")
 
 
 if __name__ == "__main__":

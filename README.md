@@ -4,19 +4,23 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 **A port, not an emulator.** The game's own code is recompiled; calls into the PlayStation's libraries (graphics, geometry, CD, sound, controllers, memory cards, movies) land in native code, with no BIOS image. As in [OpenMKSF](https://github.com/CodaLilitari/OpenMKSF), [OpenDemolition](https://github.com/CodaLilitari/OpenDemolition), and [OpenEhrgeiz](https://github.com/CodaLilitari/OpenEhrgeiz), the first builds run the libraries recompiled over psyq-recomp's models of the console's chips: that build is the baseline the native code is checked against, not the product.
 
-**Can I play it yet?** Yes — live 3D Arcade gameplay runs natively with **all six hardware device models switched off (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`)**, complete with 24-bit MDEC intro FMVs + XA-ADPCM audio, all 18 recompiled fighter code overlays, SPU combat SFX, and 16-track Red Book CD-DA John Williams soundtrack playback from your `.cue` sheet ([second run](docs/second-run.md)). `tools/gui.py` provides a point-and-click Setup, Asset Extractor & Launcher GUI, `tools/check_runs.py` verifies four deterministic device-free runs, and `tools/build_play.py` builds the windowed SDL3 + GPU runner (`build/motk-play`).
+**Can I play it yet?** Yes — live 3D Arcade & 2-player Online Versus gameplay runs natively with **all six hardware device models switched off (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`)**, complete with 24-bit MDEC intro FMVs + XA-ADPCM audio, all 18 recompiled fighter code overlays, SPU combat SFX, 16-track Red Book CD-DA John Williams soundtrack playback from your `.cue` sheet ([second run](docs/second-run.md)), and **deterministic 2-player Online Multiplayer** over Direct P2P UDP or NAT-friendly UDP Relay with LAN/Server Lobby Discovery ([online guide](docs/online.md)). `tools/gui.py` provides a point-and-click Setup, Asset Extractor, Online Lobby Browser & Launcher GUI, `tools/check_runs.py` verifies four deterministic device-free runs, `tools/check_online.py` verifies live 2-process Direct UDP & Relay matches, and `tools/build_play.py` builds the windowed SDL3 + GPU runner (`build/motk-play`).
 
-[Screenshots](docs/screenshots/README.md) · [Disc notes](docs/disc-notes.md) · [First run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Rules for contributors](AGENTS.md)
+[Screenshots](docs/screenshots/README.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Rules for contributors](AGENTS.md)
 
 ## Screenshots (device-free native build)
 
-All four frames below were captured directly from our native build with `--disable-device sio0,cdrom,gpu,mdec,spu,dma` ([capture notes](docs/screenshots/README.md)):
+All five frames below were captured directly from our native build with `--disable-device sio0,cdrom,gpu,mdec,spu,dma` ([capture notes](docs/screenshots/README.md)):
 
-| Live 3D Arcade Fight (Bespin) | Arcade Character Select |
+| 2P Online Versus (Han Solo vs. Boba Fett) | Live 3D Arcade Fight (Bespin) |
 | :---: | :---: |
-| ![Han Solo vs. Chewbacca on Bespin](docs/screenshots/arcade-fight-bespin.png) | ![Han Solo Character Select](docs/screenshots/character-select.png) |
-| **Title Screen** | **24-bit MDEC Intro FMV + XA Audio** |
-| ![Masters of Teräs Käsi Title Screen](docs/screenshots/title-screen.png) | ![LucasArts 24-bit MDEC FMV](docs/screenshots/fmv-lucasarts.png) |
+| ![Han Solo vs. Boba Fett Online Versus](docs/screenshots/online-versus.png) | ![Han Solo vs. Chewbacca on Bespin](docs/screenshots/arcade-fight-bespin.png) |
+| **Arcade Character Select** | **Title Screen** |
+| ![Han Solo Character Select](docs/screenshots/character-select.png) | ![Masters of Teräs Käsi Title Screen](docs/screenshots/title-screen.png) |
+
+| 24-bit MDEC Intro FMV + XA Audio |
+| :---: |
+| ![LucasArts 24-bit MDEC FMV](docs/screenshots/fmv-lucasarts.png) |
 
 ## Quick start (GUI Setup, Asset Extractor & Launcher)
 
@@ -29,10 +33,11 @@ In the GUI:
 1. Click **Browse File…** and select your US `SLUS-00562` `.cue` (or `.bin` / `.iso` / `.zip` / folder).
 2. Confirm the external **Work / Extract Folder** (defaults to `../psx-work/motk`, outside git).
 3. Click **★ Extract, Build & Play** — or step through **1. Verify Disc** → **2. Extract Assets & Overlays** → **3. Verify Device-Free Runs** → **4. Build Windowed Player** → **▶ Launch Game**.
+4. For **2-Player Online Multiplayer**, pick **Host/Join Direct P2P** or **Host/Join NAT-Friendly Relay Lobby** under **Online Multiplayer & Lobbies**, click **Refresh Lobbies** to discover open LAN or Relay rooms, or toggle **Start Local Lobby/Relay Server (UDP 7847)** ([full online guide](docs/online.md)).
 
 ## Goals
 
-Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all six hardware device models already retired via `--disable-device`), HD texture packs, higher rendering resolution, widescreen, modern controller/keyboard rebinding, save states, shorter loads, and eventually online play.
+Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all six hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), HD texture packs, higher rendering resolution, widescreen, modern controller/keyboard rebinding, save states, and shorter loads.
 
 ## What is known today
 
@@ -74,7 +79,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 ## Credits
 
 - **Andrei Kiralv**: project lead
-- **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), device-free verification, GUI setup/asset extractor, build/check scripts, screenshots, and documentation
+- **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, build/check scripts, screenshots, and documentation
 
 ## License
 

@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_SOURCES = ["cpu.c", "memory.c", "bios.c", "gte.c", "time.c", "irq.c", "timers.c", "gpu.c", "dma.c",
                    "cdrom.c", "spu.c", "sio0.c", "mdec.c", "fiber.c", "card.c", "libetc.c", "libcd.c", "libcd_direct.c",
                    "libgte.c", "libgpu.c", "libgpu_direct.c", "libpad.c", "libmcrd.c", "libpress.c", "libspu.c",
-                   "headless.c"]
+                   "net.c", "headless.c"]
 
 
 def toolkit() -> Path:
@@ -122,6 +122,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--exe", required=True, help="the boot executable extracted from your disc (SLUS_005.62)")
     parser.add_argument("--disc", help="your disc's Track 01 .bin (raw 2352-byte sectors) for --run")
     parser.add_argument("--input", help="with --run: buttons for the pad in slot 1, by frame")
+    parser.add_argument("--input2", help="with --run: buttons for the pad in slot 2, by frame (offline 2P)")
+    parser.add_argument("--p2", action="store_true", help="with --run: connect Port 2 controller offline")
+    parser.add_argument("--host", help="with --run: host 2P online match on UDP [ADDR:]PORT (default 7845)")
+    parser.add_argument("--join", help="with --run: join 2P online match at HOST[:PORT]")
+    parser.add_argument("--relay", help="with --run: connect via NAT-friendly UDP Relay at HOST[:PORT]")
+    parser.add_argument("--room", type=int, help="with --relay: numeric room code (default 1999)")
+    parser.add_argument("--relay-host", action="store_true", help="with --relay: register as Player 1 (host)")
+    parser.add_argument("--input-delay", type=int, help="with --host/--relay-host: input delay in frames (1..30)")
+    parser.add_argument("--net-log", help="with --run: write 30-frame online state fingerprints here")
     parser.add_argument("--cc", help="the C compiler (default: $CC, else gcc or clang, whichever compiles C11)")
     parser.add_argument("--opt", default="-O1", help="optimisation for the generated C (default -O1)")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
@@ -185,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
     link = [cc, *[str(obj) for _, obj, _ in jobs], "-o", str(binary)]
     if platform.system() == "Linux":
         link.append("-rdynamic")
+    elif platform.system() == "Windows":
+        link.append("-lws2_32")
     subprocess.run(link, check=True)
     print(f"built {binary.relative_to(ROOT)} from {len(jobs)} sources with {cc}", flush=True)
     if not args.run:
@@ -220,6 +231,24 @@ def main(argv: list[str] | None = None) -> int:
         command += ["--disc", args.disc]
     if args.input:
         command += ["--input", args.input]
+    if args.input2:
+        command += ["--input2", args.input2]
+    if args.p2:
+        command += ["--p2"]
+    if args.host:
+        command += ["--host", args.host]
+    if args.join:
+        command += ["--join", args.join]
+    if args.relay:
+        command += ["--relay", args.relay]
+    if args.room is not None:
+        command += ["--room", str(args.room)]
+    if args.relay_host:
+        command += ["--relay-host"]
+    if args.input_delay is not None:
+        command += ["--input-delay", str(args.input_delay)]
+    if args.net_log:
+        command += ["--net-log", args.net_log]
     result = subprocess.run(command)
     print(f"report: {report.relative_to(ROOT)}", flush=True)
     return 0 if result.returncode in (1, 2, 5, 6) else result.returncode

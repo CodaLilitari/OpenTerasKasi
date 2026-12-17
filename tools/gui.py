@@ -37,10 +37,21 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import build_headless as headless  # noqa: E402
 import build_play as play_tool  # noqa: E402
+import lobby_server as lobby_mod  # noqa: E402
 
 CONFIG_FILE = ROOT / "build" / "gui-config.json"
 DEFAULT_WORK = (ROOT.parent / "psx-work" / "motk").resolve()
 ALL_DEVICES = "sio0,cdrom,gpu,mdec,spu,dma"
+GAME_ID = "SLUS-00562"
+
+ONLINE_MODES = [
+    ("offline", "Offline (Single Player / Local)"),
+    ("host_direct", "Host Online — Direct P2P (UDP Port)"),
+    ("join_direct", "Join Online — Direct P2P (HOST:PORT)"),
+    ("host_relay", "Host Online — NAT-Friendly Relay Lobby"),
+    ("join_relay", "Join Online — NAT-Friendly Relay Lobby"),
+]
+ONLINE_MODE_IDS = {m[0] for m in ONLINE_MODES}
 
 
 def default_config() -> dict:
@@ -53,6 +64,13 @@ def default_config() -> dict:
         "instant_cd": False,
         "mute": False,
         "scale": 3,
+        "online_mode": "offline",
+        "net_port": 7845,
+        "net_host": "127.0.0.1:7845",
+        "relay_server": "127.0.0.1:7847",
+        "room_code": 1999,
+        "room_name": "OpenTerasKasi Arena",
+        "input_delay": 2,
     }
 
 
@@ -65,7 +83,97 @@ def load_config() -> dict:
                 cfg.update({k: v for k, v in saved.items() if k in cfg})
         except (OSError, json.JSONDecodeError):
             pass
+    if cfg.get("online_mode") not in ONLINE_MODE_IDS:
+        cfg["online_mode"] = "offline"
     return cfg
+
+
+def build_online_flags(cfg: dict) -> list[str]:
+    """Translate GUI online settings into runtime CLI flags."""
+    mode = cfg.get("online_mode", "offline")
+    delay = max(1, min(30, int(cfg.get("input_delay") or 2)))
+    if mode == "host_direct":
+        port = int(cfg.get("net_port") or 7845)
+        return ["--host", str(port), "--input-delay", str(delay)]
+    if mode == "join_direct":
+        host = str(cfg.get("net_host") or "127.0.0.1:7845").strip() or "127.0.0.1:7845"
+        return ["--join", host]
+    if mode == "host_relay":
+        srv = str(cfg.get("relay_server") or "127.0.0.1:7847").strip() or "127.0.0.1:7847"
+        room = int(cfg.get("room_code") or 1999)
+        return ["--relay", srv, "--room", str(room), "--relay-host", "--input-delay", str(delay)]
+    if mode == "join_relay":
+        srv = str(cfg.get("relay_server") or "127.0.0.1:7847").strip() or "127.0.0.1:7847"
+        room = int(cfg.get("room_code") or 1999)
+        return ["--relay", srv, "--room", str(room)]
+    return []
+
+
+def discover_lobbies(relay_server: str) -> list[dict]:
+    """Combine LAN broadcast rooms (UDP 7846) and Lobby Server rooms (UDP 7847)."""
+    rooms: list[dict] = []
+    seen: set[tuple[str, int, int]] = set()
+    if relay_server.strip():
+        for r in lobby_mod.query_lobby_server(relay_server.strip(), game_id=GAME_ID):
+            key = (r.get("host_ip", ""), int(r.get("direct_port", 0)), int(r.get("room_code", 0)))
+            if key not in seen:
+                seen.add(key)
+                rooms.append(r)
+    for r in lobby_mod.discover_lan_rooms(game_id=GAME_ID):
+        key = (r.get("host_ip", ""), int(r.get("direct_port", 0)), int(r.get("room_code", 0)))
+        if key not in seen:
+            seen.add(key)
+            rooms.append(r)
+    return rooms
+
+
+class LocalLobbyManager:
+    """Starts and stops an in-process UDP Lobby Directory & NAT-Friendly Relay Server."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._server: lobby_mod.LobbyRelayServer | None = None
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._port = lobby_mod.DEFAULT_PORT
+
+    def status(self) -> dict:
+        with self._lock:
+            return {"running": self._server is not None, "port": self._port}
+
+    def start(self, port: int = lobby_mod.DEFAULT_PORT) -> tuple[bool, str]:
+        with self._lock:
+            if self._server is not None:
+                return True, f"Lobby & Relay server already running on UDP {self._port}"
+            try:
+                srv = lobby_mod.LobbyRelayServer("0.0.0.0", port)
+            except OSError as exc:
+                return False, f"Cannot bind UDP port {port}: {exc}"
+            self._server = srv
+            self._port = srv.port
+            self._stop.clear()
+            self._thread = threading.Thread(target=self._loop, args=(srv,), daemon=True)
+            self._thread.start()
+            return True, f"Local Lobby & Relay server started on UDP port {srv.port}"
+
+    def _loop(self, srv: lobby_mod.LobbyRelayServer) -> None:
+        try:
+            while not self._stop.is_set():
+                srv.poll_once(0.1)
+        finally:
+            srv.close()
+
+    def stop(self) -> tuple[bool, str]:
+        with self._lock:
+            if self._server is None:
+                return True, "Lobby server is not running"
+            self._stop.set()
+            thread = self._thread
+            self._server = None
+            self._thread = None
+        if thread:
+            thread.join(timeout=1.5)
+        return True, "Local Lobby & Relay server stopped"
 
 
 def save_config(cfg: dict) -> None:
@@ -305,6 +413,7 @@ def build_action_command(action: str, cfg: dict, disc: Path, exe: Path) -> list[
         if cfg.get("mute"):
             cmd.append("--mute")
         if action == "play":
+            cmd += build_online_flags(cfg)
             cmd.append("--run")
         return cmd
     raise ValueError(f"Unknown action: {action}")
@@ -400,13 +509,23 @@ class TaskManager:
                 if not exe.exists():
                     disc, exe = extract_assets(str(disc), str(work_dir), bool(cfg.get("extract_all")), self.log)
                 if not self._cancel:
-                    rc = self._run_subprocess(build_action_command(action, cfg, disc, exe))
+                    announcer = self._start_announcer(cfg) if action == "play" else None
+                    try:
+                        rc = self._run_subprocess(build_action_command(action, cfg, disc, exe))
+                    finally:
+                        if announcer:
+                            announcer.stop()
             elif action == "setup_and_play":
                 rc = self._run_subprocess(build_action_command("verify_disc", cfg, disc, exe))
                 if rc == 0 and not self._cancel:
                     disc, exe = extract_assets(str(disc), str(work_dir), bool(cfg.get("extract_all")), self.log)
                 if rc == 0 and not self._cancel:
-                    rc = self._run_subprocess(build_action_command("play", cfg, disc, exe))
+                    announcer = self._start_announcer(cfg)
+                    try:
+                        rc = self._run_subprocess(build_action_command("play", cfg, disc, exe))
+                    finally:
+                        if announcer:
+                            announcer.stop()
             else:
                 raise ValueError(f"Unknown action: {action}")
             self.log(f"\n=== Completed '{action}' (exit {rc}) ===")
@@ -417,6 +536,23 @@ class TaskManager:
             with self._lock:
                 self._running = False
                 self._last_rc = rc
+
+    def _start_announcer(self, cfg: dict) -> lobby_mod.RoomAnnouncer | None:
+        omode = cfg.get("online_mode", "offline")
+        if omode not in ("host_direct", "host_relay"):
+            return None
+        announcer = lobby_mod.RoomAnnouncer(
+            room_code=int(cfg.get("room_code") or 1999),
+            room_name=str(cfg.get("room_name") or "OpenTerasKasi Arena"),
+            direct_port=int(cfg.get("net_port") or 7845),
+            relay_mode=(omode == "host_relay"),
+            delay=max(1, min(30, int(cfg.get("input_delay") or 2))),
+            lobby_server=str(cfg.get("relay_server") or ""),
+            game_id=GAME_ID,
+        )
+        announcer.start()
+        self.log(f"[online] announcing room '{announcer.room_name}' (code {announcer.room_code}) on LAN & lobby server")
+        return announcer
 
 
 def list_directory_entries(path_str: str, mode: str = "file") -> dict:
@@ -475,7 +611,13 @@ WEB_HTML = """<!doctype html>
   .warn { border-color:rgba(210,153,34,.45); } .warn .k { color:var(--warn); }
   .row { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
   label.fld { width:145px; font-size:.9rem; color:var(--muted); }
-  input[type=text] { flex:1; min-width:240px; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:#0d1117; color:var(--text); font-family:ui-monospace,Consolas,monospace; font-size:.85rem; }
+  input[type=text], input[type=number], select { flex:1; min-width:160px; padding:8px 10px; border-radius:6px; border:1px solid var(--border); background:#0d1117; color:var(--text); font-family:ui-monospace,Consolas,monospace; font-size:.85rem; }
+  .online-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:8px 12px; margin-bottom:10px; }
+  .online-grid label { display:flex; flex-direction:column; gap:4px; font-size:.8rem; color:var(--muted); }
+  .lobby-list { border:1px solid var(--border); border-radius:6px; background:#090d12; max-height:140px; overflow:auto; margin-top:8px; }
+  .lobby-row { display:flex; gap:10px; align-items:center; padding:7px 10px; border-bottom:1px solid #1c2128; font-size:.84rem; cursor:pointer; }
+  .lobby-row:hover { background:#1f2937; }
+  .pill { font-size:.72rem; padding:2px 7px; border-radius:99px; border:1px solid var(--border); color:var(--accent); }
   button { padding:8px 14px; border-radius:6px; border:1px solid var(--border); background:#21262d; color:var(--text); cursor:pointer; font-size:.88rem; font-weight:500; }
   button:hover:not(:disabled) { background:#30363d; }
   button.primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:700; }
@@ -535,6 +677,37 @@ WEB_HTML = """<!doctype html>
   </div>
 
   <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <strong style="color:var(--accent)">Online Multiplayer &amp; Lobbies (2P Deterministic UDP / NAT-Friendly Relay)</strong>
+      <span id="srvBadge" class="pill" style="margin-left:auto">Lobby Server: Stopped</span>
+    </div>
+    <div class="row">
+      <label class="fld">Multiplayer Mode</label>
+      <select id="online_mode">
+        <option value="offline">Offline (Single Player / Local)</option>
+        <option value="host_direct">Host Online — Direct P2P (UDP Port)</option>
+        <option value="join_direct">Join Online — Direct P2P (HOST:PORT)</option>
+        <option value="host_relay">Host Online — NAT-Friendly Relay Lobby</option>
+        <option value="join_relay">Join Online — NAT-Friendly Relay Lobby</option>
+      </select>
+    </div>
+    <div class="online-grid">
+      <label>Direct Host UDP Port<input id="net_port" type="number" min="1" max="65535" value="7845"></label>
+      <label>Direct Join Address (HOST:PORT)<input id="net_host" type="text" placeholder="127.0.0.1:7845"></label>
+      <label>Lobby / Relay Server (HOST:PORT)<input id="relay_server" type="text" placeholder="127.0.0.1:7847"></label>
+      <label>Room Code (Relay / Lobby)<input id="room_code" type="number" min="1" max="999999" value="1999"></label>
+      <label>Room Name<input id="room_name" type="text" placeholder="OpenTerasKasi Arena"></label>
+      <label>Input Delay (frames, 1–30)<input id="input_delay" type="number" min="1" max="30" value="2"></label>
+    </div>
+    <div class="actions" style="margin-top:4px">
+      <button onclick="refreshLobbies()">↻ Refresh Lobbies (LAN + Server)</button>
+      <button id="btnLobbySrv" onclick="toggleLobbyServer()">Start Local Lobby/Relay Server (UDP 7847)</button>
+      <span style="color:var(--muted);font-size:.82rem;margin-left:6px">Click any discovered lobby below to auto-fill Join settings, then click Launch Game.</span>
+    </div>
+    <div class="lobby-list" id="lobbyList"><div class="lobby-row" style="color:var(--muted);cursor:default">No lobbies queried yet — click "Refresh Lobbies".</div></div>
+  </div>
+
+  <div class="card">
     <pre id="log">Ready. Pick your US SLUS-00562 disc image (.cue recommended for CD-DA soundtrack), then click "Extract Assets &amp; Overlays" or "Extract, Build &amp; Play".</pre>
   </div>
 </div>
@@ -554,7 +727,7 @@ WEB_HTML = """<!doctype html>
 </div>
 
 <script>
-let logIdx = 0, browseTarget = '', browseMode = 'file', browseCwd = '';
+let logIdx = 0, browseTarget = '', browseMode = 'file', browseCwd = '', localLobbyRunning = false;
 function getCfg() {
   return {
     disc_path: document.getElementById('disc_path').value,
@@ -564,6 +737,13 @@ function getCfg() {
     extract_all: document.getElementById('extract_all').checked,
     instant_cd: document.getElementById('instant_cd').checked,
     mute: document.getElementById('mute').checked,
+    online_mode: document.getElementById('online_mode').value,
+    net_port: parseInt(document.getElementById('net_port').value || '7845', 10),
+    net_host: document.getElementById('net_host').value,
+    relay_server: document.getElementById('relay_server').value,
+    room_code: parseInt(document.getElementById('room_code').value || '1999', 10),
+    room_name: document.getElementById('room_name').value,
+    input_delay: parseInt(document.getElementById('input_delay').value || '2', 10),
   };
 }
 async function refreshStatus() {
@@ -582,10 +762,53 @@ async function refreshStatus() {
 }
 async function init() {
   const cfg = await (await fetch('/api/config')).json();
-  for (const k of ['disc_path','work_dir','sdl_dir']) document.getElementById(k).value = cfg[k] || '';
+  for (const k of ['disc_path','work_dir','sdl_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) {
+    if (cfg[k] !== undefined) document.getElementById(k).value = cfg[k];
+  }
   for (const k of ['disable_devices','extract_all','instant_cd','mute']) document.getElementById(k).checked = !!cfg[k];
   await refreshStatus();
+  await refreshLobbies();
   setInterval(pollLogs, 400);
+}
+function updateSrvUi(st) {
+  localLobbyRunning = !!(st && st.running);
+  document.getElementById('srvBadge').textContent = localLobbyRunning ? ('Lobby Server: UDP ' + st.port) : 'Lobby Server: Stopped';
+  document.getElementById('btnLobbySrv').textContent = localLobbyRunning ? 'Stop Local Lobby/Relay Server' : 'Start Local Lobby/Relay Server (UDP 7847)';
+}
+async function refreshLobbies() {
+  const r = await fetch('/api/lobbies', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({relay_server: document.getElementById('relay_server').value})});
+  const data = await r.json();
+  updateSrvUi(data.local_server);
+  const el = document.getElementById('lobbyList');
+  if (!data.rooms || !data.rooms.length) {
+    el.innerHTML = '<div class="lobby-row" style="color:var(--muted);cursor:default">No open lobbies found on LAN or Lobby Server.</div>';
+    return;
+  }
+  el.innerHTML = data.rooms.map(rm => {
+    const modeTag = rm.relay_mode ? 'RELAY' : 'DIRECT';
+    const target = rm.relay_mode ? ('Room #' + rm.room_code) : (rm.host_ip + ':' + rm.direct_port);
+    const payload = JSON.stringify(rm).replace(/"/g, '&quot;');
+    return `<div class="lobby-row" onclick="selectLobby(${payload})"><span class="pill">${modeTag}</span><strong>${rm.room_name}</strong><span style="color:var(--muted)">${target} · delay ${rm.delay}f · ${rm.players}/2 · ${rm.source.toUpperCase()}</span></div>`;
+  }).join('');
+}
+function selectLobby(rm) {
+  if (rm.relay_mode) {
+    document.getElementById('online_mode').value = 'join_relay';
+    document.getElementById('room_code').value = rm.room_code;
+    if (rm.server) document.getElementById('relay_server').value = rm.server;
+  } else {
+    document.getElementById('online_mode').value = 'join_direct';
+    document.getElementById('net_host').value = rm.host_ip + ':' + rm.direct_port;
+  }
+  refreshStatus();
+}
+async function toggleLobbyServer() {
+  const action = localLobbyRunning ? 'stop' : 'start';
+  const r = await fetch('/api/lobby_server', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action})});
+  const res = await r.json();
+  updateSrvUi(res.local_server);
+  document.getElementById('log').textContent = res.message || '';
+  if (localLobbyRunning) await refreshLobbies();
 }
 async function runAct(act) {
   logIdx = 0;
@@ -638,7 +861,7 @@ function pickFile(p) {
   document.getElementById(browseTarget).value = p;
   closeBrowser(); refreshStatus();
 }
-for (const id of ['disc_path','work_dir','sdl_dir']) document.getElementById(id).addEventListener('change', refreshStatus);
+for (const id of ['disc_path','work_dir','sdl_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) document.getElementById(id).addEventListener('change', refreshStatus);
 init();
 </script>
 </body>
@@ -646,7 +869,9 @@ init();
 """
 
 
-def make_web_handler(tasks: TaskManager):
+def make_web_handler(tasks: TaskManager, local_lobby: LocalLobbyManager | None = None):
+    if local_lobby is None:
+        local_lobby = LocalLobbyManager()
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args) -> None:
             return
@@ -700,6 +925,16 @@ def make_web_handler(tasks: TaskManager):
             elif parsed.path == "/api/cancel":
                 tasks.cancel()
                 self._send_json({"ok": True})
+            elif parsed.path == "/api/lobbies":
+                req = self._read_json()
+                rooms = discover_lobbies(str(req.get("relay_server") or ""))
+                self._send_json({"rooms": rooms, "local_server": local_lobby.status()})
+            elif parsed.path == "/api/lobby_server":
+                req = self._read_json()
+                act = req.get("action", "start")
+                port = int(req.get("port") or lobby_mod.DEFAULT_PORT)
+                ok, msg = local_lobby.stop() if act == "stop" else local_lobby.start(port)
+                self._send_json({"ok": ok, "message": msg, "local_server": local_lobby.status()})
             else:
                 self._send_json({"error": "not found"}, 404)
 
@@ -708,7 +943,8 @@ def make_web_handler(tasks: TaskManager):
 
 def run_web_gui(port: int = 0, open_browser: bool = True) -> int:
     tasks = TaskManager()
-    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", port), make_web_handler(tasks))
+    local_lobby = LocalLobbyManager()
+    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", port), make_web_handler(tasks, local_lobby))
     actual_port = httpd.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/"
     print(f"OpenTerasKasi Setup & Launcher GUI running at {url} (Ctrl+C to stop)", flush=True)
@@ -719,6 +955,7 @@ def run_web_gui(port: int = 0, open_browser: bool = True) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        local_lobby.stop()
         httpd.server_close()
     return 0
 
@@ -728,12 +965,13 @@ def run_tk_gui() -> int:
     from tkinter import filedialog, scrolledtext, ttk
 
     tasks = TaskManager()
+    local_lobby = LocalLobbyManager()
     cfg = load_config()
 
     root = tk.Tk()
-    root.title("OpenTerasKasi — Setup, Asset Extractor & Launcher (SLUS-00562)")
-    root.geometry("860x660")
-    root.minsize(720, 560)
+    root.title("OpenTerasKasi — Setup, Asset Extractor & Online Launcher (SLUS-00562)")
+    root.geometry("920x800")
+    root.minsize(760, 680)
 
     style = ttk.Style()
     if "clam" in style.theme_names():
@@ -765,8 +1003,23 @@ def run_tk_gui() -> int:
     all_var = tk.BooleanVar(value=bool(cfg["extract_all"]))
     icd_var = tk.BooleanVar(value=bool(cfg["instant_cd"]))
     mute_var = tk.BooleanVar(value=bool(cfg["mute"]))
+    omode_labels = [lbl for _, lbl in ONLINE_MODES]
+    omode_l2i = {lbl: mid for mid, lbl in ONLINE_MODES}
+    omode_i2l = {mid: lbl for mid, lbl in ONLINE_MODES}
+    omode_var = tk.StringVar(value=omode_i2l.get(cfg["online_mode"], omode_labels[0]))
+    net_port_var = tk.StringVar(value=str(cfg["net_port"]))
+    net_host_var = tk.StringVar(value=str(cfg["net_host"]))
+    relay_var = tk.StringVar(value=str(cfg["relay_server"]))
+    room_code_var = tk.StringVar(value=str(cfg["room_code"]))
+    room_name_var = tk.StringVar(value=str(cfg["room_name"]))
+    delay_var = tk.StringVar(value=str(cfg["input_delay"]))
 
     def current_cfg() -> dict:
+        def _int(v: str, default: int) -> int:
+            try:
+                return int(v)
+            except ValueError:
+                return default
         return {
             "disc_path": disc_var.get(),
             "work_dir": work_var.get(),
@@ -776,6 +1029,13 @@ def run_tk_gui() -> int:
             "instant_cd": icd_var.get(),
             "mute": mute_var.get(),
             "scale": 3,
+            "online_mode": omode_l2i.get(omode_var.get(), "offline"),
+            "net_port": _int(net_port_var.get(), 7845),
+            "net_host": net_host_var.get(),
+            "relay_server": relay_var.get(),
+            "room_code": _int(room_code_var.get(), 1999),
+            "room_name": room_name_var.get(),
+            "input_delay": _int(delay_var.get(), 2),
         }
 
     def refresh_status() -> None:
@@ -819,6 +1079,84 @@ def run_tk_gui() -> int:
     ttk.Checkbutton(opts, text="Also extract FILE.WFF & MOVIE.STR", variable=all_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Instant CD loads", variable=icd_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Mute", variable=mute_var).pack(side=tk.LEFT)
+
+    online_frame = ttk.LabelFrame(main, text="Online Multiplayer & Lobbies (2P UDP / NAT-Friendly Relay)", padding=8)
+    online_frame.pack(fill=tk.X, pady=(0, 8))
+    ttk.Label(online_frame, text="Mode:").grid(row=0, column=0, sticky=tk.W, pady=2)
+    ttk.Combobox(online_frame, textvariable=omode_var, values=omode_labels, state="readonly").grid(
+        row=0, column=1, columnspan=3, sticky=tk.EW, padx=(6, 0), pady=2
+    )
+    ttk.Label(online_frame, text="Host UDP Port:").grid(row=1, column=0, sticky=tk.W, pady=2)
+    ttk.Entry(online_frame, textvariable=net_port_var, width=14).grid(row=1, column=1, sticky=tk.EW, padx=6, pady=2)
+    ttk.Label(online_frame, text="Join HOST:PORT:").grid(row=1, column=2, sticky=tk.W, pady=2)
+    ttk.Entry(online_frame, textvariable=net_host_var, width=22).grid(row=1, column=3, sticky=tk.EW, padx=(6, 0), pady=2)
+    ttk.Label(online_frame, text="Lobby/Relay Server:").grid(row=2, column=0, sticky=tk.W, pady=2)
+    ttk.Entry(online_frame, textvariable=relay_var, width=22).grid(row=2, column=1, sticky=tk.EW, padx=6, pady=2)
+    ttk.Label(online_frame, text="Room Code / Delay:").grid(row=2, column=2, sticky=tk.W, pady=2)
+    rc_box = ttk.Frame(online_frame)
+    rc_box.grid(row=2, column=3, sticky=tk.EW, padx=(6, 0), pady=2)
+    ttk.Entry(rc_box, textvariable=room_code_var, width=10).pack(side=tk.LEFT, padx=(0, 6))
+    ttk.Entry(rc_box, textvariable=delay_var, width=5).pack(side=tk.LEFT, padx=(0, 6))
+    ttk.Entry(rc_box, textvariable=room_name_var).pack(side=tk.LEFT, fill=tk.X, expand=True)
+    online_frame.columnconfigure(1, weight=1)
+    online_frame.columnconfigure(3, weight=1)
+
+    lobby_rows: list[dict] = []
+    lobby_list = tk.Listbox(online_frame, height=3, font=("Courier", 9))
+    lobby_list.grid(row=3, column=0, columnspan=4, sticky=tk.EW, pady=(6, 4))
+
+    def on_pick_lobby(_evt=None) -> None:
+        sel = lobby_list.curselection()
+        if not sel or sel[0] >= len(lobby_rows):
+            return
+        rm = lobby_rows[sel[0]]
+        if rm.get("relay_mode"):
+            omode_var.set(omode_i2l["join_relay"])
+            room_code_var.set(str(rm["room_code"]))
+            if rm.get("server"):
+                relay_var.set(rm["server"])
+        else:
+            omode_var.set(omode_i2l["join_direct"])
+            net_host_var.set(f"{rm['host_ip']}:{rm['direct_port']}")
+
+    lobby_list.bind("<<ListboxSelect>>", on_pick_lobby)
+
+    def refresh_lobbies_tk() -> None:
+        lobby_rows.clear()
+        lobby_list.delete(0, tk.END)
+        for rm in discover_lobbies(relay_var.get()):
+            lobby_rows.append(rm)
+            tag = "RELAY" if rm["relay_mode"] else "DIRECT"
+            dest = f"Room #{rm['room_code']}" if rm["relay_mode"] else f"{rm['host_ip']}:{rm['direct_port']}"
+            lobby_list.insert(tk.END, f"[{tag}] {rm['room_name']} ({dest}, delay {rm['delay']}f, {rm['players']}/2)")
+        if not lobby_rows:
+            lobby_list.insert(tk.END, "(No open lobbies found on LAN or Lobby Server)")
+
+    lobby_btn_bar = ttk.Frame(online_frame)
+    lobby_btn_bar.grid(row=4, column=0, columnspan=4, sticky=tk.W)
+    ttk.Button(lobby_btn_bar, text="Refresh Lobbies (LAN + Server)", command=refresh_lobbies_tk).pack(side=tk.LEFT, padx=(0, 8))
+    srv_btn_var = tk.StringVar(value="Start Local Lobby/Relay Server (UDP 7847)")
+
+    def toggle_srv_tk() -> None:
+        if local_lobby.status()["running"]:
+            _, msg = local_lobby.stop()
+            srv_btn_var.set("Start Local Lobby/Relay Server (UDP 7847)")
+        else:
+            ok, msg = local_lobby.start()
+            if ok:
+                srv_btn_var.set(f"Stop Local Lobby/Relay Server (UDP {local_lobby.status()['port']})")
+        log_box.configure(state=tk.NORMAL)
+        log_box.insert(tk.END, f"[lobby] {msg}\n")
+        log_box.see(tk.END)
+        log_box.configure(state=tk.DISABLED)
+
+    ttk.Button(lobby_btn_bar, textvariable=srv_btn_var, command=toggle_srv_tk).pack(side=tk.LEFT)
+
+    def on_close() -> None:
+        local_lobby.stop()
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", on_close)
 
     btns = ttk.Frame(main)
     btns.pack(fill=tk.X, pady=(0, 8))

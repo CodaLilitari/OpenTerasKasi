@@ -1,0 +1,96 @@
+# 2-Player Online Multiplayer (`OpenTerasKasi`)
+
+OpenTerasKasi supports deterministic 2-player online Versus over UDP using `psyq-recomp`'s clean-room netplay engine (`psyq-recomp/runtime/net.c`) and the zero-dependency Lobby Directory & NAT-Friendly UDP Relay server (`tools/lobby_server.py`). Both machines run the full device-free recompiled game (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`), exchange only 6-byte PlayStation controller readings per frame, and verify parity every 30 frames with 64-bit full-machine state fingerprints (`2 MB RAM + CPU registers + COP0 + 1 MB VRAM + GPU state`).
+
+## Quick start from the GUI (`tools/gui.py`)
+
+Open the GUI (`Setup-and-Play.cmd` on Windows, `./setup-and-play.sh` or `python3 -B tools/gui.py` on Linux/macOS) and scroll to **Online Multiplayer & Lobbies**:
+
+- **Host Online — Direct P2P (UDP Port):** Opens UDP port `7845` (configurable), automatically broadcasts your room on LAN (`UDP 7846`), and announces it to the configured Lobby Server (`UDP 7847`). No port forwarding needed on LAN; forward UDP `7845` on your router for direct internet play.
+- **Host Online — NAT-Friendly Relay Lobby:** Connects both players through `tools/lobby_server.py` (default `UDP 7847`) using a shared numeric **Room Code** (e.g. `1999`), requiring **zero router port forwarding** on either side.
+- **Refresh Lobbies (LAN + Server):** Discovers open LAN rooms (`UDP 7846`) and remote Lobby Server rooms (`UDP 7847`) filtered to `SLUS-00562`. Click any room to auto-fill Join settings, then click **▶ Launch Game**.
+- **Start Local Lobby/Relay Server (UDP 7847):** One-click toggle inside the GUI to run your own zero-dependency Lobby Directory + Relay Server right on your machine.
+
+In-game, Player 1 selects **VS MODE** from the Main Menu — both Port 1 and Port 2 controllers are live on the Character Select hologram table and throughout the fight.
+
+## Running a standalone Lobby & NAT-Friendly Relay Server
+
+```sh
+python3 -B tools/lobby_server.py --bind 0.0.0.0 --port 7847
+```
+
+Both Lobby Directory (`PXLB`) and NAT-Friendly UDP Relay (`PXRL`/`PXNP`) run on the same UDP port with zero third-party dependencies.
+
+## Command-line usage (Direct P2P and UDP Relay)
+
+### Direct P2P (LAN or port-forwarded internet)
+
+Player 1 (Host):
+
+```sh
+python3 -B tools/build_play.py \
+    --exe ../psx-work/motk/extracted/SLUS_005.62 \
+    --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
+    --disable-device sio0,cdrom,gpu,mdec,spu,dma \
+    --host 7845 --input-delay 2 --run
+```
+
+Player 2 (Guest):
+
+```sh
+python3 -B tools/build_play.py \
+    --exe ../psx-work/motk/extracted/SLUS_005.62 \
+    --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
+    --disable-device sio0,cdrom,gpu,mdec,spu,dma \
+    --join HOST_IP:7845 --run
+```
+
+### NAT-Friendly UDP Relay (no port forwarding required)
+
+Player 1 (Host, Room `1999`):
+
+```sh
+python3 -B tools/build_play.py \
+    --exe ../psx-work/motk/extracted/SLUS_005.62 \
+    --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
+    --disable-device sio0,cdrom,gpu,mdec,spu,dma \
+    --relay SERVER_IP:7847 --room 1999 --relay-host --input-delay 3 --run
+```
+
+Player 2 (Guest, Room `1999`):
+
+```sh
+python3 -B tools/build_play.py \
+    --exe ../psx-work/motk/extracted/SLUS_005.62 \
+    --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
+    --disable-device sio0,cdrom,gpu,mdec,spu,dma \
+    --relay SERVER_IP:7847 --room 1999 --run
+```
+
+- Both players must use the same US `SLUS-00562` disc and build (checked automatically on handshake via 64-bit dispatch/overlay digest).
+- Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
+- Presentation options (`--scale`, `--res-scale`, `--aspect`, `--texture-filter`, `--mute`) do **not** affect deterministic game state, so players can mix display settings without desyncing.
+- While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).
+
+## Measured end-to-end verification
+
+Verified live between two independent `motk-headless` processes over `127.0.0.1` UDP with `--disable-device sio0,cdrom,gpu,mdec,spu,dma` and simulated internet latency (`PSX_NET_LAG=25:5`, ~62–66 ms RTT, `--input-delay 4`), driving a full 1,780-frame 2-player Versus match (**Han Solo** on Port 1 vs. **Boba Fett** on Port 2, exchanging kicks and combos):
+
+| Metric | Direct P2P UDP | NAT-Friendly UDP Relay (`tools/lobby_server.py`) |
+| --- | --- | --- |
+| Frames played | 1,780 | 1,780 |
+| Simulated latency (`PSX_NET_LAG`) | `25:5` (66 / 62 ms RTT) | `25:5` (63 / 66 ms RTT) |
+| Relay packets forwarded | N/A (direct) | 3,729 packets |
+| 30-frame state fingerprints matched | **59 / 59 bit-identical** | **59 / 59 bit-identical** |
+| Desyncs detected | **0** | **0** |
+| Final 2P Versus frame parity | **Byte-for-byte identical** (`4a519c4f677ff0cc...`) | **Byte-for-byte identical** (`4a519c4f677ff0cc...`) |
+
+![Han Solo vs. Boba Fett Online Versus](screenshots/online-versus.png)
+
+Reproduce anytime with:
+
+```sh
+python3 -B tools/check_online.py \
+    --exe ../psx-work/motk/extracted/SLUS_005.62 \
+    --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue"
+```
