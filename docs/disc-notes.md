@@ -25,8 +25,8 @@ Four files, all in the root directory ([data/disc-files-us.tsv](../data/disc-fil
 ## The executable
 
 - `SLUS_005.62`, SHA-256 `c30bc87811411a89ac3e7f48126706c460b426280214571279331a51c363f5a5`. One segment loaded at `0x80010000..0x800AB800` (636,928 bytes; header size matches the file). Entry point `0x80065A44`, `gp0 = 0`, header stack `0x801FFFF0` (`SYSTEM.CNF` sets `0x801FFF00`).
-- **Code and data.** Following control flow reaches 351,080 bytes (55.1%) as code, with 1,071 function starts (831 called with `jal`, 32 found through code pointers in data), 44 switch tables, 59 BIOS stubs, and 0 load delay hazards. Code ends around `0x800760BC`; tables and strings fill the remainder up to `0x800AB800`.
-- **No overlays.** `psxscan` reports **0 calls leaving the binary**, and the embedded asset table (below) holds no code modules — all executable code sits inside `SLUS_005.62`.
+- **Code and data.** Following control flow reaches 353,836 bytes of code across 1,095 function starts (including 24 overlay-called roots in `config/slus_00562.json`), 44 switch tables, 59 BIOS stubs, and 0 load delay hazards. Code ends around `0x800760BC`; tables and strings fill the remainder up to `0x800AB800`.
+- **18 fighter code overlays.** All 52 `.plr` fighter packages inside `/FILE.WFF` are `0x8B000` bytes (`569,344` bytes) and carry an embedded MIPS-I fighter-controller overlay starting at `+0x34800` (5.4–10.7 KB each). Player 1 (`Slot A`, non-`b` `.plr`) loads at `0x8011C800` (code at `0x80151000+`); Player 2 (`Slot B`, `*b.plr`) loads at `0x80173000` (code at `0x801A7800+`). Costume variants share byte-identical code overlays, giving **18 unique overlays** (9 fighters × 2 slots), catalogued with exact `FILE.WFF` offsets, SHA-256 digests, load addresses, and entry PCs in [data/overlays-us.tsv](../data/overlays-us.tsv). Entry-point tables sit in `SLUS_005.62` at `0x8008D4C0` (Slot A) and `0x8008D508` (Slot B), dispatched via `jalr ra, s4` at `0x8002A4CC`. The 9 `.arn` arena packages load at `0x800DA000` (`0x39800` bytes) and contain no MIPS code.
 - **Where the libraries start.** `0x80065A44` (the entry point) is the library boundary:
   - 717 game functions below `0x80065A44`, **0 game functions touching I/O registers**.
   - 354 library functions at or above `0x80065A44`, 174 of them called from game code ([data/library-boundary-us.tsv](../data/library-boundary-us.tsv)).
@@ -42,13 +42,13 @@ Four files, all in the root directory ([data/disc-files-us.tsv](../data/disc-fil
 
 ## FILE.WFF and MOVIE.STR table
 
-`FILE.WFF` begins directly with SPU-ADPCM blocks (16-byte blocks with shift/filter headers such as `0x28 0x04`, `0x19 0x00`), not a file header. Its directory sits inside `SLUS_005.62` at `0x8008F190..0x8008F8E0`: 78 fixed 24-byte entries (`16-byte NUL-padded ASCII name`, 4-byte binary MSF position, 4-byte byte length):
+`FILE.WFF` begins directly with SPU-ADPCM blocks (16-byte blocks with shift/filter headers such as `0x28 0x04`, `0x19 0x00`), not a file header. Its directory sits inside `SLUS_005.62` at `0x8008F188..0x8008F8D8`: 78 fixed 24-byte records (`{uint8 min, sec, frame, pad; uint32 size; char name[16];}`), terminated by `0xFFFF` at index 78:
 
-- 52 `.plr` (fighter models/animations/textures)
+- 52 `.plr` (fighter models/animations/textures + embedded MIPS code overlay at `+0x34800`, 569,344 bytes each)
 - 11 `.str` (movies packed inside `/MOVIE.STR`: `lucasart.str`, `intro.str`, and nine character endings `hanend.str` through `darthend.str`)
-- 9 `.arn` (arenas: `bespin.arn`, `hoth.arn`, `dagobah.arn`, `carbon.arn`, `endor.arn`, `rancor.arn`, etc.)
+- 9 `.arn` (arenas: `bespin.arn`, `hoth.arn`, `dagobah.arn`, `carbon.arn`, `endor.arn`, `rancor.arn`, etc.; 235,520 bytes each, data-only)
 - 3 `.tim` (`effects.tim`, `effects2.tim`, `effects3.tim`)
 - 2 `.spr` (`front.spr`, `front1.spr`)
-- 1 `.wsf` (`resident.wsf`, 69,536 bytes — resident sound bank)
+- 1 `.wsf` (`resident.wsf`, 252,144 bytes at `00:00:00` — resident sound bank)
 
 Note that music playback uses the 16 Red Book CD-DA audio tracks (Tracks 02–17), whereas FMV audio inside `/MOVIE.STR` uses XA-ADPCM Form 2 sectors.

@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_headless as headless  # noqa: E402
 
 ROOT = headless.ROOT
-RUNTIME_SOURCES = [name if name != "headless.c" else "play.c" for name in headless.RUNTIME_SOURCES]
+RUNTIME_SOURCES = [name if name != "headless.c" else "play.c" for name in headless.RUNTIME_SOURCES] + ["gpu_hw.c"]
 
 
 def find_sdl(given: str | None, cc: str) -> tuple[list[str], list[str], Path | None]:
@@ -92,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
 
     recompile = [sys.executable, "-B", str(kit / "recomp" / "psxrecomp.py"), str(exe), "--out", str(generated),
                  "--config", str(config)]
+    for name, path, base in headless.overlays(kit, args.disc, build / "overlays"):
+        recompile += ["--overlay", f"{name}={path}@{base:#x}"]
     sys.stdout.flush()
     subprocess.run(recompile, check=True)
 

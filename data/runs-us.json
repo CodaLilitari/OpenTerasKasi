@@ -1,0 +1,84 @@
+{
+  "comment": "Deterministic device-free reference runs for OpenTerasKasi (US SLUS-00562, multi-track .cue). Hashes only; frames and sound stay under build/.",
+  "disable_devices": [
+    "sio0",
+    "cdrom",
+    "gpu",
+    "mdec",
+    "spu",
+    "dma"
+  ],
+  "cases": [
+    {
+      "name": "fmv-220",
+      "description": "LucasArts 24-bit MDEC FMV with XA-ADPCM audio (direct libpress + libcd_direct + libgpu_direct)",
+      "frames": 220,
+      "sound": true,
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 124523073,
+        "sectors_read": 547,
+        "xa_played": 42,
+        "cdda_played": 0,
+        "macroblocks": 16616,
+        "samples_mixed": 162112,
+        "voices_keyed": 0,
+        "frame_sha256": "043276936d40a6cc5d331523185ac16bd9caf9d60cc566bc9e2e49f28f895c01",
+        "sound_sha256": "85311ff4a3072c39405d53cc2e2386e327c60a6ffb2cd8ffce487883e18b6eac"
+      }
+    },
+    {
+      "name": "title-550",
+      "description": "Star Wars: Masters of Teras Kasi title screen after skipping intro FMVs",
+      "frames": 550,
+      "input": "runs/arcade-fight.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 311381931,
+        "sectors_read": 1145,
+        "xa_played": 81,
+        "cdda_played": 36,
+        "macroblocks": 32352,
+        "samples_mixed": 405440,
+        "voices_keyed": 0,
+        "frame_sha256": "4853140d6e80e1fbdbbf0cb16ca6c72006630f34d4fc0dc2c91b835c7238400f"
+      }
+    },
+    {
+      "name": "charselect-850",
+      "description": "Arcade Mode character select (Han Solo portrait, green 3D hologram, roster strip, CD-DA music)",
+      "frames": 850,
+      "input": "runs/arcade-fight.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 481253631,
+        "sectors_read": 1145,
+        "xa_played": 81,
+        "cdda_played": 411,
+        "macroblocks": 32352,
+        "samples_mixed": 626624,
+        "voices_keyed": 2,
+        "frame_sha256": "f7f134d45b53e6c2667fa8c89e0fa9e0624e4b0a0cd702cbcd6a7be542a7489a"
+      }
+    },
+    {
+      "name": "fight-2200",
+      "description": "Live 3D Arcade combat (Han Solo vs. Chewbacca on Bespin, fighter overlays, SPU SFX + Red Book CD-DA)",
+      "frames": 2200,
+      "input": "runs/arcade-fight.txt",
+      "sound": true,
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 1245676281,
+        "sectors_read": 1816,
+        "xa_played": 81,
+        "cdda_played": 1552,
+        "macroblocks": 32352,
+        "samples_mixed": 1621952,
+        "voices_keyed": 65,
+        "frame_sha256": "22d143fe7915f20a3a464f2903ef5ac74715ac4c7ccf30615888d957dd92b88c",
+        "sound_sha256": "d81198e6e30ee04a25ed4e0c2809ac5d535e177b2ed6a82028c0b694568ad657"
+      }
+    }
+  ]
+}

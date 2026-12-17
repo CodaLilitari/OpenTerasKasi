@@ -4,9 +4,9 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 **A port, not an emulator.** The game's own code is recompiled; calls into the PlayStation's libraries (graphics, geometry, CD, sound, controllers, memory cards, movies) land in native code, with no BIOS image. As in [OpenMKSF](https://github.com/CodaLilitari/OpenMKSF) and [OpenDemolition](https://github.com/CodaLilitari/OpenDemolition), the first builds run the libraries recompiled over psyq-recomp's models of the console's chips: that build is the baseline the native code is checked against, not the product.
 
-**Can I play it yet?** Bring-up has started. `SLUS_005.62` (1,071 functions, 87,779 instructions, zero overlays) recompiles cleanly to C11 and runs headless (`tools/build_headless.py`) or in psyq-recomp's SDL3 window (`tools/build_play.py`) over the baseline models. In the [first headless run](docs/first-run.md), the game passes PSY-Q start-up, `PadInit`, `ResetGraph`, `CdInit`, memory-card probes and SPU setup, streams 735 sectors from Track 01 (including 65 XA audio sectors), decodes 25,792 MDEC macroblocks into VRAM, and renders the 512×128 intro movie through all 300 budgeted frames without stopping. Replacing the 174 PSY-Q library boundary calls natively and adding Red Book CD-DA playback for Tracks 02–17 are next.
+**Can I play it yet?** Yes — live 3D Arcade gameplay runs natively with **all six hardware device models switched off (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`)**, complete with 24-bit MDEC intro FMVs + XA-ADPCM audio, all 18 recompiled fighter code overlays, SPU combat SFX, and 16-track Red Book CD-DA John Williams soundtrack playback from your `.cue` sheet ([second run](docs/second-run.md)). `tools/check_runs.py` verifies four deterministic device-free runs (`fmv-220`, `title-550`, `charselect-850`, `fight-2200`), and `tools/build_play.py` builds the windowed SDL3 + Vulkan/D3D12 runner (`build/motk-play`).
 
-[Disc notes](docs/disc-notes.md) · [First run](docs/first-run.md) · [Developer handoff](docs/handoff.md) · [Rules for contributors](AGENTS.md)
+[Disc notes](docs/disc-notes.md) · [First run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Rules for contributors](AGENTS.md)
 
 ## Goals
 
@@ -15,8 +15,8 @@ Same long-term targets as OpenMKSF and OpenDemolition: true library-level native
 ## What is known today
 
 - **The disc.** 17 tracks: one `MODE2/2352` data track (45,921 sectors) with four files (`/FILE.WFF`, `/MOVIE.STR`, `/SLUS_005.62`, `/SYSTEM.CNF`) plus 16 Red Book CD-DA audio tracks (Tracks 02–17). Hashes in [data/disc-us.json](data/disc-us.json), ISO file list in [data/disc-files-us.tsv](data/disc-files-us.tsv).
-- **Self-contained executable, zero overlays.** `SLUS_005.62` loads at `0x80010000..0x800AB800` (entry `0x80065A44`) with 0 calls leaving the binary. The 78-entry asset and movie table (`FILE.WFF` and `MOVIE.STR`, covering 52 `.plr` fighters, 9 `.arn` arenas, 11 `.str` movies, `.tim`, `.spr`, and `resident.wsf`) lives inside the executable at `0x8008F190..0x8008F8E0` ([disc notes](docs/disc-notes.md#filewff-and-moviestr-table)).
-- **A clean library boundary.** By `psxscan`'s count, **0 game functions** below `0x80065A44` touch an I/O register; all 64 hardware-touching functions sit in `0x80065D58..0x8007124C`. 174 library functions are called from game code ([data/library-boundary-us.tsv](data/library-boundary-us.tsv), [data/libraries-us.tsv](data/libraries-us.tsv)). Inline GTE accounts for 289 instructions in 14 game functions.
+- **Main executable + 18 fighter code overlays.** `SLUS_005.62` loads at `0x80010000..0x800AB800` (entry `0x80065A44`, 1,095 functions, 88,468 instructions). Its 78-entry `FILE.WFF` / `MOVIE.STR` table sits at `0x8008F188..0x8008F8D8` ([disc notes](docs/disc-notes.md#filewff-and-moviestr-table)). Each `.plr` fighter archive carries a MIPS-I fighter-controller overlay at `+0x34800` (Slot A at `0x80151000+`, Slot B at `0x801A7800+`); deduplicated across costumes, all **18 unique fighter overlays** are catalogued in [data/overlays-us.tsv](data/overlays-us.tsv) and sliced at build time from the user's disc image.
+- **Native PSY-Q library boundary, zero device models.** **0 game functions** below `0x80065A44` touch an I/O register. 62 PSY-Q library entries (`libspu`, `libcd`, `libpress`, `libetc`, `libgpu`) are replaced natively in `src/`, allowing `--disable-device sio0,cdrom,gpu,mdec,spu,dma` across all four pinned runs in [data/runs-us.json](data/runs-us.json).
 
 ## Use your own disc
 
@@ -35,15 +35,15 @@ python -B psyq-recomp/tools/psxscan.py ../psx-work/motk/extracted/SLUS_005.62 --
 ## Recompile and run headless
 
 ```sh
-python -B tools/build_headless.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi (Track 01).bin" --frames 300 --frame build/frame-motk.ppm --run --trace build/trace.txt
+python -B tools/check_runs.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue"
 ```
 
-This recompiles `SLUS_005.62` into `generated/slus_00562/`, builds `build/motk-headless` with psyq-recomp's runtime, and runs it over your disc image. Needs a C11 compiler (`gcc` or `clang`). Nothing it writes is committed.
+This recompiles `SLUS_005.62` and all 18 fighter overlays into `generated/slus_00562/`, builds `build/motk-headless`, and checks all four pinned device-free runs against `data/runs-us.json`. Needs a C11 compiler (`gcc` or `clang`). Nothing it writes is committed.
 
 ## Or play it in a window
 
 ```sh
-python -B tools/build_play.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi (Track 01).bin" --sdl ../SDL3 --run
+python -B tools/build_play.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" --disable-device sio0,cdrom,gpu,mdec,spu,dma --sdl ../SDL3 --run
 ```
 
 Uses psyq-recomp's SDL3 front end (SDL3 is not vendored: pass `--sdl` on Windows, or let `pkg-config` find it on Linux/macOS).
@@ -55,7 +55,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 ## Credits
 
 - **Andrei Kiralv**: project lead
-- **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, library boundary tables, disc check and build scripts, initial headless bring-up, and documentation
+- **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), device-free verification, build/check scripts, and documentation
 
 ## License
 

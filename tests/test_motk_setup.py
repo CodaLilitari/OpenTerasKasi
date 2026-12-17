@@ -29,8 +29,18 @@ class SetupMetadataTest(unittest.TestCase):
             boundary = list(csv.DictReader(handle, delimiter="\t"))
         self.assertGreater(len(boundary), 100)
         cfg = json.loads((ROOT / "config" / "slus_00562.json").read_text(encoding="utf-8"))
-        self.assertIsInstance(cfg["roots"], list)
-        self.assertIsInstance(cfg["overrides"], dict)
+        self.assertGreaterEqual(len(cfg["roots"]), 24)
+        self.assertGreaterEqual(len(cfg["overrides"]), 60)
+        self.assertEqual(len(cfg["overlay_roots"]), 18)
+        with (ROOT / "data" / "overlays-us.tsv").open(encoding="utf-8") as handle:
+            overlays = list(csv.DictReader(handle, delimiter="\t"))
+        self.assertEqual(len(overlays), 18)
+        runs = json.loads((ROOT / "data" / "runs-us.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(runs["disable_devices"]), {"sio0", "cdrom", "gpu", "mdec", "spu", "dma"})
+        self.assertGreaterEqual(len(runs["cases"]), 4)
+        for case in runs["cases"]:
+            self.assertIn("expected", case)
+            self.assertEqual(len(case["expected"]["frame_sha256"]), 64)
 
 
 if __name__ == "__main__":

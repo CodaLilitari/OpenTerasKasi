@@ -1,5 +1,149 @@
 {
   "comment": "Recompiler settings for SLUS_005.62 (US). roots: function starts the analysis misses; overrides: guest functions answered by native code in src/. Addresses are the game's own; nothing here is game data.",
-  "roots": [],
-  "overrides": {}
+  "roots": [
+    "0x800217c4",
+    "0x800218a0",
+    "0x80033b90",
+    "0x80033de8",
+    "0x800377c4",
+    "0x800377ec",
+    "0x80037814",
+    "0x8003787c",
+    "0x8003826c",
+    "0x8003ba10",
+    "0x8003db70",
+    "0x80040a08",
+    "0x80040a80",
+    "0x80040b74",
+    "0x80040ce0",
+    "0x80040d8c",
+    "0x80041008",
+    "0x80041090",
+    "0x800410e0",
+    "0x80047450",
+    "0x800474c0",
+    "0x80047d34",
+    "0x80059f4c",
+    "0x80075b08"
+  ],
+  "overrides": {
+    "0x80065bc4": "motk_spu_init",
+    "0x80066928": "motk_spu_quit",
+    "0x800669a4": "motk_spu_set_reverb",
+    "0x80066b80": "motk_spu_set_reverb_voice",
+    "0x80066dac": "motk_spu_set_key",
+    "0x80066fb0": "motk_spu_set_key_on_with_attr",
+    "0x80066fe4": "motk_spu_get_key_status",
+    "0x80067078": "motk_spu_write",
+    "0x800670d8": "motk_spu_set_transfer_start_addr",
+    "0x8006712c": "motk_spu_set_transfer_mode",
+    "0x80067160": "motk_spu_is_transfer_completed",
+    "0x80067208": "motk_spu_set_common_attr",
+    "0x8006759c": "motk_spu_set_voice_attr",
+    "0x80067e6c": "motk_cd_st_set_ring",
+    "0x800680e4": "motk_cd_init",
+    "0x80068338": "motk_cd_sync",
+    "0x80068358": "motk_cd_ready",
+    "0x80068378": "motk_cd_sync_callback",
+    "0x80068390": "motk_cd_data_callback",
+    "0x800683a8": "motk_cd_control",
+    "0x800684e0": "motk_cd_control_f",
+    "0x8006860c": "motk_cd_control_b",
+    "0x80068750": "motk_cd_mix",
+    "0x80068774": "motk_cd_get_sector",
+    "0x800687bc": "motk_cd_data_sync",
+    "0x800687dc": "motk_cd_int_to_pos",
+    "0x800688e0": "motk_cd_pos_to_int",
+    "0x8006a42c": "motk_cd_read",
+    "0x8006a534": "motk_cd_read_sync",
+    "0x8006a618": "motk_cd_stream_start",
+    "0x8006a6cc": "motk_cd_st_clear_ring",
+    "0x8006a72c": "motk_cd_stream_stop",
+    "0x8006a874": "motk_cd_st_set_stream",
+    "0x8006a8fc": "motk_cd_st_free_ring",
+    "0x8006a9f8": "motk_cd_st_get_next",
+    "0x8006aabc": "motk_cd_st_set_mask",
+    "0x8006aadc": "motk_cd_st_cd_interrupt",
+    "0x8006b63c": "motk_press_dec_dct_reset",
+    "0x8006b76c": "motk_press_dec_dct_in",
+    "0x8006b7e8": "motk_press_dec_dct_out",
+    "0x8006b828": "motk_press_dec_dct_out_sync",
+    "0x8006b848": "motk_press_dec_dct_in_cb",
+    "0x8006b86c": "motk_press_dec_dct_out_cb",
+    "0x8006cbe4": "motk_libetc_vsync",
+    "0x8006cf70": "motk_libetc_block_init",
+    "0x8006d388": "motk_libetc_block_close",
+    "0x8006d434": "motk_libetc_block_open",
+    "0x8006d660": "motk_libetc_dma_install",
+    "0x8006e4f0": "motk_gpu_reset_graph",
+    "0x8006e760": "motk_gpu_set_debug",
+    "0x8006e898": "motk_gpu_draw_sync_cb",
+    "0x8006e8f4": "motk_gpu_set_disp_mask",
+    "0x8006e990": "motk_gpu_draw_sync",
+    "0x8006eb24": "motk_gpu_clear_image",
+    "0x8006ec54": "motk_gpu_load_image",
+    "0x8006ecb8": "motk_gpu_store_image",
+    "0x8006ed1c": "motk_gpu_move_image",
+    "0x8006ee98": "motk_gpu_clear_otag_r",
+    "0x8006ef30": "motk_gpu_draw_prim",
+    "0x8006ef90": "motk_gpu_draw_otag",
+    "0x8006f004": "motk_gpu_put_draw_env",
+    "0x8006f1dc": "motk_gpu_put_disp_env"
+  },
+  "overlay_roots": {
+    "hs_a": [
+      "0x801520b8"
+    ],
+    "hs_b": [
+      "0x801a88b8"
+    ],
+    "al_a": [
+      "0x801521e0"
+    ],
+    "al_b": [
+      "0x801a89e0"
+    ],
+    "ch_a": [
+      "0x80152c88"
+    ],
+    "ch_b": [
+      "0x801a9488"
+    ],
+    "th_a": [
+      "0x80152504"
+    ],
+    "th_b": [
+      "0x801a8d04"
+    ],
+    "ho_a": [
+      "0x801523b0"
+    ],
+    "ho_b": [
+      "0x801a8bb0"
+    ],
+    "ls_a": [
+      "0x80152b90"
+    ],
+    "ls_b": [
+      "0x801a9390"
+    ],
+    "bf_a": [
+      "0x80153530"
+    ],
+    "bf_b": [
+      "0x801a9d30"
+    ],
+    "le_a": [
+      "0x801533c4"
+    ],
+    "le_b": [
+      "0x801a9bc4"
+    ],
+    "dv_a": [
+      "0x80152e40"
+    ],
+    "dv_b": [
+      "0x801a9640"
+    ]
+  }
 }

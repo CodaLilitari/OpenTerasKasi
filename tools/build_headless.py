@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import csv
 import hashlib
 import json
 import os
@@ -71,6 +72,51 @@ def compile_one(cc: str, flags: list[str], source: Path, obj: Path, newest_heade
     return None
 
 
+def resolve_track01_bin(disc_image: str) -> str:
+    """When given a multi-track .cue sheet, resolve its Track 01 .bin path for ISO/WFF reads."""
+    p = Path(disc_image)
+    if p.suffix.lower() != ".cue":
+        return disc_image
+    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        s = line.strip()
+        if s.upper().startswith("FILE "):
+            rest = s[5:].strip()
+            name = rest.split('"')[1] if rest.startswith('"') else rest.split()[0]
+            return str(p.parent / name)
+    return disc_image
+
+
+def overlays(kit: Path, disc_image: str | None, out: Path) -> list[tuple[str, Path, int]]:
+    """The 18 fighter code overlays from data/overlays-us.tsv, sliced from /FILE.WFF on the user's disc image."""
+    table = ROOT / "data" / "overlays-us.tsv"
+    if not table.exists():
+        return []
+    with open(table, encoding="utf-8", newline="") as handle:
+        wanted = [
+            (r["name"], int(r["wff_offset"], 0), int(r["bytes"]), r["sha256"], int(r["load_address"], 16))
+            for r in csv.DictReader(handle, delimiter="\t")
+        ]
+    def ready(name: str, digest: str) -> bool:
+        path = out / f"{name}.bin"
+        return path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    if not all(ready(name, digest) for name, _, _, digest, _ in wanted):
+        if not disc_image:
+            print("no --disc: building without the fighter overlays", flush=True)
+            return []
+        sys.path.insert(0, str(kit / "tools"))
+        import psxdisc  # noqa: E402
+        with psxdisc.Disc(resolve_track01_bin(disc_image)) as disc:
+            wff = disc.read_file(disc.find("/FILE.WFF"))
+        out.mkdir(parents=True, exist_ok=True)
+        for name, wff_off, size, digest, _ in wanted:
+            blob = wff[wff_off:wff_off + size]
+            got = hashlib.sha256(blob).hexdigest()
+            if got != digest:
+                raise SystemExit(f"{name}: sha256 {got} does not match data/overlays-us.tsv ({digest})")
+            (out / f"{name}.bin").write_bytes(blob)
+    return [(name, out / f"{name}.bin", base) for name, _, _, _, base in wanted]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--exe", required=True, help="the boot executable extracted from your disc (SLUS_005.62)")
@@ -110,6 +156,8 @@ def main(argv: list[str] | None = None) -> int:
 
     recompile = [sys.executable, "-B", str(kit / "recomp" / "psxrecomp.py"), str(exe), "--out", str(generated),
                  "--config", str(config)]
+    for name, path, base in overlays(kit, args.disc, build / "overlays"):
+        recompile += ["--overlay", f"{name}={path}@{base:#x}"]
     sys.stdout.flush()
     subprocess.run(recompile, check=True)
 

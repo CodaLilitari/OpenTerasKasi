@@ -1,0 +1,27 @@
+# Scripted run into live Arcade 3D gameplay (Han Solo vs. Luke Skywalker)
+# Frame 200..650: skip logos/FMV -> Title Screen -> Arcade mode
+200 START 10
+350 START 10
+500 START 10
+650 START 10
+# Frame 800..1100: confirm Han Solo on Character Select and load arena
+800 START 10
+950 CROSS 10
+1100 CROSS 10
+# Frame 1580..2350: live 3D combat inputs (advance, strike, combo, draw weapon, block)
+1580 RIGHT 40
+1630 SQUARE 12
+1660 TRIANGLE 12
+1700 RIGHT 30
+1740 CIRCLE 12
+1780 SQUARE 12
+1820 CROSS 12
+1870 R1 15
+1910 RIGHT 35
+1960 TRIANGLE 12
+2000 SQUARE 12
+2050 CIRCLE 12
+2120 LEFT 25
+2160 RIGHT 30
+2210 SQUARE 12
+2250 TRIANGLE 12
