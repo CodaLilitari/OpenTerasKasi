@@ -5,7 +5,8 @@ OpenTerasKasi is developed by Andrei Kiralv with AI collaborators, credited by n
 
   Vespera (Antigravity, Google DeepMind): repository setup, disc and executable survey,
   18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q
-  library replacements, device-free verification, build/check scripts, and documentation
+  library replacements, device-free verification, GUI setup/asset extractor, build/check
+  scripts, screenshots, and documentation
 
 These credits are attribution notices under Section 4(d) of the Apache License,
 Version 2.0, and are covered by the OpenTerasKasi AI Attribution Addendum

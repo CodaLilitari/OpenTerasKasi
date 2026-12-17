@@ -1,16 +1,38 @@
 # OpenTerasKasi
 
-OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) for the PlayStation. You will build it locally from your own US disc (SLUS-00562). [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp) translates the game's MIPS code into C ahead of time and replaces Sony's PSY-Q libraries with native code.
+OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) for the PlayStation. You build it locally from your own US disc (`SLUS-00562`). [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp) translates the game's MIPS code into C ahead of time and replaces Sony's PSY-Q libraries with native code.
 
-**A port, not an emulator.** The game's own code is recompiled; calls into the PlayStation's libraries (graphics, geometry, CD, sound, controllers, memory cards, movies) land in native code, with no BIOS image. As in [OpenMKSF](https://github.com/CodaLilitari/OpenMKSF) and [OpenDemolition](https://github.com/CodaLilitari/OpenDemolition), the first builds run the libraries recompiled over psyq-recomp's models of the console's chips: that build is the baseline the native code is checked against, not the product.
+**A port, not an emulator.** The game's own code is recompiled; calls into the PlayStation's libraries (graphics, geometry, CD, sound, controllers, memory cards, movies) land in native code, with no BIOS image. As in [OpenMKSF](https://github.com/CodaLilitari/OpenMKSF), [OpenDemolition](https://github.com/CodaLilitari/OpenDemolition), and [OpenEhrgeiz](https://github.com/CodaLilitari/OpenEhrgeiz), the first builds run the libraries recompiled over psyq-recomp's models of the console's chips: that build is the baseline the native code is checked against, not the product.
 
-**Can I play it yet?** Yes — live 3D Arcade gameplay runs natively with **all six hardware device models switched off (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`)**, complete with 24-bit MDEC intro FMVs + XA-ADPCM audio, all 18 recompiled fighter code overlays, SPU combat SFX, and 16-track Red Book CD-DA John Williams soundtrack playback from your `.cue` sheet ([second run](docs/second-run.md)). `tools/check_runs.py` verifies four deterministic device-free runs (`fmv-220`, `title-550`, `charselect-850`, `fight-2200`), and `tools/build_play.py` builds the windowed SDL3 + Vulkan/D3D12 runner (`build/motk-play`).
+**Can I play it yet?** Yes — live 3D Arcade gameplay runs natively with **all six hardware device models switched off (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`)**, complete with 24-bit MDEC intro FMVs + XA-ADPCM audio, all 18 recompiled fighter code overlays, SPU combat SFX, and 16-track Red Book CD-DA John Williams soundtrack playback from your `.cue` sheet ([second run](docs/second-run.md)). `tools/gui.py` provides a point-and-click Setup, Asset Extractor & Launcher GUI, `tools/check_runs.py` verifies four deterministic device-free runs, and `tools/build_play.py` builds the windowed SDL3 + GPU runner (`build/motk-play`).
 
-[Disc notes](docs/disc-notes.md) · [First run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Rules for contributors](AGENTS.md)
+[Screenshots](docs/screenshots/README.md) · [Disc notes](docs/disc-notes.md) · [First run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Rules for contributors](AGENTS.md)
+
+## Screenshots (device-free native build)
+
+All four frames below were captured directly from our native build with `--disable-device sio0,cdrom,gpu,mdec,spu,dma` ([capture notes](docs/screenshots/README.md)):
+
+| Live 3D Arcade Fight (Bespin) | Arcade Character Select |
+| :---: | :---: |
+| ![Han Solo vs. Chewbacca on Bespin](docs/screenshots/arcade-fight-bespin.png) | ![Han Solo Character Select](docs/screenshots/character-select.png) |
+| **Title Screen** | **24-bit MDEC Intro FMV + XA Audio** |
+| ![Masters of Teräs Käsi Title Screen](docs/screenshots/title-screen.png) | ![LucasArts 24-bit MDEC FMV](docs/screenshots/fmv-lucasarts.png) |
+
+## Quick start (GUI Setup, Asset Extractor & Launcher)
+
+The easiest way to grab your disc image (`.cue` recommended for Red Book CD-DA music, or `.bin`, `.iso`, disc folder, or `.zip` backup), verify its hashes, extract `SLUS_005.62` and all 18 fighter overlays outside the git checkout, and launch the game is the built-in zero-dependency GUI (`Python 3.10+` standard library only; uses native `tkinter` desktop UI and falls back automatically to a local browser UI via `--web` if Tk isn't installed):
+
+- **Windows:** double-click `Setup-and-Play.cmd` (or run `python -B tools\gui.py`)
+- **Linux / macOS:** run `./setup-and-play.sh` (or `python3 -B tools/gui.py`; pass `--web` to force the browser UI)
+
+In the GUI:
+1. Click **Browse File…** and select your US `SLUS-00562` `.cue` (or `.bin` / `.iso` / `.zip` / folder).
+2. Confirm the external **Work / Extract Folder** (defaults to `../psx-work/motk`, outside git).
+3. Click **★ Extract, Build & Play** — or step through **1. Verify Disc** → **2. Extract Assets & Overlays** → **3. Verify Device-Free Runs** → **4. Build Windowed Player** → **▶ Launch Game**.
 
 ## Goals
 
-Same long-term targets as OpenMKSF and OpenDemolition: true library-level native port (retiring the hardware device models family by family via `--disable-device`), HD texture packs, higher rendering resolution, widescreen, modern controller/keyboard rebinding, save states, shorter loads, and eventually online play.
+Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all six hardware device models already retired via `--disable-device`), HD texture packs, higher rendering resolution, widescreen, modern controller/keyboard rebinding, save states, shorter loads, and eventually online play.
 
 ## What is known today
 
@@ -18,7 +40,7 @@ Same long-term targets as OpenMKSF and OpenDemolition: true library-level native
 - **Main executable + 18 fighter code overlays.** `SLUS_005.62` loads at `0x80010000..0x800AB800` (entry `0x80065A44`, 1,095 functions, 88,468 instructions). Its 78-entry `FILE.WFF` / `MOVIE.STR` table sits at `0x8008F188..0x8008F8D8` ([disc notes](docs/disc-notes.md#filewff-and-moviestr-table)). Each `.plr` fighter archive carries a MIPS-I fighter-controller overlay at `+0x34800` (Slot A at `0x80151000+`, Slot B at `0x801A7800+`); deduplicated across costumes, all **18 unique fighter overlays** are catalogued in [data/overlays-us.tsv](data/overlays-us.tsv) and sliced at build time from the user's disc image.
 - **Native PSY-Q library boundary, zero device models.** **0 game functions** below `0x80065A44` touch an I/O register. 62 PSY-Q library entries (`libspu`, `libcd`, `libpress`, `libetc`, `libgpu`) are replaced natively in `src/`, allowing `--disable-device sio0,cdrom,gpu,mdec,spu,dma` across all four pinned runs in [data/runs-us.json](data/runs-us.json).
 
-## Use your own disc
+## Command-line workflow (use your own disc)
 
 The tools never write to your image. Keep the image and everything extracted from it outside the checkout (here `../psx-work/motk`).
 
@@ -26,13 +48,10 @@ The tools never write to your image. Keep the image and everything extracted fro
 git clone --recursive https://github.com/CodaLilitari/OpenTerasKasi.git
 cd OpenTerasKasi
 python -B tools/motk_disc.py check --audio "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue"
-python -B psyq-recomp/tools/psxdisc.py extract "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" ../psx-work/motk/extracted /SLUS_005.62 /SYSTEM.CNF
-python -B psyq-recomp/tools/psxscan.py ../psx-work/motk/extracted/SLUS_005.62 --lib-start 0x80065a44 --identify --tsv ../psx-work/motk/extracted/functions-us.tsv
+python -B tools/gui.py --extract-only --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" --work ../psx-work/motk
 ```
 
-`check` compares your image with the hashes in `data/disc-us.json`. Python 3.10 or newer; standard library only.
-
-## Recompile and run headless
+### Verify all four device-free headless runs
 
 ```sh
 python -B tools/check_runs.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue"
@@ -40,7 +59,7 @@ python -B tools/check_runs.py --exe ../psx-work/motk/extracted/SLUS_005.62 --dis
 
 This recompiles `SLUS_005.62` and all 18 fighter overlays into `generated/slus_00562/`, builds `build/motk-headless`, and checks all four pinned device-free runs against `data/runs-us.json`. Needs a C11 compiler (`gcc` or `clang`). Nothing it writes is committed.
 
-## Or play it in a window
+### Build and play in an SDL3 window
 
 ```sh
 python -B tools/build_play.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" --disable-device sio0,cdrom,gpu,mdec,spu,dma --sdl ../SDL3 --run
@@ -50,12 +69,12 @@ Uses psyq-recomp's SDL3 front end (SDL3 is not vendored: pass `--sdl` on Windows
 
 ## No game data in this repository
 
-No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing converted from them, no recompiled code. Hashes, addresses, sizes and short identifying strings are fine. Details in [AGENTS.md](AGENTS.md).
+No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing converted from them, no recompiled code. Hashes, addresses, sizes, short identifying strings, and screenshots of our build running (`docs/screenshots/`) are fine. Details in [AGENTS.md](AGENTS.md).
 
 ## Credits
 
 - **Andrei Kiralv**: project lead
-- **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), device-free verification, build/check scripts, and documentation
+- **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), device-free verification, GUI setup/asset extractor, build/check scripts, screenshots, and documentation
 
 ## License
 

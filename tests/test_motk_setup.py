@@ -1,12 +1,20 @@
-"""Clean-room repository checks for OpenTerasKasi metadata and tools (no game data required)."""
+"""Clean-room repository checks for OpenTerasKasi metadata, screenshots, and GUI tools (no game data required)."""
 from __future__ import annotations
 
 import csv
 import json
+import socketserver
+import sys
+import tempfile
+import threading
 import unittest
+import urllib.request
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import gui  # noqa: E402
 
 
 class SetupMetadataTest(unittest.TestCase):
@@ -41,6 +49,58 @@ class SetupMetadataTest(unittest.TestCase):
         for case in runs["cases"]:
             self.assertIn("expected", case)
             self.assertEqual(len(case["expected"]["frame_sha256"]), 64)
+
+    def test_screenshots_documented(self) -> None:
+        shot_dir = ROOT / "docs" / "screenshots"
+        readme = (shot_dir / "README.md").read_text(encoding="utf-8")
+        for name in ("fmv-lucasarts.png", "title-screen.png", "character-select.png", "arcade-fight-bespin.png"):
+            self.assertTrue((shot_dir / name).exists(), f"missing screenshot {name}")
+            self.assertIn(name, readme)
+
+    def test_gui_work_dir_guard_and_disc_resolution(self) -> None:
+        with self.assertRaises(ValueError):
+            gui.validate_work_dir(ROOT / "extracted")
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            self.assertEqual(gui.validate_work_dir(t), t.resolve())
+            (t / "game (Track 01).bin").write_bytes(b"")
+            (t / "game.cue").write_text('FILE "game (Track 01).bin" BINARY\n', encoding="utf-8")
+            self.assertEqual(gui.find_disc_in_dir(t).name, "game.cue")
+            # Zip-slip guard
+            bad_zip = t / "bad.zip"
+            with zipfile.ZipFile(bad_zip, "w") as zf:
+                zf.writestr("../escape.bin", b"nope")
+            with self.assertRaises(ValueError):
+                gui.safe_unpack_zip(bad_zip, t / "out", lambda _: None)
+            # Clean zip unpack
+            good_zip = t / "good.zip"
+            with zipfile.ZipFile(good_zip, "w") as zf:
+                zf.writestr("motk/disc.cue", 'FILE "disc.bin" BINARY\n')
+                zf.writestr("motk/disc.bin", b"\x00" * 16)
+            found = gui.safe_unpack_zip(good_zip, t / "out2", lambda _: None)
+            self.assertEqual(found.name, "disc.cue")
+
+    def test_gui_commands_and_web_api(self) -> None:
+        cfg = gui.default_config()
+        cmd = gui.build_action_command("play", cfg, Path("/tmp/game.cue"), Path("/tmp/SLUS_005.62"))
+        self.assertIn("--disable-device", cmd)
+        self.assertIn(gui.ALL_DEVICES, cmd)
+        self.assertIn("--run", cmd)
+        tasks = gui.TaskManager()
+        httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), gui.make_web_handler(tasks))
+        port = httpd.server_address[1]
+        th = threading.Thread(target=httpd.serve_forever, daemon=True)
+        th.start()
+        try:
+            html = urllib.request.urlopen(f"http://127.0.0.1:{port}/").read().decode("utf-8")
+            self.assertIn("OpenTerasKasi", html)
+            browse = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/browse?mode=dir").read())
+            self.assertIn("cwd", browse)
+            logs = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/logs?since=0").read())
+            self.assertFalse(logs["running"])
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
 
 
 if __name__ == "__main__":
