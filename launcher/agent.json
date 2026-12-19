@@ -1,0 +1,7 @@
+{
+  "first": {"target": "slus_00562"},
+  "intro": {"target": "slus_00562", "case": "fmv-220"},
+  "title": {"target": "slus_00562", "case": "title-550"},
+  "select": {"target": "slus_00562", "case": "charselect-850"},
+  "fight": {"target": "slus_00562", "case": "fight-2200"}
+}

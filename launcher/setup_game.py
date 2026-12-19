@@ -1,0 +1,303 @@
+"""Build a Windows x64 player offline from the user's verified US disc.
+
+Adapted by Coda (Codex, OpenAI) from OpenMKSF launcher/setup_game.py,
+Copyright 2026 Andrei Kiralv. See NOTICE, LICENSE and LICENSE-ADDENDUM.md.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+APP = Path(__file__).resolve().parent
+KIT = APP / "psyq-recomp"
+ENGINE = APP / "engine"
+sys.path[:0] = [str(APP), str(APP / "tools"), str(KIT / "tools")]
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+PROJECT = "OpenTerasKasi"
+DISC = "disc.cue"
+MEDIA = (DISC, *(f"track{n:02d}.bin" for n in range(1, 18)))
+TARGETS = ("slus_00562",)
+MOVIE = "fmv-220"
+
+
+def player(target):
+    return "motk-play.exe"
+
+
+def executable(manifest, target):
+    return Path(manifest["boot"]["path"]).name.upper()
+
+
+def collect_overlays(target, disc, build):
+    import build_headless
+    if not (APP / "data/overlays-us.tsv").is_file():
+        raise ValueError("Missing the fighter overlay table. Extract the complete launcher ZIP.")
+    return build_headless.overlays(KIT, str(disc), build / "overlays")
+
+
+def say(message):
+    print(message, flush=True)
+
+
+def digest(path):
+    sha = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            sha.update(block)
+    return sha.hexdigest()
+
+
+def invoke(command, work, env, stage, *, timeout=240, expected=0):
+    result = subprocess.run(command, cwd=work, env=env, capture_output=True, timeout=timeout,
+                            creationflags=NO_WINDOW, text=True, encoding="utf-8", errors="replace")
+    if result.returncode != expected:
+        details = (result.stderr or result.stdout).strip()
+        if details:
+            say(details[-2200:])
+        raise RuntimeError(f"{stage} failed (exit {result.returncode}). See setup.log for details.")
+    return result.stdout
+
+
+def compile_target(target, disc, manifest, objects):
+    cc = APP / "cc/bin/clang.exe"
+    with tempfile.TemporaryDirectory(prefix="compile-", dir=disc.parent) as temp:
+        build = Path(temp)
+        env = dict(os.environ, TEMP=temp, TMP=temp, TMPDIR=temp)
+        env["PATH"] = os.pathsep.join([str(cc.parent), str(Path(os.environ["SystemRoot"]) / "System32")])
+        for variable in ("INCLUDE", "LIB", "CPATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "COMPILER_PATH"):
+            env.pop(variable, None)
+        boot = disc.parent / executable(manifest, target)
+        command = [sys.executable, "-I", "-B", "-X", "utf8", KIT / "recomp/psxrecomp.py",
+                   boot, "--out", build, "--config", APP / "config" / f"{target}.json"]
+        say(f"Translating {boot.name} and checking its overlays...")
+        for name, path, base in collect_overlays(target, disc, build):
+            command += ["--overlay", f"{name}={path}@{base:#x}"]
+        invoke(command, build, env, f"Translating {target}")
+        units = sorted([*build.glob("recomp_*.c"), *build.glob("ovl_*.c")])
+        if not (build / "recomp_000.c").is_file() or not (build / "recomp_table.c").is_file():
+            raise RuntimeError(f"No translated functions for {boot.name}.")
+
+        def compile_one(source):
+            invoke([cc, "-std=c11", "-O1", "-w", "-fwrapv", "-fno-strict-aliasing",
+                    "-I", KIT / "runtime", "-I", ".", "-c", source.name, "-o", source.stem + ".o"],
+                   build, env, f"Compiling {target}/{source.name}")
+
+        say(f"Compiling {target} (0 of {len(units)})...")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(os.cpu_count() or 1, 3)) as pool:
+            jobs = [pool.submit(compile_one, source) for source in units]
+            for i, job in enumerate(concurrent.futures.as_completed(jobs), 1):
+                job.result()
+                say(f"Compiling {target} ({i} of {len(units)})...")
+        say(f"Linking {target}...")
+        invoke([cc, "-s", "-o", disc.parent / player(target), *[s.stem + ".o" for s in units],
+                *[ENGINE / obj for obj in objects], ENGINE / "SDL3.lib", "-lws2_32"],
+               build, env, f"Linking {target}")
+
+
+def player_command(directory, manifest, target, stack=None):
+    # Narrow C file I/O only sees relative ASCII names, even under a Unicode profile.
+    return [directory / player(target), executable(manifest, target), "--disc", DISC,
+            "--stack", "0x" + (stack or manifest["system_cnf"]["STACK"]),
+            "--disable-device", "sio0,cdrom,gpu,mdec,spu,dma"]
+
+
+def controls(args):
+    options = ["--kb-layout", args.kb_layout]
+    if args.stick_dpad:
+        options.append("--stick-dpad")
+    if args.host or args.join or args.relay:
+        for key in ("host", "join", "relay", "room", "input_delay"):
+            value = getattr(args, key)
+            if value is not None:
+                options += ["--" + key.replace("_", "-"), str(value)]
+        if args.relay_host:
+            options.append("--relay-host")
+    else:
+        options += ["--card", "../save.mcd", "--card2", "../save2.mcd"]
+        if args.mode == "two":
+            options.append("--p2")
+        elif args.mode == "mixed":
+            options += ["--gamepad-port", "2"]
+    return options
+
+
+def play(directory, manifest, args):
+    cmd = player_command(directory, manifest, TARGETS[0]) + controls(args)
+    say("PLAYING")
+    result = subprocess.run(cmd, cwd=directory, creationflags=NO_WINDOW)
+    if result.returncode not in (0, 5):
+        raise RuntimeError(f"Player stopped with exit {result.returncode}.")
+
+
+def check_player(directory, manifest, reference=False):
+    """A short startup check, or the separate pinned movie case requested by the user."""
+    import psxruns
+    env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
+    with tempfile.TemporaryDirectory(dir=directory) as temp:
+        folder = Path(Path(temp).name)
+        neutral = folder / "neutral.txt"
+        (directory / neutral).write_bytes(b"")
+        opts = ["--renderer", "cpu", "--unthrottled", "--input", neutral]
+        frames = 3
+        if reference:
+            runs = json.loads((APP / "data/runs-us.json").read_text(encoding="utf-8"))
+            cases = {case["name"]: case for case in runs["cases"]}
+            case = cases[MOVIE]
+            frames = case["frames"]
+        cmd = player_command(directory, manifest, TARGETS[0])
+        report, frame = folder / "report.txt", folder / "frame.ppm"
+        invoke([*cmd, *opts, "--frames", str(frames), "--report", report, "--frame", frame],
+               directory, env, "Local player check", expected=6)
+        text = (directory / report).read_text(encoding="utf-8", errors="replace")
+        got = psxruns.parse_report(text) if reference else psxruns.parse_stop(text)
+        got["frame_sha256"] = psxruns.frame_hash(directory / frame)
+        if got["stop"] != psxruns.STOPS[6] or got["frames"] != frames or not got["cycles"]:
+            raise RuntimeError(f"Local player did not reach frame {frames}.")
+        if reference:
+            say(f"{MOVIE}: {got['xa_played']} XA sectors, {got['cdda_played']} CD-DA sectors, "
+                f"{got['samples_mixed']} samples mixed.")
+            # SDL plays into a dummy audio device. This checks counters, not a recorded WAV.
+            for key, value in case["expected"].items():
+                if key != "sound_sha256" and got.get(key) != value:
+                    raise RuntimeError(f"{MOVIE}: {key} was {got.get(key)}, expected {value}.")
+            say(f"{MOVIE} verified the frame hash and counters. Audio waveform was not checked.")
+        say(f"Verified {frames} frames at {got['cycles']} cycles.")
+
+
+def installed_files(manifest):
+    return [*MEDIA, *(executable(manifest, t) for t in TARGETS),
+            *(player(t) for t in TARGETS), "SDL3.dll"]
+
+
+def receipt(directory, manifest, version):
+    # Include each complete staged track, including pregaps, as well as the player and SDL.
+    return {"project": PROJECT, "version": version,
+            "files": {name: digest(directory / name) for name in installed_files(manifest)}}
+
+
+def cached(directory, manifest, version):
+    try:
+        record = json.loads((directory / "ready.json").read_text(encoding="utf-8"))
+        return record["version"] == version and record == receipt(directory, manifest, version)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def retire(directory, manifest):
+    """Remove only known, unchanged setup files. Preserve any additions or edits."""
+    try:
+        marker = directory / "ready.json"
+        record = json.loads(marker.read_text(encoding="utf-8"))
+        if record["project"] != PROJECT or not isinstance(record["files"], dict):
+            raise ValueError("Unknown setup receipt")
+        for name in installed_files(manifest):
+            path = directory / name
+            if path.is_file() and not path.is_symlink() and digest(path) == record["files"].get(name):
+                path.unlink()
+        marker.unlink()
+        directory.rmdir()
+    except (OSError, ValueError, KeyError, TypeError):
+        preserved = Path(tempfile.mkdtemp(prefix="preserved-", dir=directory.parent)) / "game"
+        directory.rename(preserved)
+        say(f"Additional or modified files were preserved in {preserved}.")
+
+
+def install(source, home, manifest, version):
+    from disc_setup import stage_disc
+    current, old = home / "game", home / "previous"
+    if old.exists() or (current.exists() and not (current / "ready.json").is_file()):
+        raise RuntimeError(f"Please check the existing setup folders in {home} before retrying.")
+    minimum = manifest["image"]["bytes"] + sum(track["bytes"] for track in manifest.get("audio", []))
+    if shutil.disk_usage(home).free < minimum:
+        raise ValueError("Insufficient free space for the disc copy on the local application data drive.")
+    with tempfile.TemporaryDirectory(prefix="setup-", dir=home) as staging:
+        game = Path(staging) / "game"
+        game.mkdir()
+        disc = stage_disc(source, game, manifest, say)
+        objects = json.loads((ENGINE / "objects.json").read_text(encoding="utf-8"))
+        for target in TARGETS:
+            compile_target(target, disc, manifest, objects[target])
+        shutil.copyfile(ENGINE / "SDL3.dll", game / "SDL3.dll")
+        say("Checking the new player...")
+        check_player(game, manifest)
+        (game / "ready.json").write_text(json.dumps(receipt(game, manifest, version)), encoding="utf-8")
+        # Cards live one level up. Keep the entire previous game intact until promotion succeeds.
+        if current.exists():
+            current.rename(old)
+        try:
+            game.rename(current)
+        except OSError:
+            if old.exists():
+                old.rename(current)
+            raise
+        if old.exists():
+            retire(old, manifest)
+    say("Setup complete.")
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--disc", type=Path, help="verify and build from your original US disc")
+    parser.add_argument("--setup-only", action="store_true")
+    parser.add_argument("--smoke-test", action="store_true", help="check local startup and exit")
+    parser.add_argument("--verify-reference", action="store_true", help="check the pinned movie and exit")
+    parser.add_argument("--mode", choices=("solo", "two", "mixed"), default="solo")
+    parser.add_argument("--kb-layout", choices=("classic", "wasd"), default="classic")
+    parser.add_argument("--stick-dpad", action=argparse.BooleanOptionalAction, default=True)
+    online = parser.add_mutually_exclusive_group()
+    online.add_argument("--host")
+    online.add_argument("--join")
+    online.add_argument("--relay")
+    parser.add_argument("--room", type=int)
+    parser.add_argument("--relay-host", action="store_true")
+    parser.add_argument("--input-delay", type=int, choices=range(1, 31))
+    args = parser.parse_args(argv)
+    if args.mode != "solo" and (args.host or args.join or args.relay):
+        parser.error("Choose solo local controls for online play.")
+    if not args.relay and (args.room is not None or args.relay_host):
+        parser.error("--room and --relay-host require --relay.")
+    if args.room is not None and not 1 <= args.room <= 999999:
+        parser.error("Room codes must be between 1 and 999999.")
+    if args.input_delay is not None and not (args.host or args.relay_host):
+        parser.error("--input-delay requires --host or --relay-host.")
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    manifest = json.loads((APP / "data/disc-us.json").read_text(encoding="utf-8"))
+    version = (APP / "version.txt").read_text(encoding="ascii").strip()
+    home = Path(os.environ["LOCALAPPDATA"]) / PROJECT / "us"
+    home.mkdir(parents=True, exist_ok=True)
+    current, old = home / "game", home / "previous"
+    if not current.exists() and (old / "ready.json").is_file():
+        old.rename(current)
+    if args.disc is None and not (current / DISC).is_file():
+        return 10
+    say("Checking the disc and local installation...")
+    rebuilt = args.disc is not None or not cached(current, manifest, version)
+    if rebuilt:
+        install(args.disc or current / DISC, home, manifest, version)
+    if args.smoke_test and not rebuilt:
+        check_player(current, manifest)
+    if args.verify_reference:
+        check_player(current, manifest, reference=True)
+    if not (args.setup_only or args.smoke_test or args.verify_reference):
+        play(current, manifest, args)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
+        print(str(error).replace("\n", " "), file=sys.stderr, flush=True)
+        sys.exit(1)

@@ -1,0 +1,33 @@
+OpenTerasKasi   /   US   /   Windows x64   /   v0.3.0
+
+Extract this entire ZIP into a writable folder. Open OpenTerasKasi.exe.
+Select your original US Masters of Teras Kasi CUE (SLUS-00562). Keep all
+17 tracks with the CUE, either in matching BINs or a single raw image with
+the correct indexes. A data-only ISO leaves out the 16 audio tracks.
+Extract any compressed disc archive first.
+
+Leave the launcher open while it verifies the disc and builds the player.
+The tools are bundled, so setup works offline. Open the same EXE to play
+again. Use the controls page for keyboard and SDL3 gamepad mappings.
+
+Setup, saves and the latest setup.log live under
+%LOCALAPPDATA%\OpenTerasKasi\us
+Back up save.mcd and save2.mcd before changing machines. Keep your original
+disc as a backup. Never distribute the installed data or generated player.
+
+Auto update checks start off. Enable them for daily GitHub checks or check
+manually. Each installation requires your approval. The new release goes
+beside this folder and reuses your local disc and saves.
+
+Optional checks from PowerShell in this folder
+  .\OpenTerasKasi.exe --smoke-test
+  .\OpenTerasKasi.exe --verify-reference
+
+Optional local MCP tools for a separate offline session after setup
+  .\app\python\python.exe -I -B -X utf8 .\app\psxmcp.py --print-config
+Add the printed entry only to a trusted client. It can receive game frames.
+No MCP service or client registration is enabled by default.
+
+Guide and source
+https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.3.0/docs/windows-launcher.md
+Credits and licenses are under app\notices.

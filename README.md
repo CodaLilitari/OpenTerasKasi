@@ -2,6 +2,18 @@
 
 OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) for the PlayStation. You build it locally from your own US disc (`SLUS-00562`). [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp) translates the game's MIPS code into C ahead of time and replaces Sony's PSY-Q libraries with native code.
 
+## Play on Windows x64
+
+**[Download OpenTerasKasi v0.3.0](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.0/OpenTerasKasi-US-win64.zip)** · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.0/SHA256SUMS.txt) · [Launcher guide](docs/windows-launcher.md)
+
+Extract the ZIP, run `OpenTerasKasi.exe` and select the CUE from your original US disc. Keep its data track and all 16 audio tracks together. Choose **Set up and play**. The [disc guide](docs/disc-notes.md) describes the soundtrack. The launcher verifies the disc, builds locally with the included tools and remembers the installation. Setup and local play work offline.
+
+Use **Controls** for keyboard layouts and SDL3 gamepads. Enable **Auto update checks** for daily GitHub checks with approval before installation. The optional [MCP tools](docs/windows-launcher.md) start a separate offline player. Both features start off.
+
+[![OpenTerasKasi one-time setup window](docs/screenshots/windows-setup.png)](docs/windows-launcher.md)
+
+## Project status
+
 **A port, not an emulator.** The game's own code is recompiled; calls into the PlayStation's libraries (graphics, geometry, CD, sound, controllers, memory cards, movies) land in native code, with no BIOS image. As in [OpenMKSF](https://github.com/CodaLilitari/OpenMKSF), [OpenDemolition](https://github.com/CodaLilitari/OpenDemolition), and [OpenEhrgeiz](https://github.com/CodaLilitari/OpenEhrgeiz), the first builds run the libraries recompiled over psyq-recomp's models of the console's chips: that build is the baseline the native code is checked against, not the product.
 
 **Can I play it yet?** Yes — live 3D Arcade & 2-player Online Versus gameplay runs natively with **all six hardware device models switched off (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`)**, complete with 24-bit MDEC intro FMVs + XA-ADPCM audio, all 18 recompiled fighter code overlays, SPU combat SFX, 16-track Red Book CD-DA John Williams soundtrack playback from your `.cue` sheet ([second run](docs/second-run.md)), and **deterministic 2-player Online Multiplayer** over Direct P2P UDP or NAT-friendly UDP Relay with LAN/Server Lobby Discovery ([online guide](docs/online.md)). `tools/gui.py` provides a point-and-click Setup, Asset Extractor, Online Lobby Browser & Launcher GUI, `tools/check_runs.py` verifies four deterministic device-free runs, `tools/check_online.py` verifies live 2-process Direct UDP & Relay matches, and `tools/build_play.py` builds the windowed SDL3 + GPU runner (`build/motk-play`).
@@ -22,9 +34,9 @@ All five frames below were captured directly from our native build with `--disab
 | :---: |
 | ![LucasArts 24-bit MDEC FMV](docs/screenshots/fmv-lucasarts.png) |
 
-## Quick start (GUI Setup, Asset Extractor & Launcher)
+## Build from source (GUI Setup, Asset Extractor & Launcher)
 
-The easiest way to grab your disc image (`.cue` recommended for Red Book CD-DA music, or `.bin`, `.iso`, disc folder, or `.zip` backup), verify its hashes, extract `SLUS_005.62` and all 18 fighter overlays outside the git checkout, and launch the game is the built-in zero-dependency GUI (`Python 3.10+` standard library only; uses native `tkinter` desktop UI and falls back automatically to a local browser UI via `--web` if Tk isn't installed):
+The source distribution provides a separate interface. One way to grab your disc image (`.cue` recommended for Red Book CD-DA music, or `.bin`, `.iso`, disc folder, or `.zip` backup), verify its hashes, extract `SLUS_005.62` and all 18 fighter overlays outside the git checkout, and launch the game is the built-in zero-dependency GUI (`Python 3.10+` standard library only; uses native `tkinter` desktop UI and falls back automatically to a local browser UI via `--web` if Tk isn't installed):
 
 - **Windows:** double-click `Setup-and-Play.cmd` (or run `python -B tools\gui.py`)
 - **Linux / macOS:** run `./setup-and-play.sh` (or `python3 -B tools/gui.py`; pass `--web` to force the browser UI)
@@ -107,7 +119,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, build/check scripts, screenshots, and documentation
-- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests.
+- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration.
 
 ## License
 

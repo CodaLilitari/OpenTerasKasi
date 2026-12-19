@@ -1,5 +1,7 @@
 # 2-Player Online Multiplayer (`OpenTerasKasi`)
 
+The [Windows launcher](windows-launcher.md) supports direct and relay play through **Online**. The source GUI also includes lobby discovery.
+
 OpenTerasKasi supports deterministic 2-player online Versus over UDP using `psyq-recomp`'s clean-room netplay engine (`psyq-recomp/runtime/net.c`) and the zero-dependency Lobby Directory & NAT-Friendly UDP Relay server (`tools/lobby_server.py`). Both machines run the full device-free recompiled game (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`), exchange only 6-byte PlayStation controller readings per frame, and verify parity every 30 frames with 64-bit full-machine state fingerprints (`2 MB RAM + CPU registers + COP0 + 1 MB VRAM + GPU state`).
 
 ## Quick start from the GUI (`tools/gui.py`)
