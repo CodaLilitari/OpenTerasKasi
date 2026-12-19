@@ -67,12 +67,16 @@ python3 -B tools/build_play.py \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
-- Both players must use the same US `SLUS-00562` disc and build (checked automatically on handshake via 64-bit dispatch/overlay digest).
+- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](../psyq-recomp/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
 - Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
-- Presentation options (`--scale`, `--res-scale`, `--aspect`, `--texture-filter`, `--mute`) do **not** affect deterministic game state, so players can mix display settings without desyncing.
+- Both peers must agree on expanded widescreen projection. F3 is locked online. Window scale and mute can differ.
 - While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).
 
-## Measured end-to-end verification
+## Checking a match
+
+[check_online.py](../tools/check_online.py) requires at least 30 frames. Each peer must reach its budget and produce the complete sequence of 30-frame fingerprints. The host must verify every checkpoint. Both final frames must be complete and identical. Relay runs also require forwarded packets and a clean worker shutdown.
+
+## Earlier end-to-end verification (toolkit `6e0c9f5`)
 
 Verified live between two independent `motk-headless` processes over `127.0.0.1` UDP with `--disable-device sio0,cdrom,gpu,mdec,spu,dma` and simulated internet latency (`PSX_NET_LAG=25:5`, ~62–66 ms RTT, `--input-delay 4`), driving a full 1,780-frame 2-player Versus match (**Han Solo** on Port 1 vs. **Boba Fett** on Port 2, exchanging kicks and combos):
 
@@ -87,7 +91,7 @@ Verified live between two independent `motk-headless` processes over `127.0.0.1`
 
 ![Han Solo vs. Boba Fett Online Versus](screenshots/online-versus.png)
 
-Reproduce anytime with:
+After rebuilding the headless target, run the same scenario with the current checks.
 
 ```sh
 python3 -B tools/check_online.py \

@@ -42,6 +42,17 @@ def toolkit() -> Path:
     raise SystemExit("psyq-recomp not found: run `git submodule update --init`, or put it next to OpenTerasKasi")
 
 
+def runner_tools():
+    """Load the shared checks from the same toolkit as the C runtime."""
+    folder = toolkit() / "tools"
+    if not (folder / "psxruns.py").is_file():
+        raise SystemExit("psyq-recomp is out of date: run git submodule update --init")
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
+    import psxruns
+    return psxruns
+
+
 def find_cc() -> str | None:
     """$CC, else the first of gcc and clang that compiles C11, else LLVM's default install on Windows."""
     if os.environ.get("CC"):
@@ -203,8 +214,7 @@ def main(argv: list[str] | None = None) -> int:
 
     stack = (disc.get("system_cnf") or {}).get("STACK") or f"{int(disc['boot']['s_addr'], 16) - 0xF0:08x}"
     report = build / "report.txt"
-    command = [str(binary), str(exe), "--stack", "0x" + stack, "--report",
-               str(report), "--waits", str(args.waits)]
+    command = [str(binary), str(exe), "--stack", "0x" + stack, "--waits", str(args.waits)]
     if args.trace:
         command += ["--trace", args.trace]
     if args.budget:
@@ -249,9 +259,7 @@ def main(argv: list[str] | None = None) -> int:
         command += ["--input-delay", str(args.input_delay)]
     if args.net_log:
         command += ["--net-log", args.net_log]
-    result = subprocess.run(command)
-    print(f"report: {report.relative_to(ROOT)}", flush=True)
-    return 0 if result.returncode in (1, 2, 5, 6) else result.returncode
+    return runner_tools().run_guest(command, report)
 
 
 if __name__ == "__main__":

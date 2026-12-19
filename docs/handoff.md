@@ -1,6 +1,12 @@
 # Handoff, December 2026
 
-## Pick up here (17 December 2026)
+## Verification changes (19 December 2026)
+
+Update the toolkit submodule and rebuild both runners. [Scripted runs](../tools/check_runs.py) now reject stale files, incomplete frame or audio output and unexpected stops, including during `--update`. The [audio test](../tests/test_check_runs.py) checks that changing the CD-DA count alone fails the fight comparison.
+
+[Online verification](online.md#checking-a-match) now checks the full match and relay shutdown. [Setup tests](../tests/test_motk_setup.py) cover separate ZIP backups, overlay hashes, failure reporting and cancellation. Run `python -B -m unittest discover tests -v` with the toolkit present. The retail results below describe the earlier revision. Rerun the pinned cases on your own disc before treating them as verified on this revision.
+
+## Earlier results (17 December 2026)
 
 OpenTerasKasi has reached **full device-free live 3D gameplay, Red Book CD-DA soundtrack, GUI Setup/Asset Extractor, and deterministic 2-player Online Multiplayer** (`psyq-recomp` `6e0c9f5`):
 

@@ -31,7 +31,7 @@ import urllib.parse
 import webbrowser
 import zipfile
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -151,16 +151,19 @@ class LocalLobbyManager:
                 return False, f"Cannot bind UDP port {port}: {exc}"
             self._server = srv
             self._port = srv.port
-            self._stop.clear()
-            self._thread = threading.Thread(target=self._loop, args=(srv,), daemon=True)
+            self._stop = threading.Event()
+            self._thread = threading.Thread(target=self._loop, args=(srv, self._stop), daemon=True)
             self._thread.start()
             return True, f"Local Lobby & Relay server started on UDP port {srv.port}"
 
-    def _loop(self, srv: lobby_mod.LobbyRelayServer) -> None:
+    def _loop(self, srv: lobby_mod.LobbyRelayServer, stop: threading.Event) -> None:
         try:
-            while not self._stop.is_set():
+            while not stop.is_set():
                 srv.poll_once(0.1)
         finally:
+            with self._lock:
+                if self._server is srv:
+                    self._server = self._thread = None
             srv.close()
 
     def stop(self) -> tuple[bool, str]:
@@ -196,26 +199,34 @@ def validate_work_dir(work_dir: Path) -> Path:
 
 
 def find_disc_in_dir(folder: Path) -> Path | None:
-    """Prefer .cue (preserves 16 Red Book CD-DA tracks), then Track 01 .bin, then .iso."""
-    cues = sorted(folder.rglob("*.cue"))
-    if cues:
-        return cues[0]
-    bins = sorted(folder.rglob("*.bin"))
+    return _choose_disc(folder.rglob("*"))
+
+
+def _choose_disc(paths: Iterable[Path]) -> Path | None:
+    """Prefer a CUE over a bare disc, including uppercase extensions on Linux."""
+    images = sorted(p for p in paths if p.suffix.lower() in (".cue", ".bin", ".iso", ".img") and p.is_file())
+    for p in images:
+        if p.suffix.lower() == ".cue":
+            return p
+    bins = [p for p in images if p.suffix.lower() == ".bin"]
     if bins:
         for b in bins:
             if "track 01" in b.name.lower() or "track01" in b.name.lower():
                 return b
         return bins[0]
-    isos = sorted(folder.rglob("*.iso"))
-    return isos[0] if isos else None
+    return images[0] if images else None
 
 
 def safe_unpack_zip(archive: Path, dest: Path, log: Callable[[str], None]) -> Path:
     """Safely unpack a user's .zip disc backup into <work_dir>/disc/ (zip-slip guarded)."""
-    dest.mkdir(parents=True, exist_ok=True)
-    base = dest.resolve()
-    log(f"Unpacking ZIP archive {archive.name} -> {dest} ...")
+    extracted: list[Path] = []
     with zipfile.ZipFile(archive, "r") as zf:
+        # Isolate different backups so a CUE cannot pick up an old track of the same name.
+        # The ZIP directory only selects a workspace. Disc verification still uses the data.
+        entries = [(m.filename, m.file_size, m.CRC) for m in zf.infolist()]
+        key = hashlib.sha256(json.dumps(entries).encode()).hexdigest()[:16]
+        base = dest.resolve() / key
+        log(f"Unpacking ZIP archive {archive.name} -> {base} ...")
         for member in zf.infolist():
             target = (base / member.filename).resolve()
             try:
@@ -228,7 +239,8 @@ def safe_unpack_zip(archive: Path, dest: Path, log: Callable[[str], None]) -> Pa
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with zf.open(member, "r") as src, target.open("wb") as dst:
                     shutil.copyfileobj(src, dst, 1024 * 1024)
-    found = find_disc_in_dir(base)
+                extracted.append(target)
+    found = _choose_disc(extracted)
     if not found:
         raise ValueError(f"No .cue, .bin, or .iso disc image found inside {archive.name}")
     log(f"Resolved disc image inside archive: {found}")
@@ -307,7 +319,8 @@ def inspect_status(cfg: dict) -> dict:
     if ovl_dir.exists():
         for r in ovl_rows:
             op = ovl_dir / f"{r['name']}.bin"
-            if op.exists() and op.stat().st_size == int(r["bytes"]):
+            if (op.is_file() and op.stat().st_size == int(r["bytes"])
+                    and hashlib.sha256(op.read_bytes()).hexdigest() == r["sha256"]):
                 ovl_ok_count += 1
     overlays_ok = ovl_ok_count == len(ovl_rows)
     overlays_detail = f"{ovl_ok_count}/{len(ovl_rows)} fighter overlays ready"
@@ -425,26 +438,29 @@ class TaskManager:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._logs: list[str] = []
+        self._log_count = 0
         self._running = False
         self._action = ""
         self._last_rc: int | None = None
-        self._proc: subprocess.Popen | None = None
+        self._proc = None
         self._cancel = False
 
     def log(self, line: str) -> None:
         with self._lock:
             self._logs.append(line)
+            self._log_count += 1
             if len(self._logs) > 2000:
                 self._logs = self._logs[-2000:]
 
     def snapshot(self, since: int = 0) -> dict:
         with self._lock:
+            first = self._log_count - len(self._logs)
             return {
                 "running": self._running,
                 "action": self._action,
                 "last_rc": self._last_rc,
-                "total": len(self._logs),
-                "lines": self._logs[since:],
+                "total": self._log_count,
+                "lines": self._logs[max(0, since - first):],
             }
 
     def cancel(self) -> None:
@@ -452,27 +468,28 @@ class TaskManager:
             self._cancel = True
             proc = self._proc
         if proc and proc.poll() is None:
-            proc.terminate()
-            self.log("[cancelled by user]")
+            try:
+                proc.cancel()
+                self.log("[cancelled by user]")
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                self.log(f"[could not stop task: {exc}]")
 
     def _run_subprocess(self, cmd: list[str]) -> int:
         self.log("$ " + " ".join(cmd))
-        proc = subprocess.Popen(
-            cmd, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, bufsize=1,
-        )
+        tasks = headless.runner_tools()
         with self._lock:
-            self._proc = proc
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            self.log(line.rstrip("\r\n"))
             if self._cancel:
-                proc.terminate()
-                break
-        rc = proc.wait()
-        with self._lock:
-            self._proc = None
-        return rc
+                return 130
+            self._proc = proc = tasks.TaskProcess(cmd, ROOT)
+        try:
+            with proc:
+                assert proc.stdout is not None
+                for line in proc.stdout:
+                    self.log(line.rstrip("\r\n"))
+                return proc.wait()
+        finally:
+            with self._lock:
+                self._proc = None
 
     def start(self, action: str, cfg: dict) -> tuple[bool, str]:
         with self._lock:
@@ -483,9 +500,16 @@ class TaskManager:
             self._last_rc = None
             self._cancel = False
             self._logs.clear()
-        save_config(cfg)
-        thread = threading.Thread(target=self._worker, args=(action, dict(cfg)), daemon=True)
-        thread.start()
+            self._log_count = 0
+        try:
+            save_config(cfg)
+            thread = threading.Thread(target=self._worker, args=(action, dict(cfg)), daemon=True)
+            thread.start()
+        except (OSError, RuntimeError, TypeError, ValueError) as exc:
+            with self._lock:
+                self._running = False
+                self._last_rc = 1
+            return False, f"Cannot start {action}: {exc}"
         return True, f"Started {action}"
 
     def _worker(self, action: str, cfg: dict) -> None:
@@ -495,7 +519,9 @@ class TaskManager:
             disc = resolve_disc_source(cfg.get("disc_path", ""), work_dir, self.log)
             exe = work_dir / "extracted" / "SLUS_005.62"
 
-            if action == "verify_disc":
+            if self._cancel:
+                rc = 130
+            elif action == "verify_disc":
                 rc = self._run_subprocess(build_action_command("verify_disc", cfg, disc, exe))
             elif action == "extract":
                 disc, exe = extract_assets(str(disc), str(work_dir), bool(cfg.get("extract_all")), self.log)
@@ -528,8 +554,13 @@ class TaskManager:
                             announcer.stop()
             else:
                 raise ValueError(f"Unknown action: {action}")
-            self.log(f"\n=== Completed '{action}' (exit {rc}) ===")
-        except Exception as exc:
+            if self._cancel:
+                rc = 130
+                self.log(f"\n=== Cancelled '{action}' ===")
+            else:
+                self.log(f"\n=== Completed '{action}' (exit {rc}) ===")
+        except (Exception, SystemExit) as exc:
+            # The command-line build helpers use SystemExit for setup and overlay errors.
             rc = 1
             self.log(f"\nERROR: {exc}")
         finally:

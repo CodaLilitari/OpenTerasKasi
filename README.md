@@ -35,6 +35,8 @@ In the GUI:
 3. Click **★ Extract, Build & Play** — or step through **1. Verify Disc** → **2. Extract Assets & Overlays** → **3. Verify Device-Free Runs** → **4. Build Windowed Player** → **▶ Launch Game**.
 4. For **2-Player Online Multiplayer**, pick **Host/Join Direct P2P** or **Host/Join NAT-Friendly Relay Lobby** under **Online Multiplayer & Lobbies**, click **Refresh Lobbies** to discover open LAN or Relay rooms, or toggle **Start Local Lobby/Relay Server (UDP 7847)** ([full online guide](docs/online.md)).
 
+The setup tool keeps separate extraction folders for different ZIP backups under `disc/` in your work folder. Each distinct backup can take another disc’s worth of space. It verifies overlay contents against the project hashes.
+
 ## Goals
 
 Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all six hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), HD texture packs, higher rendering resolution, widescreen, modern controller/keyboard rebinding, save states, and shorter loads.
@@ -64,6 +66,8 @@ python -B tools/check_runs.py --exe ../psx-work/motk/extracted/SLUS_005.62 --dis
 
 This recompiles `SLUS_005.62` and all 18 fighter overlays into `generated/slus_00562/`, builds `build/motk-headless`, and checks all four pinned device-free runs against `data/runs-us.json`. Needs a C11 compiler (`gcc` or `clang`). Nothing it writes is committed.
 
+After updating, run `git submodule update --init` and rebuild. The checkers use the shared Python tools in the pinned `psyq-recomp` revision. For `fight-2200` use the CUE with its audio tracks. The check compares the CD-DA sector count and the WAV hash. Each run uses fresh files. `--update` replaces the reference manifest only if every selected case completes and passes the output checks.
+
 ### Build and play in an SDL3 window
 
 ```sh
@@ -80,6 +84,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, build/check scripts, screenshots, and documentation
+- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration and regression tests.
 
 ## License
 

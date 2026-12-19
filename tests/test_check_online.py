@@ -1,0 +1,59 @@
+"""Check that the game-specific launcher passes both transports to the toolkit."""
+import io
+import sys
+import threading
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import check_online  # noqa: E402
+import gui  # noqa: E402
+
+
+class OnlineLauncherTest(unittest.TestCase):
+    def test_failed_relay_fails_the_command(self):
+        result = {
+            "frames": 1780, "delay": 4, "lag": "25:5", "elapsed_s": 0.1,
+            "host_rtt_ms": 40, "guest_rtt_ms": 40, "frame_sha256": "0" * 64,
+            "fingerprints_matched": 59, "fingerprints_expected": 59, "checks_verified": 59,
+        }
+        with (patch.object(Path, "exists", return_value=True),
+              patch.object(check_online, "run_match", side_effect=[result, RuntimeError("no relay")]) as run,
+              patch("sys.stdout", new_callable=io.StringIO) as out,
+              patch("sys.stderr", new_callable=io.StringIO) as err):
+            rc = check_online.main(["--exe", "exe", "--disc", "disc"])
+        self.assertEqual(rc, 1)
+        self.assertEqual([(c.args[6], c.args[9]) for c in run.call_args_list],
+                         [(1780, "direct"), (1780, "relay")])
+        self.assertIn("fingerprints=59/59", out.getvalue())
+        self.assertNotIn("PASS relay", out.getvalue())
+        self.assertIn("no relay", err.getvalue())
+
+    def test_relay_keeps_serving_after_udp_peer_leaves(self):
+        lobby = check_online.lobby_server
+        server = lobby.LobbyRelayServer("127.0.0.1", 0)
+        self.addCleanup(server.close)
+        peer = ("127.0.0.1", 10000)
+        request = (lobby.pack_list_request(lobby.DEFAULT_GAME_ID), peer)
+        sock = Mock()
+        sock.recvfrom.side_effect = [ConnectionResetError(10054, "peer closed"), request,
+                                     request, BlockingIOError()]
+        sock.sendto.side_effect = [ConnectionRefusedError(), 8]
+        with patch.object(server, "sock", sock), patch.object(lobby.select, "select", return_value=([sock], [], [])):
+            for _ in range(3):
+                server.poll_once(0)
+                if sock.sendto.call_count == 2:
+                    break
+        self.assertEqual(sock.sendto.call_count, 2)
+        self.assertEqual(sock.sendto.call_args.args[1], peer)
+
+    def test_failed_local_relay_is_no_longer_advertised_as_running(self):
+        manager = gui.LocalLobbyManager()
+        server = Mock()
+        server.poll_once.side_effect = OSError("socket closed")
+        manager._server = server
+        with self.assertRaises(OSError):
+            manager._loop(server, threading.Event())
+        self.assertFalse(manager.status()["running"])
+        server.close.assert_called_once()

@@ -287,9 +287,11 @@ class LobbyRelayServer:
             while True:
                 try:
                     data, addr = self.sock.recvfrom(2048)
-                except BlockingIOError:
+                    self.handle_packet(data, addr, now)
+                except (BlockingIOError, ConnectionResetError, ConnectionRefusedError):
+                    # A previous UDP destination can disappear (WinError 10054 on recvfrom).
+                    # Leave this socket open for the next peer and still run expiry below.
                     break
-                self.handle_packet(data, addr, now)
                 count += 1
         self.prune(now)
         return count

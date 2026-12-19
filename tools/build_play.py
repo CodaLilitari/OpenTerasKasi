@@ -177,8 +177,6 @@ def main(argv: list[str] | None = None) -> int:
         command += ["--frames", str(args.frames)]
     if args.frame:
         command += ["--frame", args.frame]
-    if args.report:
-        command += ["--report", args.report]
     if args.mute:
         command += ["--mute"]
     if args.unthrottled:
@@ -191,8 +189,8 @@ def main(argv: list[str] | None = None) -> int:
         command += ["--disable-device", args.disable_device]
     if args.instant_cd:
         command += ["--instant-cd"]
-    result = subprocess.run(command)
-    return 0 if result.returncode in (0, 1, 2, 5, 6) else result.returncode
+    report = Path(args.report) if args.report else None
+    return headless.runner_tools().run_guest(command, report, windowed=True)
 
 
 if __name__ == "__main__":
