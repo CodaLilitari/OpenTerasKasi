@@ -4,7 +4,7 @@ OpenTerasKasi supports deterministic 2-player online Versus over UDP using `psyq
 
 ## Quick start from the GUI (`tools/gui.py`)
 
-Open the GUI (`Setup-and-Play.cmd` on Windows, `./setup-and-play.sh` or `python3 -B tools/gui.py` on Linux/macOS) and scroll to **Online Multiplayer & Lobbies**:
+Open the GUI (`Setup-and-Play.cmd` on Windows, `./setup-and-play.sh` or `python3 -B tools/gui.py` on Linux/macOS) and scroll to **Players, Controls & Online Lobbies**. Each peer uses the [primary keyboard layout or first gamepad](../README.md#keyboard-and-gamepads). The joining player uses Enter or gamepad Start even though the session assigns them to P2. The separate P2 keys only apply when both people play on one machine.
 
 - **Host Online — Direct P2P (UDP Port):** Opens UDP port `7845` (configurable), automatically broadcasts your room on LAN (`UDP 7846`), and announces it to the configured Lobby Server (`UDP 7847`). No port forwarding needed on LAN; forward UDP `7845` on your router for direct internet play.
 - **Host Online — NAT-Friendly Relay Lobby:** Connects both players through `tools/lobby_server.py` (default `UDP 7847`) using a shared numeric **Room Code** (e.g. `1999`), requiring **zero router port forwarding** on either side.

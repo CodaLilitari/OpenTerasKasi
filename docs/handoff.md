@@ -2,6 +2,8 @@
 
 ## Verification changes (19 December 2026)
 
+The [controls guide](../README.md#keyboard-and-gamepads) covers local play on one keyboard, two gamepads, or a keyboard and one controller. The SDL launcher enables left-stick movement on digital pads. The toolkit tests inject keyboard events and use virtual gamepads. Physical controllers and retail matches still need a hardware check.
+
 Update the toolkit submodule and rebuild both runners. [Scripted runs](../tools/check_runs.py) now reject stale files, incomplete frame or audio output and unexpected stops, including during `--update`. The [audio test](../tests/test_check_runs.py) checks that changing the CD-DA count alone fails the fight comparison.
 
 [Online verification](online.md#checking-a-match) now checks the full match and relay shutdown. [Setup tests](../tests/test_motk_setup.py) cover separate ZIP backups, overlay hashes, failure reporting and cancellation. Run `python -B -m unittest discover tests -v` with the toolkit present. The retail results below describe the earlier revision. Rerun the pinned cases on your own disc before treating them as verified on this revision.

@@ -45,13 +45,33 @@ ALL_DEVICES = "sio0,cdrom,gpu,mdec,spu,dma"
 GAME_ID = "SLUS-00562"
 
 ONLINE_MODES = [
-    ("offline", "Offline (Single Player / Local)"),
+    ("offline", "Offline - one player, keyboard or gamepad"),
+    ("local_2p", "Local 2P - shared keyboard or two gamepads"),
+    ("local_pad2", "Local 2P - P1 keyboard and P2 gamepad"),
     ("host_direct", "Host Online — Direct P2P (UDP Port)"),
     ("join_direct", "Join Online — Direct P2P (HOST:PORT)"),
     ("host_relay", "Host Online — NAT-Friendly Relay Lobby"),
     ("join_relay", "Join Online — NAT-Friendly Relay Lobby"),
 ]
 ONLINE_MODE_IDS = {m[0] for m in ONLINE_MODES}
+
+CONTROLS = """P1 and each online player
+Move with the arrow keys. Enter starts and Right Shift selects.
+Z / X / A / S map to Cross / Circle / Square / Triangle.
+Q / E are L1 / R1.  1 / 3 are L2 / R2.  C / V are L3 / R3.
+
+Local P2
+Move with I / J / K / L. Right Ctrl starts and Backspace selects.
+N / M / U / O map to Cross / Circle / Square / Triangle.
+Y / P are L1 / R1.  7 / 9 are L2 / R2.  B / H are L3 / R3.
+
+Gamepads
+Move with the D-pad or left stick. Use Start or Menu to start.
+The bottom, right, left and top buttons match Cross, Circle, Square and Triangle.
+With two gamepads, the first controls P1 and the second controls P2.
+For a single gamepad on P2, choose P1 keyboard and P2 gamepad.
+
+For a local fight, P1 chooses VS MODE from the main menu."""
 
 
 def default_config() -> dict:
@@ -86,6 +106,13 @@ def load_config() -> dict:
     if cfg.get("online_mode") not in ONLINE_MODE_IDS:
         cfg["online_mode"] = "offline"
     return cfg
+
+
+def local_pad_flags(cfg: dict) -> list[str]:
+    mode = cfg.get("online_mode")
+    if mode == "local_pad2":
+        return ["--p2", "--gamepad-port", "2"]
+    return ["--p2"] if mode == "local_2p" else []
 
 
 def build_online_flags(cfg: dict) -> list[str]:
@@ -426,7 +453,7 @@ def build_action_command(action: str, cfg: dict, disc: Path, exe: Path) -> list[
         if cfg.get("mute"):
             cmd.append("--mute")
         if action == "play":
-            cmd += build_online_flags(cfg)
+            cmd += local_pad_flags(cfg) + build_online_flags(cfg)
             cmd.append("--run")
         return cmd
     raise ValueError(f"Unknown action: {action}")
@@ -620,6 +647,8 @@ def list_directory_entries(path_str: str, mode: str = "file") -> dict:
     return {"cwd": str(p), "parent": parent, "entries": entries}
 
 
+PLAYER_OPTIONS_HTML = "\n".join(f'<option value="{mid}">{label}</option>' for mid, label in ONLINE_MODES)
+
 WEB_HTML = """<!doctype html>
 <html lang="en">
 <head>
@@ -709,19 +738,17 @@ WEB_HTML = """<!doctype html>
 
   <div class="card">
     <div class="row" style="margin-bottom:8px">
-      <strong style="color:var(--accent)">Online Multiplayer &amp; Lobbies (2P Deterministic UDP / NAT-Friendly Relay)</strong>
+      <strong style="color:var(--accent)">Players, Controls &amp; Online Lobbies</strong>
       <span id="srvBadge" class="pill" style="margin-left:auto">Lobby Server: Stopped</span>
     </div>
     <div class="row">
       <label class="fld">Multiplayer Mode</label>
-      <select id="online_mode">
-        <option value="offline">Offline (Single Player / Local)</option>
-        <option value="host_direct">Host Online — Direct P2P (UDP Port)</option>
-        <option value="join_direct">Join Online — Direct P2P (HOST:PORT)</option>
-        <option value="host_relay">Host Online — NAT-Friendly Relay Lobby</option>
-        <option value="join_relay">Join Online — NAT-Friendly Relay Lobby</option>
-      </select>
+      <select id="online_mode">{PLAYER_OPTIONS_HTML}</select>
     </div>
+    <details style="margin-bottom:12px">
+      <summary style="cursor:pointer">Keyboard &amp; gamepad controls · Start with Enter or Right Ctrl for local P2</summary>
+      <div style="white-space:pre-line;font-size:.9rem;margin-top:8px">{CONTROLS}</div>
+    </details>
     <div class="online-grid">
       <label>Direct Host UDP Port<input id="net_port" type="number" min="1" max="65535" value="7845"></label>
       <label>Direct Join Address (HOST:PORT)<input id="net_host" type="text" placeholder="127.0.0.1:7845"></label>
@@ -897,7 +924,7 @@ init();
 </script>
 </body>
 </html>
-"""
+""".replace("{PLAYER_OPTIONS_HTML}", PLAYER_OPTIONS_HTML).replace("{CONTROLS}", CONTROLS)
 
 
 def make_web_handler(tasks: TaskManager, local_lobby: LocalLobbyManager | None = None):
@@ -993,7 +1020,7 @@ def run_web_gui(port: int = 0, open_browser: bool = True) -> int:
 
 def run_tk_gui() -> int:
     import tkinter as tk
-    from tkinter import filedialog, scrolledtext, ttk
+    from tkinter import filedialog, messagebox, scrolledtext, ttk
 
     tasks = TaskManager()
     local_lobby = LocalLobbyManager()
@@ -1111,12 +1138,16 @@ def run_tk_gui() -> int:
     ttk.Checkbutton(opts, text="Instant CD loads", variable=icd_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Mute", variable=mute_var).pack(side=tk.LEFT)
 
-    online_frame = ttk.LabelFrame(main, text="Online Multiplayer & Lobbies (2P UDP / NAT-Friendly Relay)", padding=8)
+    online_frame = ttk.LabelFrame(main, text="Players, Controls & Online Lobbies", padding=8)
     online_frame.pack(fill=tk.X, pady=(0, 8))
     ttk.Label(online_frame, text="Mode:").grid(row=0, column=0, sticky=tk.W, pady=2)
-    ttk.Combobox(online_frame, textvariable=omode_var, values=omode_labels, state="readonly").grid(
-        row=0, column=1, columnspan=3, sticky=tk.EW, padx=(6, 0), pady=2
+    player_row = ttk.Frame(online_frame)
+    player_row.grid(row=0, column=1, columnspan=3, sticky=tk.EW, padx=(6, 0), pady=2)
+    ttk.Combobox(player_row, textvariable=omode_var, values=omode_labels, state="readonly").pack(
+        side=tk.LEFT, fill=tk.X, expand=True
     )
+    ttk.Button(player_row, text="Keyboard & gamepad controls",
+               command=lambda: messagebox.showinfo("Controls", CONTROLS, parent=root)).pack(side=tk.RIGHT, padx=(6, 0))
     ttk.Label(online_frame, text="Host UDP Port:").grid(row=1, column=0, sticky=tk.W, pady=2)
     ttk.Entry(online_frame, textvariable=net_port_var, width=14).grid(row=1, column=1, sticky=tk.EW, padx=6, pady=2)
     ttk.Label(online_frame, text="Join HOST:PORT:").grid(row=1, column=2, sticky=tk.W, pady=2)

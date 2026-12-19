@@ -33,13 +33,36 @@ In the GUI:
 1. Click **Browse File…** and select your US `SLUS-00562` `.cue` (or `.bin` / `.iso` / `.zip` / folder).
 2. Confirm the external **Work / Extract Folder** (defaults to `../psx-work/motk`, outside git).
 3. Click **★ Extract, Build & Play** — or step through **1. Verify Disc** → **2. Extract Assets & Overlays** → **3. Verify Device-Free Runs** → **4. Build Windowed Player** → **▶ Launch Game**.
-4. For **2-Player Online Multiplayer**, pick **Host/Join Direct P2P** or **Host/Join NAT-Friendly Relay Lobby** under **Online Multiplayer & Lobbies**, click **Refresh Lobbies** to discover open LAN or Relay rooms, or toggle **Start Local Lobby/Relay Server (UDP 7847)** ([full online guide](docs/online.md)).
+4. For **2-Player Online Multiplayer**, pick **Host/Join Direct P2P** or **Host/Join NAT-Friendly Relay Lobby** under **Players, Controls & Online Lobbies**, click **Refresh Lobbies** to discover open LAN or Relay rooms, or toggle **Start Local Lobby/Relay Server (UDP 7847)** ([full online guide](docs/online.md)).
 
 The setup tool keeps separate extraction folders for different ZIP backups under `disc/` in your work folder. Each distinct backup can take another disc’s worth of space. It verifies overlay contents against the project hashes.
 
+## Keyboard and gamepads
+
+Choose a mode under **Players, Controls & Online Lobbies** before launching. Rebuild the player after updating the toolkit. Open **Keyboard & gamepad controls** in the desktop or browser launcher for a quick reference.
+
+- **Offline** lets one player use the keyboard or the first SDL3 gamepad. Online, each person uses those same controls on their own computer.
+- **Local 2P - shared keyboard or two gamepads** enables both sets of keys and assigns the first two gamepads to P1 and P2 in connection order. If a pad disconnects, the other stays on its port.
+- **Local 2P - P1 keyboard and P2 gamepad** assigns the first gamepad to P2. P2's keys still work.
+
+For a local match, P1 chooses **VS MODE** from the main menu.
+
+| Control | Player 1 or online | Local player 2 | SDL3 gamepad |
+|---|---|---|---|
+| Up / left / down / right | Arrow keys | I / J / K / L | D-pad or left stick |
+| Cross / Circle / Square / Triangle | Z / X / A / S | N / M / U / O | Bottom / right / left / top |
+| L1 / R1 | Q / E | Y / P | Shoulder buttons |
+| L2 / R2 | 1 / 3 | 7 / 9 | Triggers |
+| L3 / R3, if supported by the game | C / V | B / H | Stick clicks |
+| Start / Select | Enter / Right Shift | Right Ctrl / Backspace | Start / Back or equivalent |
+
+The keyboard map uses physical key positions on a US keyboard. With `--kb-layout wasd`, P1 can move with WASD or arrows. E or Space, F, V and C are Cross, Circle, Square and Triangle. Left Ctrl and R are L1 and R1. Q and Left Shift are L2 and R2. Z and X are the stick clicks. Tab or Right Shift selects, and Enter starts. P2 keeps the same keys in both layouts.
+
+For `tools/build_play.py --run`, add `--p2` for two local players or `--gamepad-port 2` for keyboard versus one controller. These launchers enable digital left-stick movement by default. Pass `--no-stick-dpad` to use just the D-pad for digital movement. If starting a compiled SDL binary directly, add `--stick-dpad` to enable this translation. F11 toggles fullscreen and Escape exits.
+
 ## Goals
 
-Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all six hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), HD texture packs, higher rendering resolution, widescreen, modern controller/keyboard rebinding, save states, and shorter loads.
+Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all six hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), HD texture packs, higher rendering resolution, widescreen, custom button rebinding, save states, and shorter loads.
 
 ## What is known today
 
@@ -84,7 +107,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, build/check scripts, screenshots, and documentation
-- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration and regression tests.
+- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests.
 
 ## License
 

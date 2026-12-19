@@ -62,7 +62,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run", action="store_true", help="run it after building")
     parser.add_argument("--input", help="with --run: script the pad by frame")
     parser.add_argument("--input2", help="with --run: script Port 2 pad by frame (offline 2P)")
-    parser.add_argument("--p2", action="store_true", help="with --run: connect Port 2 controller offline")
+    parser.add_argument("--p2", action="store_true", help="enable local P2 (second keyboard layout and second gamepad)")
+    parser.add_argument("--gamepad-port", type=int, choices=(1, 2),
+                        help="assign the first gamepad to P1 (default) or local P2 (implies --p2)")
+    parser.add_argument("--kb-layout", choices=("classic", "wasd"), default="classic",
+                        help="local keyboard layout (default: classic)")
+    parser.add_argument("--stick-dpad", action=argparse.BooleanOptionalAction, default=True,
+                        help="use the left stick for D-pad directions (default: on)")
     parser.add_argument("--host", help="with --run: host 2P online match on UDP [ADDR:]PORT (default 7845)")
     parser.add_argument("--join", help="with --run: join 2P online match at HOST[:PORT]")
     parser.add_argument("--relay", help="with --run: connect via NAT-friendly UDP Relay at HOST[:PORT]")
@@ -85,6 +91,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--instant-cd", action="store_true", help="with --run: skip drive latency on non-streaming direct-disc CD reads")
     parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
     args = parser.parse_args(argv)
+    online = any(value is not None for value in (args.host, args.join, args.relay))
+    if online and args.input2:
+        parser.error("--input2 is for offline play; each peer uses --input for its own pad")
+    if args.gamepad_port == 2 and (online or args.input2):
+        parser.error("--gamepad-port 2 requires offline play without --input2")
 
     disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
     exe = Path(args.exe)
@@ -151,8 +162,13 @@ def main(argv: list[str] | None = None) -> int:
         command += ["--input", args.input]
     if args.input2:
         command += ["--input2", args.input2]
-    if args.p2:
-        command += ["--p2"]
+    if args.p2 and not online:
+        command.append("--p2")
+    if args.gamepad_port is not None:
+        command += ["--gamepad-port", str(args.gamepad_port)]
+    command += ["--kb-layout", args.kb_layout]
+    if args.stick_dpad:
+        command.append("--stick-dpad")
     if args.host:
         command += ["--host", args.host]
     if args.join:
