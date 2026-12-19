@@ -1,10 +1,18 @@
 # 2-Player Online Multiplayer (`OpenTerasKasi`)
 
-The [Windows launcher](windows-launcher.md) supports direct and relay play through **Online**. The source GUI also includes lobby discovery.
+## Windows launcher v0.3.0
+
+1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs.
+2. Choose **Online…**. For a direct match, choose **Direct host** on one PC and **Direct join** on the other. For a relay match, choose **Relay host** and **Relay join** with the same relay address and room code.
+3. Choose **Use connection**, then **Play**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
+
+[![OpenTerasKasi connection options with Relay host selected](screenshots/windows-online.png)](windows-launcher.md#online-play)
+
+The preview shows the connection form. See the [Windows network settings](windows-launcher.md#online-play) for ports and input delay. The separate source GUI adds lobby discovery.
 
 OpenTerasKasi supports deterministic 2-player online Versus over UDP using `psyq-recomp`'s clean-room netplay engine (`psyq-recomp/runtime/net.c`) and the zero-dependency Lobby Directory & NAT-Friendly UDP Relay server (`tools/lobby_server.py`). Both machines run the full device-free recompiled game (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`), exchange only 6-byte PlayStation controller readings per frame, and verify parity every 30 frames with 64-bit full-machine state fingerprints (`2 MB RAM + CPU registers + COP0 + 1 MB VRAM + GPU state`).
 
-## Quick start from the GUI (`tools/gui.py`)
+## Lobby browser in the source GUI (`tools/gui.py`)
 
 Open the GUI (`Setup-and-Play.cmd` on Windows, `./setup-and-play.sh` or `python3 -B tools/gui.py` on Linux/macOS) and scroll to **Players, Controls & Online Lobbies**. Each peer uses the [primary keyboard layout or first gamepad](../README.md#keyboard-and-gamepads). The joining player uses Enter or gamepad Start even though the session assigns them to P2. The separate P2 keys only apply when both people play on one machine.
 
@@ -69,7 +77,7 @@ python3 -B tools/build_play.py \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
-- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](../psyq-recomp/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
+- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/v0.1.0-preview.2/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
 - Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
 - Both peers must agree on expanded widescreen projection. F3 is locked online. Window scale and mute can differ.
 - While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).

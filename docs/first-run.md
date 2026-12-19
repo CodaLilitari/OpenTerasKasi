@@ -1,5 +1,7 @@
 # The first run, 17 December 2026
 
+This is a development log. To play the current Windows release, use the [illustrated one-time setup guide](windows-launcher.md#first-run).
+
 `SLUS_005.62` recompiled to C11 by `psyq-recomp` (`ead0a19`) and run headless over the baseline device models with Andrei's US Track 01 disc image.
 
 To repeat it with your own disc:

@@ -1,6 +1,8 @@
 # Disc notes: US, SLUS-00562
 
-Everything here was read from Andrei's copy of the US disc on 17 December 2026 with `psyq-recomp/tools/psxdisc.py` and `psyq-recomp/tools/psxscan.py`. Figures from `psxscan` are heuristic counts; they will move as analysis improves.
+For [one-time Windows setup](windows-launcher.md#first-run), extract any compressed disc archive first. Select the CUE and keep all 17 tracks with it. The launcher accepts split BINs or a combined BIN with the correct indexes. Tracks 02–17 supply the music.
+
+The following data was read from Andrei's copy of the US disc on 17 December 2026 with `psyq-recomp/tools/psxdisc.py` and `psyq-recomp/tools/psxscan.py`. Figures from `psxscan` are heuristic counts; they will move as analysis improves.
 
 ## The image
 

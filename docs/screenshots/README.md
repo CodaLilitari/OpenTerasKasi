@@ -1,6 +1,42 @@
 # OpenTerasKasi Screenshots
 
-[Windows setup](windows-setup.png) is an offscreen rendering of the WinForms interface. Reproduce it from the Windows release with `OpenTerasKasi.exe --preview windows-setup.png --preview-state setup`. The art is drawn by [the launcher](../../launcher/Launcher.cs) with no game files loaded.
+## Windows launcher v0.3.0
+
+[Download the Windows ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.0/OpenTerasKasi-US-win64.zip) · [Setup guide](../windows-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.3.0)
+
+Open `OpenTerasKasi.exe` after extracting the ZIP. Select the original US CUE with all 17 tracks. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
+
+| First launch · Set up and play | Later launches · Play |
+| --- | --- |
+| [![OpenTerasKasi one-time disc setup](windows-setup.png)](windows-setup.png) | [![OpenTerasKasi ready to play after setup](windows-ready.png)](windows-ready.png) |
+
+### During setup
+
+The launcher verifies your disc and builds the player locally. **View log** shows the current stage. The progress count below is illustrative.
+
+[![OpenTerasKasi building the player with the bundled compiler](windows-working.png)](windows-working.png)
+
+### Controls and online play
+
+| [Controls](../windows-launcher.md#controls-and-local-play) · Choose Classic or WASD | [Online play](../windows-launcher.md#online-play) · Choose a direct or relay connection |
+| --- | --- |
+| [![Classic keys and gamepad layout](windows-controls.png)](windows-controls.png) | [![Direct and relay connection options](windows-online.png)](windows-online.png) |
+
+### How these previews were made
+
+The [v0.3.0 launcher](https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.3.0/launcher/Launcher.cs) rendered all five 848 × 594 previews offscreen. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
+
+To reproduce them in PowerShell, open the extracted release folder and run the following loop.
+
+```powershell
+foreach ($state in 'setup', 'working', 'ready', 'controls', 'online') {
+    .\OpenTerasKasi.exe --preview "windows-$state.png" --preview-state $state | Out-Host
+}
+```
+
+## Gameplay and movie captures
+
+The older images below retain their original build information. The [v0.3.0 verification results](../handoff.md#windows-release-v030) cover the current release.
 
 Every gameplay and movie screenshot in this directory was captured directly from our native, device-free `OpenTerasKasi` build running over Andrei's US `SLUS-00562` disc with **all six PlayStation hardware device models switched off (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`)** on `psyq-recomp` (`6e0c9f5`), via `tools/check_runs.py` against [data/runs-us.json](../../data/runs-us.json) and `tools/check_online.py` for the 2-player online Versus match, then scaled to PlayStation 4:3 CRT display aspect (`640×480`, and `640×256` for the letterboxed 24-bit `512×128` FMV).
 
