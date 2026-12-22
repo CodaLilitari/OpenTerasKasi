@@ -23,10 +23,10 @@ jobs:
         system: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.system }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: recursive
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - run: python -B -m unittest discover tests
@@ -35,7 +35,7 @@ jobs:
     name: Windows package
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: recursive
       - name: Build
@@ -48,13 +48,13 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP/package/OpenTerasKasi-US-win64.zip" "$env:RUNNER_TEMP/try"
           $folder = "$env:RUNNER_TEMP/try/OpenTerasKasi"
           & "$folder/app/python/python.exe" -I -B -X utf8 psyq-recomp/tests/check_package.py $folder --pictures "$env:RUNNER_TEMP/pictures"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows
           path: ${{ runner.temp }}/package/*.zip
           if-no-files-found: error
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-pictures
           path: ${{ runner.temp }}/pictures
@@ -78,7 +78,7 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
             libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev \
             libusb-1.0-0-dev libasound2-dev libpulse-dev libpipewire-0.3-dev
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: recursive
       - name: Build
@@ -88,13 +88,13 @@ jobs:
           python3 -B tools/package_linux.py --downloads /tmp/downloads --sdl /tmp/sdl3 --out /tmp/package
           mkdir /tmp/check
           cp psyq-recomp/tests/check_package.py psyq-recomp/tests/asm.py /tmp/check
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: linux
           path: /tmp/package/*.tar.gz
           if-no-files-found: error
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: check
           path: /tmp/check
@@ -108,8 +108,10 @@ jobs:
         include:
           - system: ubuntu:22.04
             prepare: apt-get update && apt-get install -y ca-certificates
-          - system: ubuntu:26.04
-            prepare: apt-get update && apt-get install -y ca-certificates
+          - system: ubuntu:26.04         # also with a screen and Mesa's software Vulkan driver
+            prepare: apt-get update && apt-get install -y ca-certificates xvfb xauth mesa-vulkan-drivers libxcursor1 libxi6 libxrandr2 libxss1 libxkbcommon0
+            with: xvfb-run -a
+            also: --gpu
           - system: debian:12
             prepare: apt-get update && apt-get install -y ca-certificates
           - system: fedora:latest
@@ -123,10 +125,10 @@ jobs:
     steps:
       - name: Prepare
         run: ${{ matrix.prepare }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: linux
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: check
           path: check
@@ -134,4 +136,4 @@ jobs:
       - name: Try it
         run: |
           tar -xzf OpenTerasKasi-US-linux-x64.tar.gz
-          OpenTerasKasi/app/python/bin/python3 -I -B -X utf8 check/check_package.py OpenTerasKasi
+          ${{ matrix.with }} OpenTerasKasi/app/python/bin/python3 -I -B -X utf8 check/check_package.py OpenTerasKasi ${{ matrix.also }}
