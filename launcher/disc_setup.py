@@ -1,7 +1,7 @@
 """Offline staging for the US Masters of Teräs Käsi disc (SLUS-00562).
 
 Inspired by OpenMKSF's launcher/disc_setup.py (Copyright 2026 Andrei Kiralv,
-Coda contribution, Apache-2.0 + attribution addendum). Standard library only.
+Coda contribution, Apache-2.0 + attribution addendum). Standard library and the toolkit's psxhost.py only.
 
 Accept a BINARY CUE with contiguous raw data and audio tracks in one or more
 BINs. The project's audio hashes cover INDEX 01 payloads, not INDEX 00 gaps.
@@ -16,6 +16,8 @@ import re
 import tempfile
 from pathlib import Path, PureWindowsPath
 
+from psxhost import existing
+
 SECTOR = 2352
 BOOT = "SLUS_005.62"
 
@@ -24,7 +26,7 @@ def _bin(sheet: Path, name: str) -> Path:
     relative = PureWindowsPath(name)
     if relative.anchor or ".." in relative.parts or ":" in name or "\0" in name:
         raise ValueError("Each FILE must name a relative BIN within the CUE folder.")
-    path = sheet.parent.joinpath(*relative.parts).resolve()
+    path = existing(sheet.parent.joinpath(*relative.parts)).resolve()
     if not path.is_relative_to(sheet.parent) or path.suffix.lower() != ".bin":
         raise ValueError("Each FILE must name a relative BIN within the CUE folder.")
     if not path.is_file():

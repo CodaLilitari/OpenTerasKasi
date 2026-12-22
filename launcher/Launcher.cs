@@ -511,6 +511,7 @@ namespace DiscLauncher {
                 using (var family=new FontFamily(Game.Fire?"Georgia":"Segoe UI"))
                 using (var face=new LinearGradientBrush(new Point(0,72),new Point(0,136),Color.White,
                                                         Game.Hex(Game.Fire?0xffbd80:0xafdbff))) {
+                    face.WrapMode=WrapMode.TileFlipXY;  // letters may reach above the gradient
                     word.AddString(Game.Name,family,(int)FontStyle.Bold,Game.Fire?62:58,new Point(33,55),StringFormat.GenericTypographic);
                     g.FillPath(face,word);
                 }

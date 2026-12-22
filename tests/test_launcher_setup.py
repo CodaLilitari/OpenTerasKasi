@@ -21,6 +21,10 @@ psxruns = build_headless.runner_tools()
 
 
 class WindowsSetup(unittest.TestCase):
+    """The setup of the Windows package. LinuxSetup below runs the same tests on the other one's."""
+    HOST = {"WINDOWS": True, "SDL": "SDL3.dll"}
+    DATA = "LOCALAPPDATA"
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -30,15 +34,14 @@ class WindowsSetup(unittest.TestCase):
         self.game = self.home / "game"
         engine = self.app / "engine"
         engine.mkdir(parents=True)
-        (engine / "SDL3.dll").write_bytes(b"test library")
-        objects = {target: [f"{target}.o"] for target in setup.TARGETS}
-        (engine / "objects.json").write_text(json.dumps(objects))
+        (engine / self.HOST["SDL"]).write_bytes(b"test library")
         (self.app / "data").mkdir()
         (self.app / "data/disc-us.json").write_text(json.dumps(self.manifest))
         (self.app / "version.txt").write_text("1")
         self.built = []
         for patch in (
-            mock.patch.dict(os.environ, LOCALAPPDATA=str(self.home.parents[1])),
+            mock.patch.dict(os.environ, {self.DATA: str(self.home.parents[1])}),
+            mock.patch.multiple(setup.psxhost, **self.HOST),
             mock.patch.multiple(setup, APP=self.app, ENGINE=engine, say=mock.Mock()),
             mock.patch.object(setup, "compile_target", self.compile_fixture),
             mock.patch.object(setup, "invoke", self.run_fixture),
@@ -46,9 +49,8 @@ class WindowsSetup(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def compile_fixture(self, target, disc, manifest, objects):
+    def compile_fixture(self, target, disc, manifest):
         self.built.append(target)
-        self.assertEqual(objects, [f"{target}.o"])
         self.assertEqual(disc.name, setup.DISC)
         self.assertTrue((disc.parent / setup.executable(manifest, target)).is_file())
         (disc.parent / setup.player(target)).write_bytes(target.encode("ascii"))
@@ -94,7 +96,7 @@ class WindowsSetup(unittest.TestCase):
     def test_corruption_and_failed_setup(self):
         self.install()
         marker = (self.game / "ready.json").read_bytes()
-        for name in (setup.MEDIA[-1], setup.player(setup.TARGETS[-1]), "SDL3.dll"):
+        for name in (setup.MEDIA[-1], setup.player(setup.TARGETS[-1]), self.HOST["SDL"]):
             path = self.game / name
             original = path.read_bytes()
             path.write_bytes(bytes([original[0] ^ 1]) + original[1:])
@@ -151,3 +153,17 @@ class WindowsSetup(unittest.TestCase):
         self.assertIn("../save2.mcd", cmd)
         self.assertIn("--p2", cmd)
         self.assertNotIn("--mute", cmd)
+
+
+class LinuxSetup(WindowsSetup):
+    HOST = {"WINDOWS": False, "SDL": "libSDL3.so.0"}
+    DATA = "XDG_DATA_HOME"
+
+    def test_the_programs_have_no_suffix(self):
+        self.install()
+        self.assertTrue({setup.player(target) for target in setup.TARGETS} <= {p.name for p in self.game.iterdir()})
+        self.assertFalse(list(self.game.glob("*.exe")) + list(self.game.glob("*.dll")))
+
+
+if __name__ == "__main__":
+    unittest.main()

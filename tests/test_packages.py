@@ -1,4 +1,4 @@
-"""What the Windows release ZIP is made of, checked without building it."""
+"""What the release packages are made of, checked without building them."""
 from __future__ import annotations
 
 import json
@@ -14,6 +14,7 @@ import build_headless  # noqa: E402
 
 sys.path.insert(0, str(build_headless.toolkit() / "tools"))
 import psxpackage  # noqa: E402
+import psxpackage_linux  # noqa: E402
 
 
 class WindowsPackage(unittest.TestCase):
@@ -46,6 +47,21 @@ class WindowsPackage(unittest.TestCase):
             for script in filter(None, (case.get("input"), case.get("input2"))):
                 with self.subTest(preset=name):
                     self.assertIn(script, self.extras)
+
+    def test_the_linux_package_has_the_same_contents(self):
+        with mock.patch.object(psxpackage_linux, "main") as main:
+            runpy.run_path(str(ROOT / "tools/package_linux.py"), run_name="__main__")
+        self.assertEqual(main.call_args.args[2:], (self.runtime, self.sources, self.extras))
+
+    def test_the_linux_launcher_has_its_look_and_texts(self):
+        folder = ROOT / "launcher/linux"
+        for picture in ("banner.png", "icon.png"):
+            self.assertEqual((folder / picture).read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+        version = (ROOT / "launcher/release.txt").read_text(encoding="ascii").strip()
+        for page in ("Start here.txt", "linux/Start here.txt"):
+            text = (ROOT / "launcher" / page).read_text(encoding="utf-8")
+            self.assertIn(version, text.splitlines()[0])
+            self.assertIn(f"/blob/{version}/docs/", text)
 
 
 if __name__ == "__main__":

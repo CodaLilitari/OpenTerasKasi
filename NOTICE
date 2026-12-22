@@ -17,7 +17,7 @@ OpenTerasKasi is developed by Andrei Kiralv with AI collaborators, credited by n
 
   Red (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for
   the running drop kick and the save prompts, the move to native callbacks and timers,
-  the library comparison in probes/, and the Practice and save runs
+  the library comparison in probes/, the Practice and save runs, and the Linux package
 
 These credits are attribution notices under Section 4(d) of the Apache License,
 Version 2.0, and are covered by the OpenTerasKasi AI Attribution Addendum

@@ -1,4 +1,4 @@
-"""Build a Windows x64 player offline from the user's verified US disc.
+"""Build a player for this computer offline from the user's verified US disc.
 
 Adapted by Coda (Codex, OpenAI) from OpenMKSF launcher/setup_game.py,
 Copyright 2026 Andrei Kiralv. See NOTICE, LICENSE and LICENSE-ADDENDUM.md.
@@ -20,6 +20,8 @@ APP = Path(__file__).resolve().parent
 KIT = APP / "psyq-recomp"
 ENGINE = APP / "engine"
 sys.path[:0] = [str(APP), str(APP / "tools"), str(KIT / "tools")]
+import psxhost  # noqa: E402  what differs between Windows and Linux
+
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PROJECT = "OpenTerasKasi"
 DISC = "disc.cue"
@@ -29,7 +31,7 @@ MOVIE = "fmv-220"
 
 
 def player(target):
-    return "motk-play.exe"
+    return psxhost.program("motk-play")
 
 
 def executable(manifest, target):
@@ -41,6 +43,11 @@ def collect_overlays(target, disc, build):
     if not (APP / "data/overlays-us.tsv").is_file():
         raise ValueError("Missing the fighter overlay table. Extract the complete launcher ZIP.")
     return build_headless.overlays(KIT, str(disc), build / "overlays")
+
+
+def home():
+    """The folder of the installed game, its saves and settings."""
+    return psxhost.data_folder() / PROJECT / "us"
 
 
 def say(message):
@@ -66,40 +73,33 @@ def invoke(command, work, env, stage, *, timeout=240, expected=0):
     return result.stdout
 
 
-def compile_target(target, disc, manifest, objects):
-    cc = APP / "cc/bin/clang.exe"
+def compile_target(target, disc, manifest):
     with tempfile.TemporaryDirectory(prefix="compile-", dir=disc.parent) as temp:
         build = Path(temp)
-        env = dict(os.environ, TEMP=temp, TMP=temp, TMPDIR=temp)
-        env["PATH"] = os.pathsep.join([str(cc.parent), str(Path(os.environ["SystemRoot"]) / "System32")])
-        for variable in ("INCLUDE", "LIB", "CPATH", "C_INCLUDE_PATH", "LIBRARY_PATH", "COMPILER_PATH"):
-            env.pop(variable, None)
+        cc = psxhost.Compiler(APP, build)
         boot = disc.parent / executable(manifest, target)
         command = [sys.executable, "-I", "-B", "-X", "utf8", KIT / "recomp/psxrecomp.py",
                    boot, "--out", build, "--config", APP / "config" / f"{target}.json"]
         say(f"Translating {boot.name} and checking its overlays...")
         for name, path, base in collect_overlays(target, disc, build):
             command += ["--overlay", f"{name}={path}@{base:#x}"]
-        invoke(command, build, env, f"Translating {target}")
+        invoke(command, build, cc.env, f"Translating {target}")
         units = sorted([*build.glob("recomp_*.c"), *build.glob("ovl_*.c")])
         if not (build / "recomp_000.c").is_file() or not (build / "recomp_table.c").is_file():
             raise RuntimeError(f"No translated functions for {boot.name}.")
 
         def compile_one(source):
-            invoke([cc, "-std=c11", "-O1", "-w", "-fwrapv", "-fno-strict-aliasing",
-                    "-I", KIT / "runtime", "-I", ".", "-c", source.name, "-o", source.stem + ".o"],
-                   build, env, f"Compiling {target}/{source.name}")
+            invoke(cc.compile(source.name), build, cc.env, f"Compiling {target}/{source.name}")
 
         say(f"Compiling {target} (0 of {len(units)})...")
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(os.cpu_count() or 1, 3)) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(os.cpu_count() or 1, psxhost.JOBS)) as pool:
             jobs = [pool.submit(compile_one, source) for source in units]
             for i, job in enumerate(concurrent.futures.as_completed(jobs), 1):
                 job.result()
                 say(f"Compiling {target} ({i} of {len(units)})...")
         say(f"Linking {target}...")
-        invoke([cc, "-s", "-o", disc.parent / player(target), *[s.stem + ".o" for s in units],
-                *[ENGINE / obj for obj in objects], ENGINE / "SDL3.lib", "-lws2_32"],
-               build, env, f"Linking {target}")
+        invoke(cc.link(target, disc.parent / player(target), [source.name for source in units]),
+               build, cc.env, f"Linking {target}")
 
 
 def player_command(directory, manifest, target, stack=None):
@@ -174,7 +174,7 @@ def check_player(directory, manifest, reference=False):
 
 def installed_files(manifest):
     return [*MEDIA, *(executable(manifest, t) for t in TARGETS),
-            *(player(t) for t in TARGETS), "SDL3.dll"]
+            *(player(t) for t in TARGETS), psxhost.SDL]
 
 
 def receipt(directory, manifest, version):
@@ -210,22 +210,21 @@ def retire(directory, manifest):
         say(f"Additional or modified files were preserved in {preserved}.")
 
 
-def install(source, home, manifest, version):
+def install(source, folder, manifest, version):
     from disc_setup import stage_disc
-    current, old = home / "game", home / "previous"
+    current, old = folder / "game", folder / "previous"
     if old.exists() or (current.exists() and not (current / "ready.json").is_file()):
-        raise RuntimeError(f"Please check the existing setup folders in {home} before retrying.")
+        raise RuntimeError(f"Please check the existing setup folders in {folder} before retrying.")
     minimum = manifest["image"]["bytes"] + sum(track["bytes"] for track in manifest.get("audio", []))
-    if shutil.disk_usage(home).free < minimum:
+    if shutil.disk_usage(folder).free < minimum:
         raise ValueError("Insufficient free space for the disc copy on the local application data drive.")
-    with tempfile.TemporaryDirectory(prefix="setup-", dir=home) as staging:
+    with tempfile.TemporaryDirectory(prefix="setup-", dir=folder) as staging:
         game = Path(staging) / "game"
         game.mkdir()
         disc = stage_disc(source, game, manifest, say)
-        objects = json.loads((ENGINE / "objects.json").read_text(encoding="utf-8"))
         for target in TARGETS:
-            compile_target(target, disc, manifest, objects[target])
-        shutil.copyfile(ENGINE / "SDL3.dll", game / "SDL3.dll")
+            compile_target(target, disc, manifest)
+        shutil.copyfile(ENGINE / psxhost.SDL, game / psxhost.SDL)
         say("Checking the new player...")
         check_player(game, manifest)
         (game / "ready.json").write_text(json.dumps(receipt(game, manifest, version)), encoding="utf-8")
@@ -275,9 +274,9 @@ def main(argv=None):
     args = parse_args(argv)
     manifest = json.loads((APP / "data/disc-us.json").read_text(encoding="utf-8"))
     version = (APP / "version.txt").read_text(encoding="ascii").strip()
-    home = Path(os.environ["LOCALAPPDATA"]) / PROJECT / "us"
-    home.mkdir(parents=True, exist_ok=True)
-    current, old = home / "game", home / "previous"
+    folder = home()
+    folder.mkdir(parents=True, exist_ok=True)
+    current, old = folder / "game", folder / "previous"
     if not current.exists() and (old / "ready.json").is_file():
         old.rename(current)
     if args.disc is None and not (current / DISC).is_file():
@@ -285,7 +284,7 @@ def main(argv=None):
     say("Checking the disc and local installation...")
     rebuilt = args.disc is not None or not cached(current, manifest, version)
     if rebuilt:
-        install(args.disc or current / DISC, home, manifest, version)
+        install(args.disc or current / DISC, folder, manifest, version)
     if args.smoke_test and not rebuilt:
         check_player(current, manifest)
     if args.verify_reference:

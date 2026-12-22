@@ -9,7 +9,9 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "launcher"))
+sys.path[:0] = [str(ROOT / "launcher"), str(ROOT / "tools")]
+import build_headless  # noqa: E402
+sys.path.insert(0, str(build_headless.toolkit() / "tools"))
 import disc_setup  # noqa: E402
 
 
@@ -72,6 +74,13 @@ class LauncherDiscTest(unittest.TestCase):
 
     def stage(self, source):
         return disc_setup.stage_disc(source, self.dest, self.manifest, self.messages.append)
+
+    def test_a_cue_may_spell_the_names_in_another_case(self):
+        """Windows does not care. Elsewhere a CUE that says TRACK 01.BIN next to track 01.bin has to work as well."""
+        text = self.cue.read_text(encoding="utf-8-sig").replace("disc part", "Disc PART").replace(".bin", ".BIN")
+        self.cue.write_text(text, encoding="utf-8")
+        self.stage(self.cue)
+        self.assertEqual(len(list(self.dest.glob("track*.bin"))), 17)
 
     def test_split_merged_and_restage_are_bit_identical(self):
         originals = {p: p.read_bytes() for p in self.cue.parent.iterdir()}
