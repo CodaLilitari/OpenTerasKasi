@@ -1,32 +1,40 @@
 # OpenTerasKasi Screenshots
 
-## Windows launcher v0.3.0
+## Launcher
 
-[Download the Windows ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.0/OpenTerasKasi-US-win64.zip) · [Setup guide](../windows-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.3.0)
+The launcher has the same screens on Windows and Linux. [Download](../../README.md#play-on-windows-or-linux) · [Windows guide](../windows-launcher.md) · [Linux guide](../linux-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.3.1)
 
-Open `OpenTerasKasi.exe` after extracting the ZIP. Select the original US CUE with all 17 tracks. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
+Extract the package and open `OpenTerasKasi.exe` on Windows, or `OpenTerasKasi` on Linux. Select the original US CUE. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
+
+### Windows launcher
 
 | First launch · Set up and play | Later launches · Play |
 | --- | --- |
 | [![OpenTerasKasi one-time disc setup](windows-setup.png)](windows-setup.png) | [![OpenTerasKasi ready to play after setup](windows-ready.png)](windows-ready.png) |
 
-### During setup
+#### During setup
 
 The launcher verifies your disc and builds the player locally. **View log** shows the current stage. The progress count below is illustrative.
 
 [![OpenTerasKasi building the player with the bundled compiler](windows-working.png)](windows-working.png)
 
-### Controls and online play
+#### Controls and online play
 
 | [Controls](../windows-launcher.md#controls-and-local-play) · Choose Classic or WASD | [Online play](../windows-launcher.md#online-play) · Choose a direct or relay connection |
 | --- | --- |
 | [![Classic keys and gamepad layout](windows-controls.png)](windows-controls.png) | [![Direct and relay connection options](windows-online.png)](windows-online.png) |
 
+### Linux launcher
+
+| First launch · Set up and play | Later launches · Play |
+| --- | --- |
+| [![OpenTerasKasi one-time disc setup on Linux](linux-setup.png)](linux-setup.png) | [![OpenTerasKasi ready to play on Linux](linux-ready.png)](linux-ready.png) |
+
 ### How these previews were made
 
-The [v0.3.0 launcher](https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.3.0/launcher/Launcher.cs) rendered all five 848 × 594 previews offscreen. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
+The v0.3.1 launchers rendered the 848 × 594 previews offscreen: the [Windows one](../../launcher/Launcher.cs) on the Windows machine where [GitHub built it](../../.github/workflows/packages.yml), the [Linux one](https://github.com/CodaLilitari/psyq-recomp/blob/90fa3841c9a35a9e31217f1f7034e8a5f2b3d90b/tools/linux/launcher.c) from its package. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
 
-To reproduce them in PowerShell, open the extracted release folder and run the following loop.
+To reproduce them, open the extracted release folder and run the following loop, on Windows in PowerShell:
 
 ```powershell
 foreach ($state in 'setup', 'working', 'ready', 'controls', 'online') {
@@ -34,9 +42,15 @@ foreach ($state in 'setup', 'working', 'ready', 'controls', 'online') {
 }
 ```
 
+On Linux:
+
+```sh
+for state in setup ready; do ./OpenTerasKasi --preview "linux-$state.png" --preview-state $state; done
+```
+
 ## Gameplay and movie captures
 
-The older images below retain their original build information. The [v0.3.0 verification results](../handoff.md#windows-release-v030) cover the current release.
+The older images below retain their original build information. The [v0.3.1 checks](../handoff.md#release-v031-for-windows-and-linux) cover the current release.
 
 Every gameplay and movie screenshot in this directory was captured directly from our native, device-free `OpenTerasKasi` build running over Andrei's US `SLUS-00562` disc, via `tools/check_runs.py` against [data/runs-us.json](../../data/runs-us.json) and `tools/check_online.py` for the 2-player online Versus match, then scaled to PlayStation 4:3 CRT display aspect (`640×480`, and `640×256` for the letterboxed 24-bit `512×128` FMV). Those marked **21** or **22 December** come from the current toolkit with all eight device models off. The others are from 17 December (`psyq-recomp` `6e0c9f5`, six models off).
 
