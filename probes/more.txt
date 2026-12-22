@@ -1,0 +1,54 @@
+# Calls OpenMKSF's scripts do not make, because Special Forces has no use for them.
+
+# root counters: reading and restarting them
+ResetCallback?
+SetRCnt 0xF2000001 0xFFFF 0
+StartRCnt 0xF2000001
+ResetRCnt 0xF2000001
+frames 1
+ResetRCnt 0xF2000001
+GetRCnt 0xF2000001
+ResetRCnt 0xF2000003
+GetRCnt 0xF2000003
+SetRCnt 0xF2000000 0x4000 0x1001
+ResetRCnt 0xF2000000
+
+# what a voice is doing: SpuGetKeyStatus(voices) answers for the lowest one named
+SpuInit!
+SpuSetTransferMode 0
+SpuSetTransferMode 1
+SpuSetTransferStartAddr? 0x1010
+poke 0x80190000 0x11110600 0x22221111 0x33332222 0x44443333 0x55550300 0x66665555 0x77776666 0x11117777
+SpuWrite 0x80190000 32
+SpuIsTransferCompleted 1
+SpuGetKeyStatus 1
+SpuGetKeyStatus 0
+SpuGetKeyStatus 0x1000000
+# voice 2 with a fast attack, a held sustain and a slow release
+poke 0x80180000 0x4 0xFF93 0x3FFF3FFF 0x0 0x0 0x1000 0x0 0x1010 0x0 0x1 0x1 0x3 0x0 0x7F 0xF0012 0x0
+SpuSetKeyOnWithAttr! 0x80180000
+frames 2
+SpuGetKeyStatus 4
+SpuGetKeyStatus 5
+SpuGetKeyStatus 6
+SpuGetKeyStatus 0xFFFFFC
+SpuSetKey! 0 4
+SpuGetKeyStatus 4
+frames 2
+SpuGetKeyStatus 4
+frames 40
+SpuGetKeyStatus 4
+frames 40
+SpuGetKeyStatus 4
+frames 40
+SpuGetKeyStatus 4
+# on, but with a sound that has already died away
+poke 0x80180000 0x8 0xFF93 0x3FFF3FFF 0x0 0x0 0x1000 0x0 0x1010 0x0 0x1 0x3 0x3 0xF0000 0x0 0x0 0x0
+SpuSetKeyOnWithAttr! 0x80180000
+frames 30
+SpuGetKeyStatus 8
+SpuSetKey! 1 8
+SpuGetKeyStatus 8
+SpuSetKey! 2 8
+SpuGetKeyStatus 8
+SpuQuit!

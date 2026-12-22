@@ -1,0 +1,37 @@
+# libetc: StopCallback, and what the other callback functions do until RestartCallback.
+watch irq dma
+ResetCallback?
+VSyncCallback @1
+InterruptCallback 9 @2
+DMACallback 2 @3
+GetIntrMask
+StopCallback?
+StopCallback?
+CheckCallback
+GetIntrMask
+SetIntrMask 0x41
+GetIntrMask
+InterruptCallback 9 0
+InterruptCallback 10 @4
+VSyncCallback @5
+VSyncCallbacks 6 @6
+DMACallback 2 0
+DMACallback 3 @7
+RestartCallback?
+RestartCallback?
+GetIntrMask
+frames 1
+InterruptCallback 9 0
+InterruptCallback 10 0
+VSyncCallback 0
+VSyncCallbacks 6 0
+DMACallback 2 0
+DMACallback 3 0
+GetIntrMask
+# stopped, then started afresh: nothing is left of the callbacks before
+VSyncCallback @1
+StopCallback?
+ResetCallback?
+VSyncCallback 0
+GetIntrMask
+frames 1

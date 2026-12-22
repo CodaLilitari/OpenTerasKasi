@@ -1,0 +1,36 @@
+# libcd calls OpenMKSF's script does not make. Needs --disc.
+watch irq
+ResetCallback?
+CdInit
+# whole files by sector: CdRead(sectors, address, mode), then wait
+CdIntToPos 16 0x80180000
+CdControlB 0x02 0x80180000 0x80180300
+CdRead 2 0x80190000 0x80
+CdReadSync 0 0x80180300
+peek 0x80190000 12
+peek 0x80190800 12
+# the next ones, without another Setloc; then at single speed
+CdRead 1 0x80190000 0x80
+CdReadSync 0 0
+peek 0x80190000 12
+CdIntToPos 23 0x80180000
+CdControlB 0x02 0x80180000 0x80180300
+CdRead 3 0x80191000 0x00
+CdReadSync 0 0x80180300
+peek 0x80191000 8
+peek 0x80192000 8
+# 2340 bytes a sector
+CdIntToPos 23 0x80180000
+CdControlB 0x02 0x80180000 0x80180300
+CdRead 2 0x80191000 0xA0
+CdReadSync 0 0x80180300
+peek 0x80191000 8
+peek 0x80191924 8
+CdIntToPos 16 0x80180000
+CdControlB 0x02 0x80180000 0x80180300
+CdRead 1 0x80190000 0x80
+CdReadSync 0 0x80180300
+peek 0x80190000 4
+CdControlB 0x01 0 0x80180300
+peek 0x80180300 2
+StopCallback?
