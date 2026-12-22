@@ -30,8 +30,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME_SOURCES = ["cpu.c", "memory.c", "bios.c", "gte.c", "time.c", "irq.c", "timers.c", "gpu.c", "dma.c",
-                   "cdrom.c", "spu.c", "sio0.c", "mdec.c", "fiber.c", "card.c", "libetc.c", "libcd.c", "libcd_direct.c",
-                   "libgte.c", "libgpu.c", "libgpu_direct.c", "libpad.c", "libmcrd.c", "libpress.c", "libspu.c",
+                   "cdrom.c", "spu.c", "sio0.c", "mdec.c", "fiber.c", "card.c", "libapi.c", "libetc.c", "libcd_direct.c",
+                   "libgpu_direct.c", "libpad.c", "libmcrd.c", "libpress.c", "libspu.c",
                    "net.c", "headless.c"]
 
 

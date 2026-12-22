@@ -9,7 +9,7 @@
 #include "cdda.h"
 
 void motk_cd_st_set_ring(psx_cpu *c)     { psx_libcd_direct_st_set_ring(c, 0x80067E6Cu); }
-void motk_cd_init(psx_cpu *c)            { psx_libcd_direct_init(c, 0x800680E4u); }
+void motk_cd_init(psx_cpu *c)            { psx_libcd_direct_init(c, 0x800680E4u, 0x8006CDD8u); }
 void motk_cd_sync(psx_cpu *c)            { psx_libcd_direct_sync(c, 0x80068338u); }
 void motk_cd_ready(psx_cpu *c)           { psx_libcd_direct_ready(c, 0x80068358u); }
 void motk_cd_sync_callback(psx_cpu *c)   { psx_libcd_direct_sync_callback(c, 0x80068378u); }

@@ -51,7 +51,7 @@ class SetupMetadataTest(unittest.TestCase):
             overlays = list(csv.DictReader(handle, delimiter="\t"))
         self.assertEqual(len(overlays), 18)
         runs = json.loads((ROOT / "data" / "runs-us.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(runs["disable_devices"]), {"sio0", "cdrom", "gpu", "mdec", "spu", "dma"})
+        self.assertEqual(set(runs["disable_devices"]), {"sio0", "cdrom", "gpu", "mdec", "spu", "dma", "irq", "timers"})
         self.assertGreaterEqual(len(runs["cases"]), 4)
         for case in runs["cases"]:
             self.assertIn("expected", case)

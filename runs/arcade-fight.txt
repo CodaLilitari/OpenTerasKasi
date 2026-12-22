@@ -1,4 +1,5 @@
-# Scripted run into live Arcade 3D gameplay (Han Solo vs. Luke Skywalker)
+# Scripted run into live Arcade 3D gameplay. Han Solo's opponent is drawn at random, from the timer: any change to
+# the timing can bring another. The pinned run meets Boba Fett.
 # Frame 200..650: skip logos/FMV -> Title Screen -> Arcade mode
 200 START 10
 350 START 10
@@ -8,7 +9,7 @@
 800 START 10
 950 CROSS 10
 1100 CROSS 10
-# Frame 1580..2350: live 3D combat inputs (advance, strike, combo, draw weapon, block)
+# Frame 1580..2350: live 3D combat inputs: advance, strikes and combos (R2, not R1, would draw the weapon)
 1580 RIGHT 40
 1630 SQUARE 12
 1660 TRIANGLE 12

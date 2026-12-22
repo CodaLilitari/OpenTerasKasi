@@ -1,0 +1,21 @@
+# Practice, Han Solo against Han Solo: back off, run at him (Right twice) and press Square for the drop kick.
+# Frame 200..650: skip logos/FMV -> Title Screen -> main menu; 730..800: down to Practice
+200 START 10
+350 START 10
+500 START 10
+650 START 10
+730 DOWN 6
+750 DOWN 6
+770 DOWN 6
+790 DOWN 6
+810 CROSS 8
+# Both fighters and the arena as offered
+998 CROSS 8
+1096 CROSS 8
+1194 CROSS 8
+1292 CROSS 8
+# The run-up and the kick, which lands around frame 2160
+1860 LEFT 180
+2056 RIGHT 4
+2064 RIGHT 60
+2124 RIGHT+SQUARE 6

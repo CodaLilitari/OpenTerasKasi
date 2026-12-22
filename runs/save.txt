@@ -1,0 +1,24 @@
+# Options: another CPU difficulty, then Memory Card, Save Config and Records, and START on the save page.
+200 START 10
+350 START 10
+500 START 10
+650 START 10
+730 DOWN 6
+750 DOWN 6
+770 DOWN 6
+790 DOWN 6
+810 DOWN 6
+830 DOWN 6
+850 CROSS 8
+920 RIGHT 6
+940 DOWN 6
+960 DOWN 6
+980 DOWN 6
+1000 DOWN 6
+1020 CROSS 8
+1090 DOWN 6
+1110 DOWN 6
+1130 DOWN 6
+1150 CROSS 8
+# The page asks first (frame 1200); "COMPLETE" is up by frame 1300
+1240 START 10

@@ -45,7 +45,8 @@ class AudioCheck(unittest.TestCase):
                 sectors = 1552
                 self.assertEqual(check_runs.main(args + ["--update"]), 0)
                 self.assertEqual(check_runs.main(args), 0)
-                self.assertEqual(json.loads(manifest.read_bytes())["cases"][-1]["expected"]["cdda_played"], sectors)
+                recorded = {case["name"]: case["expected"] for case in json.loads(manifest.read_bytes())["cases"]}
+                self.assertEqual(recorded["fight-2200"]["cdda_played"], sectors)
                 sectors -= 1
                 self.assertEqual(check_runs.main(args), 1)
                 self.assertIn("cdda_played", log.getvalue())

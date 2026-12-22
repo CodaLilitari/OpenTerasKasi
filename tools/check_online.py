@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--frames", type=int, default=1780, help="frames per match (minimum 30, default 1780)")
     parser.add_argument("--delay", type=int, default=4, help="input delay in frames (default 4)")
     parser.add_argument("--lag", default="25:5", help="PSX_NET_LAG one-way MS[:JITTER] (default 25:5)")
-    parser.add_argument("--disable-device", default="sio0,cdrom,gpu,mdec,spu,dma")
+    parser.add_argument("--disable-device", default="sio0,cdrom,gpu,mdec,spu,dma,irq,timers")
     parser.add_argument("--save-frame", help="save verified online 2P Versus PPM frame here")
     args = parser.parse_args(argv)
 

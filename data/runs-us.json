@@ -6,7 +6,9 @@
     "gpu",
     "mdec",
     "spu",
-    "dma"
+    "dma",
+    "irq",
+    "timers"
   ],
   "cases": [
     {
@@ -16,15 +18,33 @@
       "sound": true,
       "expected": {
         "stop": "budget used up",
-        "cycles": 124523073,
-        "sectors_read": 547,
+        "cycles": 124523068,
+        "sectors_read": 546,
         "xa_played": 42,
         "cdda_played": 0,
         "macroblocks": 16616,
         "samples_mixed": 162112,
         "voices_keyed": 0,
         "frame_sha256": "043276936d40a6cc5d331523185ac16bd9caf9d60cc566bc9e2e49f28f895c01",
-        "sound_sha256": "85311ff4a3072c39405d53cc2e2386e327c60a6ffb2cd8ffce487883e18b6eac"
+        "sound_sha256": "1d682d6ca66af95731e890165a5c1c87729304a4ca71b80a70a761547aee63a9"
+      }
+    },
+    {
+      "name": "movies-6900",
+      "description": "The logo and the whole intro, each ending by itself, then the title screen; no button is pressed",
+      "frames": 6900,
+      "sound": true,
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 3906999581,
+        "sectors_read": 16380,
+        "xa_played": 1979,
+        "cdda_played": 333,
+        "macroblocks": 786520,
+        "samples_mixed": 5087232,
+        "voices_keyed": 0,
+        "frame_sha256": "fc5ce5175f2a85733d19c0d0167d6ce0e3d0165c014af73dc06ffb5c5f38a110",
+        "sound_sha256": "6dfe265db1b4a0faaa964faf3f2dba7ca664e90418b61fcccaf1cb69c2571206"
       }
     },
     {
@@ -35,13 +55,13 @@
       "expected": {
         "stop": "budget used up",
         "cycles": 311381931,
-        "sectors_read": 1145,
+        "sectors_read": 1141,
         "xa_played": 81,
-        "cdda_played": 36,
+        "cdda_played": 37,
         "macroblocks": 32352,
         "samples_mixed": 405440,
         "voices_keyed": 0,
-        "frame_sha256": "4853140d6e80e1fbdbbf0cb16ca6c72006630f34d4fc0dc2c91b835c7238400f"
+        "frame_sha256": "17a0b97a84f09e418f373f25bd66ea5766bb98358b67de3bf69c4773be1d9f60"
       }
     },
     {
@@ -52,32 +72,85 @@
       "expected": {
         "stop": "budget used up",
         "cycles": 481253631,
-        "sectors_read": 1145,
+        "sectors_read": 1141,
         "xa_played": 81,
-        "cdda_played": 411,
+        "cdda_played": 412,
         "macroblocks": 32352,
         "samples_mixed": 626624,
         "voices_keyed": 2,
-        "frame_sha256": "f7f134d45b53e6c2667fa8c89e0fa9e0624e4b0a0cd702cbcd6a7be542a7489a"
+        "frame_sha256": "2d4629e87d7ebf73ed5c9a80a6c91afe111ac3d9bde1e98f092a2adbb9dfbf0b"
       }
     },
     {
       "name": "fight-2200",
-      "description": "Live 3D Arcade combat (Han Solo vs. Chewbacca on Bespin, fighter overlays, SPU SFX + Red Book CD-DA)",
+      "description": "Live 3D Arcade combat (Han Solo vs. Boba Fett, fighter overlays, SPU SFX + Red Book CD-DA)",
       "frames": 2200,
       "input": "runs/arcade-fight.txt",
       "sound": true,
       "expected": {
         "stop": "budget used up",
         "cycles": 1245676281,
-        "sectors_read": 1816,
+        "sectors_read": 1812,
         "xa_played": 81,
-        "cdda_played": 1552,
+        "cdda_played": 1553,
         "macroblocks": 32352,
         "samples_mixed": 1621952,
-        "voices_keyed": 65,
-        "frame_sha256": "22d143fe7915f20a3a464f2903ef5ac74715ac4c7ccf30615888d957dd92b88c",
-        "sound_sha256": "d81198e6e30ee04a25ed4e0c2809ac5d535e177b2ed6a82028c0b694568ad657"
+        "voices_keyed": 69,
+        "frame_sha256": "586a4d0d60ee0c5a1ca5c6f997fbc10bc0b939450683bda3223499a9b3ef53f7",
+        "sound_sha256": "3151c4af76c356a2854ed9c50714f43dd5accdf5d3df8b844fd0d2b879e14e31"
+      }
+    },
+    {
+      "name": "practice-dropkick-2162",
+      "description": "Practice: Han Solo's running drop kick lands. Only his overlay calls the function it needs",
+      "frames": 2162,
+      "input": "runs/practice-dropkick.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 1224159199,
+        "sectors_read": 1812,
+        "xa_played": 81,
+        "cdda_played": 1505,
+        "macroblocks": 32352,
+        "samples_mixed": 1593952,
+        "voices_keyed": 27,
+        "frame_sha256": "025dae50c3322a33c33a5b874f012d02c6ec0d2305881773086f4f65e63e220d"
+      }
+    },
+    {
+      "name": "save-prompts-1200",
+      "description": "The save page asks for START, in text the game adds to a drawing list it has already submitted",
+      "frames": 1200,
+      "input": "runs/save.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 679437281,
+        "sectors_read": 1141,
+        "xa_played": 81,
+        "cdda_played": 851,
+        "macroblocks": 32352,
+        "samples_mixed": 884672,
+        "voices_keyed": 17,
+        "frame_sha256": "421305f9aa44f49067dc6cf42361d990e8597c67efbb7e653855f8f6c6026f85"
+      }
+    },
+    {
+      "name": "save-1300",
+      "description": "Options saved to a new memory card",
+      "frames": 1300,
+      "input": "runs/save.txt",
+      "card": true,
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 736061181,
+        "sectors_read": 1146,
+        "xa_played": 82,
+        "cdda_played": 976,
+        "macroblocks": 32600,
+        "samples_mixed": 958400,
+        "voices_keyed": 17,
+        "frame_sha256": "65c7c31f63665dc2f06af5a79b59aee33b1d09093625233ce66628a916c2ba99",
+        "card_sha256": "98b0583df64f193bb3aadbe72bb68d6313d3b05ef28504f98208b869bb6d561f"
       }
     }
   ]

@@ -106,7 +106,7 @@ def player_command(directory, manifest, target, stack=None):
     # Narrow C file I/O only sees relative ASCII names, even under a Unicode profile.
     return [directory / player(target), executable(manifest, target), "--disc", DISC,
             "--stack", "0x" + (stack or manifest["system_cnf"]["STACK"]),
-            "--disable-device", "sio0,cdrom,gpu,mdec,spu,dma"]
+            "--disable-device", "sio0,cdrom,gpu,mdec,spu,dma,irq,timers"]
 
 
 def controls(args):

@@ -41,7 +41,7 @@ import lobby_server as lobby_mod  # noqa: E402
 
 CONFIG_FILE = ROOT / "build" / "gui-config.json"
 DEFAULT_WORK = (ROOT.parent / "psx-work" / "motk").resolve()
-ALL_DEVICES = "sio0,cdrom,gpu,mdec,spu,dma"
+ALL_DEVICES = "sio0,cdrom,gpu,mdec,spu,dma,irq,timers"
 GAME_ID = "SLUS-00562"
 
 ONLINE_MODES = [
@@ -720,7 +720,7 @@ WEB_HTML = """<!doctype html>
       <button onclick="openBrowser('sdl_dir','dir')">Browse…</button>
     </div>
     <div class="checks">
-      <label><input id="disable_devices" type="checkbox" checked> Disable all 6 hardware device models (native port)</label>
+      <label><input id="disable_devices" type="checkbox" checked> Disable all 8 hardware device models (native port)</label>
       <label><input id="extract_all" type="checkbox"> Also extract FILE.WFF &amp; MOVIE.STR</label>
       <label><input id="instant_cd" type="checkbox"> Instant CD loads</label>
       <label><input id="mute" type="checkbox"> Mute audio</label>
@@ -1133,7 +1133,7 @@ def run_tk_gui() -> int:
 
     opts = ttk.Frame(form)
     opts.grid(row=3, column=0, columnspan=3, sticky=tk.W, pady=(6, 0))
-    ttk.Checkbutton(opts, text="Disable all 6 hardware devices (native port)", variable=dis_var).pack(side=tk.LEFT, padx=(0, 14))
+    ttk.Checkbutton(opts, text="Disable all 8 hardware devices (native port)", variable=dis_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Also extract FILE.WFF & MOVIE.STR", variable=all_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Instant CD loads", variable=icd_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Mute", variable=mute_var).pack(side=tk.LEFT)
