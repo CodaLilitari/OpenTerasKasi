@@ -37,6 +37,10 @@ Every claim in `docs/` should point at something checkable: an address, a string
 - Tools that read game files must be read-only.
 - Game-specific code (config, patches, feature glue) is C11, built against psyq-recomp: native code in `src/`, linked in through `psx_game_init`; recompiler settings in `config/slus_00562.json`. `tools/build_headless.py` recompiles, builds and runs; its output under `generated/` and `build/` is never committed.
 
+## Releases
+
+GitHub builds the packages for Windows and Linux. Both are tried with the real disc before they are published, and neither contains anything from it. The steps: [docs/releasing.md](docs/releasing.md).
+
 ## Credits
 
 Add yourself to the Credits section of `README.md` when you contribute. AI collaborators also go in `NOTICE`, whose credits the license addendum protects (`LICENSE-ADDENDUM.md`).

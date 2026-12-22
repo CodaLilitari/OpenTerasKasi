@@ -35,6 +35,12 @@ jobs:
           test -s "docs/releases/$VERSION.md"
           built=$(sed -nE 's|^# https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/([0-9]+)$|\1|p' "$list")
           test -n "$built"
+          # Pages, tests and checkers may have changed since that run, but nothing that goes in a package.
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$built" --jq .head_sha)
+          git fetch --quiet --depth 1 origin "$commit"
+          changed=$(git diff --name-only "$commit" HEAD -- . ':!docs' ':!tests' ':!probes' ':!tools/check_*.py' \
+            ':!.github' ':!README.md' ':!AGENTS.md' ':!CLAUDE.md')
+          test -z "$changed" || { echo "Changed since the packages were built:"; echo "$changed"; exit 1; }
           gh run download "$built" --name windows --name linux --dir packages
           mkdir files
           mv packages/*/* files/

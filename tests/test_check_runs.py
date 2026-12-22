@@ -1,12 +1,13 @@
 """Verify that the game still compares Red Book audio counts in addition to the WAV hash."""
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 import wave
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,3 +51,47 @@ class AudioCheck(unittest.TestCase):
                 sectors -= 1
                 self.assertEqual(check_runs.main(args), 1)
                 self.assertIn("cdda_played", log.getvalue())
+
+
+class Installed(unittest.TestCase):
+    """--installed: the same cases, on the player that the launcher built."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "launcher"))
+        import setup_game
+        self.setup = setup_game
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        self.home = Path(folder.name)
+        for change in (patch.object(setup_game, "home", lambda: self.home), patch.dict(os.environ),
+                       patch("sys.stdout", io.StringIO())):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def test_every_case_runs_in_the_installed_folder(self):
+        (self.home / "game").mkdir()
+        (self.home / "game/ready.json").write_text("{}")
+        with patch.object(check_runs.psxruns, "check_cases", return_value=0) as check:
+            self.assertEqual(check_runs.main(["--installed"]), 0)
+        manifest = json.loads(check_runs.MANIFEST.read_text(encoding="utf-8"))
+        runs = check.call_args.args[2]
+        self.assertEqual([case["name"] for case, _ in runs], [case["name"] for case in manifest["cases"]])
+        self.assertEqual(Path.cwd().resolve(), (self.home / "game").resolve())
+        self.assertEqual(os.environ["SDL_AUDIO_DRIVER"], "dummy")
+        for (case, command), recorded in zip(runs, manifest["cases"]):
+            with self.subTest(case["name"]):
+                self.assertEqual(Path(command[0]).parent, self.home / "game")
+                self.assertIn("--unthrottled", command)
+                self.assertIn("--input", command)               # never the keyboard or a gamepad
+                self.assertFalse(case["sound"])
+                self.assertEqual(case["expected"], {k: v for k, v in recorded["expected"].items() if k != "sound_sha256"})
+        self.assertFalse(check.call_args.kwargs["update"])
+
+    def test_it_needs_an_installed_game_and_no_other_option(self):
+        with self.assertRaisesRegex(SystemExit, "no installed game"):
+            check_runs.main(["--installed"])
+        for wrong in ([], ["--installed", "--update"], ["--installed", "--disc", "x"], ["--disc", "x"]):
+            with self.subTest(wrong), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                check_runs.main(wrong)
+            self.assertEqual(stop.exception.code, 2)

@@ -9,6 +9,9 @@ where the case asks for it) hashes and the report counters all match data/runs-u
 are deterministic, so the same references hold on Windows and Linux; the frames and sound
 themselves are game material and stay under build/, only their hashes are committed.
 
+--installed runs the cases on the player that the launcher built on this computer instead, for trying a
+release's package. It needs no other option, and leaves out the sound, which goes to a silent device.
+
 --update records the values just produced as the new references (after an intended behaviour
 change; say why in the commit) only when every selected case completes. --case NAME runs one
 case. Exit status 0 when every case run matches (or was recorded).
@@ -17,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -31,14 +35,38 @@ psxruns = build_headless.runner_tools()
 parse_report = psxruns.parse_report
 
 
+def installed_runs(cases: list[dict], disc: dict) -> list[tuple[dict, list[str]]]:
+    """The cases for the player in the launcher's `game` folder, which becomes the current folder."""
+    sys.path.insert(0, str(ROOT / "launcher"))
+    import setup_game
+    game = setup_game.home() / "game"
+    if not (game / "ready.json").is_file():
+        raise SystemExit(f"no installed game in {game}: set it up with the launcher first")
+    print(f"checking the player in {game}", flush=True)
+    os.chdir(game)
+    os.environ.update(SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
+    runs = []
+    for case in cases:
+        command = setup_game.player_command(game, disc, setup_game.TARGETS[0]) + ["--renderer", "cpu", "--unthrottled"]
+        command += ["--input", str(ROOT / case["input"]) if case.get("input") else os.devnull]
+        expected = {key: value for key, value in case["expected"].items() if key != "sound_sha256"}
+        runs.append((dict(case, sound=False, expected=expected), [str(part) for part in command]))
+    return runs
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--exe", required=True, help="the boot executable extracted from your disc (SLUS_005.62)")
-    parser.add_argument("--disc", required=True, help="your disc's .cue sheet (or Track 01 .bin)")
+    parser.add_argument("--exe", help="the boot executable extracted from your disc (SLUS_005.62)")
+    parser.add_argument("--disc", help="your disc's .cue sheet (or Track 01 .bin)")
+    parser.add_argument("--installed", action="store_true", help="check the player that the launcher built instead")
     parser.add_argument("--case", help="run only this case")
     parser.add_argument("--disable-device", help="comma-separated device models to switch off (overrides manifest)")
     parser.add_argument("--update", action="store_true", help="record the produced values as the references")
     args = parser.parse_args(argv)
+    if args.installed and (args.exe or args.disc or args.disable_device or args.update):
+        parser.error("--installed goes with --case only")
+    if not args.installed and not (args.exe and args.disc):
+        parser.error("give --exe and --disc, or --installed")
 
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     cases = manifest["cases"]
@@ -48,13 +76,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"no case named {args.case} in {MANIFEST}")
             return 2
 
+    disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
+    if args.installed:
+        return psxruns.check_cases(MANIFEST, manifest, installed_runs(cases, disc), ROOT / "build" / "check-installed",
+                                   update=False, cdda=True)
+
     build = subprocess.run([sys.executable, "-B", str(ROOT / "tools" / "build_headless.py"),
                             "--exe", args.exe, "--disc", args.disc])
     if build.returncode != 0:
         return build.returncode
 
     binary = ROOT / "build" / ("motk-headless.exe" if platform.system() == "Windows" else "motk-headless")
-    disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
     stack = "0x" + ((disc.get("system_cnf") or {}).get("STACK")
                     or f"{int(disc['boot']['s_addr'], 16) - 0xF0:08x}")
 
