@@ -4,7 +4,7 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 ## Play on Windows x64
 
-**[Download OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.1/OpenTerasKasi-US-win64.zip)** · [v0.3.1 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.3.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.1/SHA256SUMS.txt) · [Illustrated guide](docs/windows-launcher.md)
+**[Download OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.0/OpenTerasKasi-US-win64.zip)** · [v0.3.0 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.3.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.0/SHA256SUMS.txt) · [Illustrated guide](docs/windows-launcher.md)
 
 1. Extract the entire ZIP and open **`OpenTerasKasi.exe`**. Keep the `app` folder beside it. Use Windows 10 or 11 x64 with .NET Framework 4.8.
 2. Drop your US **CUE** (`SLUS-00562`) onto the window, or choose **Browse…**. Keep all [17 tracks](docs/disc-notes.md) with it, including the 16 music tracks. A data-only ISO will not work.
@@ -16,7 +16,7 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 | --- | --- |
 | [![OpenTerasKasi one-time disc setup](docs/screenshots/windows-setup.png)](docs/screenshots/windows-setup.png) | [![OpenTerasKasi ready to play after setup](docs/screenshots/windows-ready.png)](docs/screenshots/windows-ready.png) |
 
-[Controls and gamepads](#keyboard-and-gamepads) · [Online play](docs/windows-launcher.md#online-play) · [Saves](docs/windows-launcher.md#saves-and-recovery) · [All launcher screens](docs/screenshots/README.md#windows-launcher)
+[Controls and gamepads](#keyboard-and-gamepads) · [Online play](docs/windows-launcher.md#online-play) · [Saves](docs/windows-launcher.md#saves-and-recovery) · [All launcher screens](docs/screenshots/README.md#windows-launcher-v030)
 
 [Daily update checks](docs/windows-launcher.md#optional-updates) and the [local MCP tools](docs/windows-launcher.md#local-mcp-control) are off by default. Each update requires approval before download.
 
@@ -24,7 +24,7 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 The native build runs the intro movies, Arcade and two-player Versus, with all 18 fighter overlays, SPU sound effects and Red Book music from the disc. See [the combat and audio notes](docs/second-run.md).
 
-**Still on v0.3.0? Please update.** There, Han Solo's and Arden Lyn's running drop kick stops the game, the save, load and format screens do not show their prompts, and movies run on into the next ones, down to every fighter's ending, until you press **Start**. v0.3.1 fixes all three, and [updating](docs/windows-launcher.md#coming-from-v030) keeps your disc copy and saves.
+**v0.3.0 has three known faults:** Han Solo's and Arden Lyn's running drop kick stops the game, the save, load and format screens do not show their prompts, and movies run on into the next ones, down to every fighter's ending, until you press **Start**. All three are [fixed in the source](docs/handoff.md#pick-up-here-22-december-2026) and will be in the next Windows release.
 
 Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-21-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
 
@@ -32,7 +32,7 @@ Eight [scripted runs](data/runs-us.json) check the current source with every Pla
 
 ## Gameplay screenshots
 
-The [Windows launcher gallery](docs/screenshots/README.md#windows-launcher) shows the interface. See [capture details](docs/screenshots/README.md#gameplay-and-movie-captures) for the original frames.
+The [Windows launcher gallery](docs/screenshots/README.md#windows-launcher-v030) shows the v0.3.0 interface. See [capture details](docs/screenshots/README.md#gameplay-and-movie-captures) for the original frames.
 
 | 2P Online Versus (Han Solo vs. Boba Fett) | Live 3D Arcade Fight (Bespin) |
 | :---: | :---: |
@@ -76,7 +76,7 @@ For `tools/build_play.py --run`, add `--p2` for two local players or `--gamepad-
 
 ## Build from source
 
-The [Windows ZIP](#play-on-windows-x64) handles compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.3.1 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.1/OpenTerasKasi-v0.3.1-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
+The [Windows ZIP](#play-on-windows-x64) handles compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.3.0 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.0/OpenTerasKasi-v0.3.0-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
 
 The source GUI uses Python 3.10+ with Tk or a local browser. Building the windowed player from source also requires a C11 compiler and SDL3 development files. In the source GUI, choose a mode under **Players, Controls & Online Lobbies**. Rebuild after updating the toolkit.
 

@@ -1,8 +1,8 @@
 # 2-Player Online Multiplayer (`OpenTerasKasi`)
 
-## Windows launcher
+## Windows launcher v0.3.0
 
-1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs. v0.3.0 and v0.3.1 refuse to play each other.
+1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs.
 2. Choose **Online…**. For a direct match, choose **Direct host** on one PC and **Direct join** on the other. For a relay match, choose **Relay host** and **Relay join** with the same relay address and room code.
 3. Choose **Use connection**, then **Play**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
 
@@ -77,7 +77,7 @@ python3 -B tools/build_play.py \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
-- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/80a9ac82f0046f245ee9fa28a04e8cd3a9d58a17/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
+- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/v0.1.0-preview.2/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
 - Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
 - Both peers must agree on expanded widescreen projection. F3 is locked online. Window scale and mute can differ.
 - While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).

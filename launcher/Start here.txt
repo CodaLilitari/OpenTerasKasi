@@ -1,4 +1,4 @@
-OpenTerasKasi   /   US   /   Windows x64   /   v0.3.1
+OpenTerasKasi   /   US   /   Windows x64   /   v0.3.0
 
 Extract this entire ZIP into a writable folder. Open OpenTerasKasi.exe.
 Select your original US Masters of Teras Kasi CUE (SLUS-00562). Keep all
@@ -29,5 +29,5 @@ Add the printed entry only to a trusted client. It can receive game frames.
 No MCP service or client registration is enabled by default.
 
 Guide and source
-https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.3.1/docs/windows-launcher.md
+https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.3.0/docs/windows-launcher.md
 Credits and licenses are under app\notices.
