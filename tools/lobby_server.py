@@ -288,9 +288,10 @@ class LobbyRelayServer:
                 try:
                     data, addr = self.sock.recvfrom(2048)
                     self.handle_packet(data, addr, now)
-                except (BlockingIOError, ConnectionResetError, ConnectionRefusedError):
-                    # A previous UDP destination can disappear (WinError 10054 on recvfrom).
-                    # Leave this socket open for the next peer and still run expiry below.
+                except OSError:
+                    # Nothing left to read, a previous UDP destination that disappeared (WinError 10054 on
+                    # recvfrom), a datagram over 2048 bytes on Windows, or a sender we cannot answer, such as
+                    # source port 0. None may stop the server for the other players.
                     break
                 count += 1
         self.prune(now)

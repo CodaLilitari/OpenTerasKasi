@@ -30,7 +30,7 @@ class OnlineLauncherTest(unittest.TestCase):
         self.assertNotIn("PASS relay", out.getvalue())
         self.assertIn("no relay", err.getvalue())
 
-    def test_relay_keeps_serving_after_udp_peer_leaves(self):
+    def test_relay_keeps_serving_after_socket_errors(self):
         lobby = check_online.lobby_server
         server = lobby.LobbyRelayServer("127.0.0.1", 0)
         self.addCleanup(server.close)
@@ -38,14 +38,15 @@ class OnlineLauncherTest(unittest.TestCase):
         request = (lobby.pack_list_request(lobby.DEFAULT_GAME_ID), peer)
         sock = Mock()
         sock.recvfrom.side_effect = [ConnectionResetError(10054, "peer closed"), request,
-                                     request, BlockingIOError()]
-        sock.sendto.side_effect = [ConnectionRefusedError(), 8]
+                                     OSError(10040, "datagram over the buffer size"),
+                                     (request[0], ("127.0.0.1", 0)), request, BlockingIOError()]
+        sock.sendto.side_effect = [ConnectionRefusedError(), OSError(22, "port 0"), 8]
         with patch.object(server, "sock", sock), patch.object(lobby.select, "select", return_value=([sock], [], [])):
-            for _ in range(3):
+            for _ in range(5):
                 server.poll_once(0)
-                if sock.sendto.call_count == 2:
+                if sock.sendto.call_count == 3:
                     break
-        self.assertEqual(sock.sendto.call_count, 2)
+        self.assertEqual(sock.sendto.call_count, 3)
         self.assertEqual(sock.sendto.call_args.args[1], peer)
 
     def test_failed_local_relay_is_no_longer_advertised_as_running(self):
