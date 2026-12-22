@@ -24,23 +24,27 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 The native build runs the intro movies, Arcade and two-player Versus, with all 18 fighter overlays, SPU sound effects and Red Book music from the disc. See [the combat and audio notes](docs/second-run.md).
 
-The [v0.3.0 verification](docs/handoff.md#windows-release-v030) covered four [scripted runs](data/runs-us.json) with all six device models disabled and two-player matches over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
+**v0.3.0 has three known faults:** Han Solo's and Arden Lyn's running drop kick stops the game, the save, load and format screens do not show their prompts, and movies run on into the next ones, down to every fighter's ending, until you press **Start**. All three are [fixed in the source](docs/handoff.md#pick-up-here-22-december-2026) and will be in the next Windows release.
+
+Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-21-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
 
 [Screenshots](docs/screenshots/README.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Rules for contributors](AGENTS.md)
 
 ## Gameplay screenshots
 
-These earlier gameplay captures use toolkit `6e0c9f5`. The [Windows launcher gallery](docs/screenshots/README.md#windows-launcher-v030) shows the v0.3.0 interface. See [capture details](docs/screenshots/README.md#gameplay-and-movie-captures) for the original frames.
+The [Windows launcher gallery](docs/screenshots/README.md#windows-launcher-v030) shows the v0.3.0 interface. See [capture details](docs/screenshots/README.md#gameplay-and-movie-captures) for the original frames.
 
 | 2P Online Versus (Han Solo vs. Boba Fett) | Live 3D Arcade Fight (Bespin) |
 | :---: | :---: |
 | ![Han Solo vs. Boba Fett Online Versus](docs/screenshots/online-versus.png) | ![Han Solo vs. Chewbacca on Bespin](docs/screenshots/arcade-fight-bespin.png) |
 | **Arcade Character Select** | **Title Screen** |
 | ![Han Solo Character Select](docs/screenshots/character-select.png) | ![Masters of Teräs Käsi Title Screen](docs/screenshots/title-screen.png) |
+| **Practice: Han Solo's Running Drop Kick** | **Saving to a Memory Card** |
+| ![Han Solo's drop kick lands in Practice mode](docs/screenshots/practice-drop-kick.png) | ![The save screen asks for START](docs/screenshots/save-prompt.png) |
 
-| 24-bit MDEC Intro FMV + XA Audio |
-| :---: |
-| ![LucasArts 24-bit MDEC FMV](docs/screenshots/fmv-lucasarts.png) |
+| 24-bit MDEC Intro FMV + XA Audio | The Intro, With No Button Pressed |
+| :---: | :---: |
+| ![LucasArts 24-bit MDEC FMV](docs/screenshots/fmv-lucasarts.png) | ![The intro's opening crawl](docs/screenshots/intro-crawl.png) |
 
 ## Keyboard and gamepads
 
@@ -90,13 +94,13 @@ The setup tool keeps separate extraction folders for different ZIP backups under
 
 ## Goals
 
-Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all six hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), HD texture packs, higher rendering resolution, widescreen, custom button rebinding, save states, and shorter loads.
+Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all eight hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), HD texture packs, higher rendering resolution, widescreen, custom button rebinding, save states, and shorter loads.
 
 ## What is known today
 
 - **The disc.** 17 tracks: one `MODE2/2352` data track (45,921 sectors) with four files (`/FILE.WFF`, `/MOVIE.STR`, `/SLUS_005.62`, `/SYSTEM.CNF`) plus 16 Red Book CD-DA audio tracks (Tracks 02–17). Hashes in [data/disc-us.json](data/disc-us.json), ISO file list in [data/disc-files-us.tsv](data/disc-files-us.tsv).
 - **Main executable + 18 fighter code overlays.** `SLUS_005.62` loads at `0x80010000..0x800AB800` (entry `0x80065A44`, 1,095 functions, 88,468 instructions). Its 78-entry `FILE.WFF` / `MOVIE.STR` table sits at `0x8008F188..0x8008F8D8` ([disc notes](docs/disc-notes.md#filewff-and-moviestr-table)). Each `.plr` fighter archive carries a MIPS-I fighter-controller overlay at `+0x34800` (Slot A at `0x80151000+`, Slot B at `0x801A7800+`); deduplicated across costumes, all **18 unique fighter overlays** are catalogued in [data/overlays-us.tsv](data/overlays-us.tsv) and sliced at build time from the user's disc image.
-- **Native PSY-Q library boundary, zero device models.** **0 game functions** below `0x80065A44` touch an I/O register. 62 PSY-Q library entries (`libspu`, `libcd`, `libpress`, `libetc`, `libgpu`) are replaced natively in `src/`, allowing `--disable-device sio0,cdrom,gpu,mdec,spu,dma` across all four pinned runs in [data/runs-us.json](data/runs-us.json).
+- **Native PSY-Q library boundary, zero device models.** **0 game functions** below `0x80065A44` touch an I/O register. 73 PSY-Q library functions (`libspu`, `libcd`, `libpress`, `libetc`, `libapi`, `libgpu`) go to psyq-recomp's native code through `src/`, so every pinned run in [data/runs-us.json](data/runs-us.json) passes with `--disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers`. [Each call is compared with the original](probes/README.md).
 
 ## Command-line workflow (use your own disc)
 
@@ -109,20 +113,24 @@ python -B tools/motk_disc.py check --audio "../psx-work/motk/Star Wars - Masters
 python -B tools/gui.py --extract-only --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" --work ../psx-work/motk
 ```
 
-### Verify all four device-free headless runs
+### Verify the device-free headless runs
 
 ```sh
 python -B tools/check_runs.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue"
 ```
 
-This recompiles `SLUS_005.62` and all 18 fighter overlays into `generated/slus_00562/`, builds `build/motk-headless`, and checks all four pinned device-free runs against `data/runs-us.json`. Needs a C11 compiler (`gcc` or `clang`). Nothing it writes is committed.
+This recompiles `SLUS_005.62` and all 18 fighter overlays into `generated/slus_00562/`, builds `build/motk-headless`, and checks the eight pinned device-free runs against `data/runs-us.json`. Needs a C11 compiler (`gcc` or `clang`). Nothing it writes is committed.
 
 After updating, run `git submodule update --init` and rebuild. The checkers use the shared Python tools in the pinned `psyq-recomp` revision. For `fight-2200` use the CUE with its audio tracks. The check compares the CD-DA sector count and the WAV hash. Each run uses fresh files. `--update` replaces the reference manifest only if every selected case completes and passes the output checks.
+
+### Compare the libraries with the originals
+
+[`probes/`](probes/README.md) makes the same library calls to the game's own code and to our replacements, and reports any difference. Run it after changing the glue or the toolkit.
 
 ### Build and play in an SDL3 window
 
 ```sh
-python -B tools/build_play.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" --disable-device sio0,cdrom,gpu,mdec,spu,dma --sdl ../SDL3 --run
+python -B tools/build_play.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers --sdl ../SDL3 --run
 ```
 
 Uses psyq-recomp's SDL3 front end (SDL3 is not vendored: pass `--sdl` on Windows, or let `pkg-config` find it on Linux/macOS).
@@ -136,6 +144,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, build/check scripts, screenshots, and documentation
 - **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration.
+- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), and the Practice and save runs
 
 ## License
 

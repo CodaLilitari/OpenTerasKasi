@@ -10,7 +10,7 @@
 
 The preview shows the connection form. See the [Windows network settings](windows-launcher.md#online-play) for ports and input delay. The separate source GUI adds lobby discovery.
 
-OpenTerasKasi supports deterministic 2-player online Versus over UDP using `psyq-recomp`'s clean-room netplay engine (`psyq-recomp/runtime/net.c`) and the zero-dependency Lobby Directory & NAT-Friendly UDP Relay server (`tools/lobby_server.py`). Both machines run the full device-free recompiled game (`--disable-device sio0,cdrom,gpu,mdec,spu,dma`), exchange only 6-byte PlayStation controller readings per frame, and verify parity every 30 frames with 64-bit full-machine state fingerprints (`2 MB RAM + CPU registers + COP0 + 1 MB VRAM + GPU state`).
+OpenTerasKasi supports deterministic 2-player online Versus over UDP using `psyq-recomp`'s clean-room netplay engine (`psyq-recomp/runtime/net.c`) and the zero-dependency Lobby Directory & NAT-Friendly UDP Relay server (`tools/lobby_server.py`). Both machines run the full device-free recompiled game (`--disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers`), exchange only 6-byte PlayStation controller readings per frame, and verify parity every 30 frames with 64-bit full-machine state fingerprints (`2 MB RAM + CPU registers + COP0 + 1 MB VRAM + GPU state`).
 
 ## Lobby browser in the source GUI (`tools/gui.py`)
 
@@ -41,7 +41,7 @@ Player 1 (Host):
 python3 -B tools/build_play.py \
     --exe ../psx-work/motk/extracted/SLUS_005.62 \
     --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
-    --disable-device sio0,cdrom,gpu,mdec,spu,dma \
+    --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers \
     --host 7845 --input-delay 2 --run
 ```
 
@@ -51,7 +51,7 @@ Player 2 (Guest):
 python3 -B tools/build_play.py \
     --exe ../psx-work/motk/extracted/SLUS_005.62 \
     --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
-    --disable-device sio0,cdrom,gpu,mdec,spu,dma \
+    --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers \
     --join HOST_IP:7845 --run
 ```
 
@@ -63,7 +63,7 @@ Player 1 (Host, Room `1999`):
 python3 -B tools/build_play.py \
     --exe ../psx-work/motk/extracted/SLUS_005.62 \
     --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
-    --disable-device sio0,cdrom,gpu,mdec,spu,dma \
+    --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers \
     --relay SERVER_IP:7847 --room 1999 --relay-host --input-delay 3 --run
 ```
 
@@ -73,7 +73,7 @@ Player 2 (Guest, Room `1999`):
 python3 -B tools/build_play.py \
     --exe ../psx-work/motk/extracted/SLUS_005.62 \
     --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
-    --disable-device sio0,cdrom,gpu,mdec,spu,dma \
+    --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
@@ -86,22 +86,24 @@ python3 -B tools/build_play.py \
 
 [check_online.py](../tools/check_online.py) requires at least 30 frames. Each peer must reach its budget and produce the complete sequence of 30-frame fingerprints. The host must verify every checkpoint. Both final frames must be complete and identical. Relay runs also require forwarded packets and a clean worker shutdown.
 
-## Earlier end-to-end verification (toolkit `6e0c9f5`)
+## End-to-end verification (21 December 2026)
 
-Verified live between two independent `motk-headless` processes over `127.0.0.1` UDP with `--disable-device sio0,cdrom,gpu,mdec,spu,dma` and simulated internet latency (`PSX_NET_LAG=25:5`, ~62–66 ms RTT, `--input-delay 4`), driving a full 1,780-frame 2-player Versus match (**Han Solo** on Port 1 vs. **Boba Fett** on Port 2, exchanging kicks and combos):
+Two independent `motk-headless` processes over `127.0.0.1` UDP, with `--disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers`, simulated latency (`PSX_NET_LAG=25:5`) and `--input-delay 4`, play 1,780 frames of 2-player Versus, **Han Solo** on port 1 against **Boba Fett** on port 2:
 
 | Metric | Direct P2P UDP | NAT-Friendly UDP Relay (`tools/lobby_server.py`) |
 | --- | --- | --- |
 | Frames played | 1,780 | 1,780 |
-| Simulated latency (`PSX_NET_LAG`) | `25:5` (66 / 62 ms RTT) | `25:5` (63 / 66 ms RTT) |
-| Relay packets forwarded | N/A (direct) | 3,729 packets |
-| 30-frame state fingerprints matched | **59 / 59 bit-identical** | **59 / 59 bit-identical** |
-| Desyncs detected | **0** | **0** |
-| Final 2P Versus frame parity | **Byte-for-byte identical** (`4a519c4f677ff0cc...`) | **Byte-for-byte identical** (`4a519c4f677ff0cc...`) |
+| Round trip measured by host / guest | 78 / 77 ms | 77 / 81 ms |
+| Relay packets forwarded | none (direct) | 3,673 |
+| 30-frame state fingerprints matched | **59 / 59** | **59 / 59** |
+| Desyncs | **0** | **0** |
+| Final frame, both peers | `fd7f6824c482cb51...` | `fd7f6824c482cb51...` |
+
+The v0.3.0 verification of 19 December ended on `4a519c4f677ff0cc...`. The game has moved to a newer toolkit since, whose native calls take different time.
 
 ![Han Solo vs. Boba Fett Online Versus](screenshots/online-versus.png)
 
-After rebuilding the headless target, run the same scenario with the current checks.
+To repeat it, build the headless target and run:
 
 ```sh
 python3 -B tools/check_online.py \

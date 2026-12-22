@@ -4,6 +4,14 @@
 
 Use Windows 10 or 11 x64 with .NET Framework 4.8. The launcher is unsigned. Use your own unmodified US disc (`SLUS-00562`), supplied as a CUE sheet with all 17 raw tracks. Extract any compressed disc backup first. The ZIP includes the tools for a one-time offline build. Local play needs no internet connection, separate Python installation or PlayStation BIOS.
 
+## Known problems in v0.3.0
+
+These are fixed in the source and will be in the next Windows release ([details](handoff.md#pick-up-here-22-december-2026)).
+
+- **The running drop kick stops the game** with Han Solo and Arden Lyn (run, then Square).
+- **The save, load and format screens do not show their prompts.** Saving still works: press Start on the “Save slot” screen.
+- **Movies run on into the next ones on the disc.** After the logo the picture stands still at “STAR WARS”. After the intro, or after your own fighter's ending, the other fighters' endings follow. Press Start when a movie is over.
+
 ## First run
 
 Choose the Windows ZIP for one-time setup. If you previously used the v0.2.0 source release, download v0.3.0 and select your original disc image once. The source GUI and the Windows launcher use separate work folders. Back up any existing memory cards before changing installations.

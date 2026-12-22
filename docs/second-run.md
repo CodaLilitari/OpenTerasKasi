@@ -2,6 +2,8 @@
 
 *17 December 2026 — `psyq-recomp` `c2c28c5`.*
 
+> The [table of pinned runs](#pinned-deterministic-runs-toolscheck_runspy) is kept current. The rest describes the work of 17 December. Since then the interrupt controller and the timers are off as well, which makes eight device models, and the glue has changed ([handoff](handoff.md#pick-up-here-22-december-2026)).
+
 ## Fighter code overlays
 
 Pushing past the title and character-select screens (`runs/arcade-fight.txt`) hit an indirect call at `0x8002A4CC` into `0x801A9390` — Luke Skywalker's Slot B fighter controller inside `FILE.WFF`. Inspecting `SLUS_005.62` and `FILE.WFF` revealed:
@@ -28,13 +30,17 @@ Multi-track CUE parsing (`runtime/cdda.h`, `runtime/cdrom.c`, `runtime/libcd_dir
 
 ## Pinned deterministic runs (`tools/check_runs.py`)
 
-All four pinned runs in [data/runs-us.json](../data/runs-us.json) pass with **`--disable-device sio0,cdrom,gpu,mdec,spu,dma`** and visually verified frames:
+All eight pinned runs in [data/runs-us.json](../data/runs-us.json) pass with **`--disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers`** and visually verified frames. The references were recorded again on 21 December, on a newer toolkit whose native calls take different time, so Arcade draws another opponent:
 
 | Case | Frames | What is verified |
 | --- | ---: | --- |
 | `fmv-220` | 220 | 512×128 24-bit MDEC LucasArts FMV + XA-ADPCM sound (`sound.wav` hashed) |
+| `movies-6900` | 6,900 | No button pressed: the logo and the whole intro, each ending by itself, then the title (`sound.wav` hashed) |
 | `title-550` | 550 | 512×240 *Star Wars: Masters of Teräs Käsi* title screen |
 | `charselect-850` | 850 | 512×240 Arcade Mode character select (Han Solo portrait, green 3D hologram, roster strip, Red Book CD-DA) |
-| `fight-2200` | 2,200 | 512×240 live 3D Bespin arena fight (Han Solo vs. Chewbacca, 556,262 polygons, 65 SPU SFX voices, 1,552 Red Book CD-DA sectors, `sound.wav` hashed) |
+| `fight-2200` | 2,200 | 512×240 live 3D Arcade fight (Han Solo vs. Boba Fett, 69 SPU SFX voices, 1,553 Red Book CD-DA sectors, `sound.wav` hashed) |
+| `practice-dropkick-2162` | 2,162 | Practice: Han Solo's running drop kick lands. It stopped v0.3.0 |
+| `save-prompts-1200` | 1,200 | The save screen with its prompts |
+| `save-1300` | 1,300 | The options saved to a new memory card (card image hashed) |
 
 The windowed SDL3 + Vulkan/D3D12 runner (`tools/build_play.py`) compiles and links cleanly (`build/motk-play`, 81 sources) against system SDL3 (`3.4.2`).
