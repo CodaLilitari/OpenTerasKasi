@@ -2,9 +2,9 @@
 
 ## Pick up here (22 December 2026)
 
-Red reviewed v0.3.0 by playing it, fixed what stopped or went wrong, and moved the game to the current toolkit. **v0.3.0 is still the latest release and has none of this.**
+Red reviewed v0.3.0 by playing it, fixed what stopped or went wrong, and moved the game to the current toolkit. **v0.3.1 is the release with all of it.**
 
-### Faults in v0.3.0, fixed here
+### Faults in v0.3.0, fixed in v0.3.1
 
 1. **No movie ended by itself.** The game waits for the library to say that the end frame has come, and our `StSetStream` never said it, so every movie ran on into the next ones on the disc. After the LucasArts logo the picture stood still at "STAR WARS" for a minute and a half. After the intro, or after an Arcade ending, the other fighters' endings followed. Only Start got past them. Now the intro leads to the title, the title goes round between its records, demo fights and the intro, and an ending leads to the credits. Pinned as `movies-6900`.
 2. **The running drop kick stopped the game** with Han Solo and Arden Lyn (`call to 80033e74`). Only the fighters' overlays use that function, and the recompiler did not look there. It now [analyses overlays and main program together](https://github.com/CodaLilitari/psyq-recomp/blob/main/docs/architecture.md#4-what-exists). Pinned as `practice-dropkick-2162`.
@@ -14,8 +14,9 @@ Red reviewed v0.3.0 by playing it, fixed what stopped or went wrong, and moved t
 
 ### On the current toolkit
 
+- **The pin is [`80a9ac8`](https://github.com/CodaLilitari/psyq-recomp/tree/80a9ac82f0046f245ee9fa28a04e8cd3a9d58a17).** Its recompiler also translates functions that nothing in the program refers to, in case a data file names one ([why](https://github.com/CodaLilitari/psyq-recomp/blob/80a9ac82f0046f245ee9fa28a04e8cd3a9d58a17/docs/handoff.md#functions-the-recompiler-missed)). That adds 177 functions, 1,534 in all. Searching the disc's data files for their addresses found only chance matches in packed data, so this guards against a stop and fixes none we know of. The recorded runs came out the same, cycle for cycle. It also stops finding deleted memory card files, which the BIOS leaves out.
 - **All eight device models are off.** The interrupt controller and the timers followed the other six. [libetc_glue.c](../src/libetc_glue.c) names libetc's eleven functions and the new [libapi_glue.c](../src/libapi_glue.c) the five root counter functions. 73 library functions are native now.
-- **The pin had to move for another reason.** The toolkit of v0.3.0 contained [library code translated from a game](https://github.com/CodaLilitari/psyq-recomp/blob/main/docs/handoff.md#library-code-taken-out). It is out of the toolkit's `main`, but still in the source bundled with the v0.3.0 download.
+- **The pin had to leave v0.3.0's toolkit for another reason.** The toolkit of v0.3.0 contained [library code translated from a game](https://github.com/CodaLilitari/psyq-recomp/blob/main/docs/handoff.md#library-code-taken-out). It is out of the toolkit's `main`, but still in the source bundled with the v0.3.0 download.
 - **Every library call was compared with the original.** [probes/](../probes/README.md) has the scripts and the differences that remain.
 - **The references were recorded again**, after looking at each frame. Native calls take different time, so the title and character select are caught a moment earlier or later, and Arcade's opponent, which the game draws from the timer, is now Boba Fett.
 - **A release packages every file in `src/`.** The list used to be typed by hand and would have missed `libapi_glue.c` ([test](../tests/test_package_windows.py)).
@@ -23,26 +24,33 @@ Red reviewed v0.3.0 by playing it, fixed what stopped or went wrong, and moved t
 ### Checked
 
 - **Recorded runs:** `python -B tools/check_runs.py`, all eight, on Linux with gcc.
-- **Windows, under Wine.** [package_windows.py](../tools/package_windows.py) built the release ZIP with the compiler and Python it bundles, without the launcher window, which needs Microsoft's C# compiler. The ZIP's one-time setup built the game from the disc, and that Windows player gave all eight runs exactly, cycle counts and saved card included. `--verify-reference` and every MCP preset passed.
+- **Windows, under Wine:** setup, an update from v0.3.0, all eight runs, the reference check and the MCP presets, with [the release ZIP](#windows-release-v031).
 - **Online:** [direct and through the relay](online.md#end-to-end-verification-21-december-2026), 59 of 59 state comparisons each, no desyncs.
 - **Library calls:** compared with the originals, the movie functions also with 5,000 made-up movies ([probes/](../probes/README.md)).
 - **Played by script, no stops:** every entry of the main menu; a save, a load and a cold start with the saved options; eight random VS fights; every sequence in the command lists of the eight starting fighters, bare-handed and armed, and of Darth Vader, Mara Jade, Jodo Kast, the Stormtrooper and Slave Leia (the game keeps those five locked, so they were chosen by writing the choice into memory, in a private build).
 - **Played to the end:** Arcade with Han Solo, through the ending and the credits back to the title; Survival, won and lost; Team Battle with one and with two players; all nine ending movies; and twelve minutes with no button pressed. The opponents were kept at one hit left, again in a private build. Winning Arcade said "Stormtrooper released" and winning Survival "Jodo Kast released", so fighters unlock by playing.
 - **Rendering:** at 1x the player window's renderer draws all eight recorded scenes like the software renderer, within 0.7 of 255 levels on average. At 4x they are the same scenes with finer edges. This was a Vulkan driver without a graphics card.
-- **Not checked:** the launcher window, Direct3D 12, sound output and controllers on a real Windows PC; two PCs over the internet; unlocking Darth Vader, Mara Jade and Slave Leia by playing.
+- **Not checked:** Direct3D 12, sound output and controllers on a real Windows PC; two PCs over the internet; unlocking Darth Vader, Mara Jade and Slave Leia by playing.
 
 ### Next, in order
 
-1. **A release.** The downloads still have the faults above. [Packaging](windows-launcher.md#building-and-distributing-a-release) needs Windows x64, and the result needs a run there.
-2. **Real hardware.** Physical controllers, and a match between two PCs over the internet.
-3. **The goals.** Widescreen, higher resolution and texture packs come from the toolkit's renderer and need tuning for this game. An inspector for `FILE.WFF` (`0x8008F188`) would help with textures.
-4. **PAL and Japanese discs**, if anyone wants them.
+1. **Real hardware.** Physical controllers, and a match between two PCs over the internet.
+2. **The goals.** Widescreen, higher resolution and texture packs come from the toolkit's renderer and need tuning for this game. An inspector for `FILE.WFF` (`0x8008F188`) would help with textures.
+3. **PAL and Japanese discs**, if anyone wants them.
 
-## Windows release v0.3.0
+## Windows release v0.3.1
 
-See [the launcher guide](windows-launcher.md) for packaging, updates, troubleshooting and the offline MCP interface. The release bundles the toolkit at [v0.1.0-preview.2](https://github.com/CodaLilitari/psyq-recomp/releases/tag/v0.1.0-preview.2). Keep the [agent presets](../launcher/agent.json), [run manifest](../data/runs-us.json) and [packaged input scripts](../tools/package_windows.py) in sync.
+See [the launcher guide](windows-launcher.md) for packaging, updates, troubleshooting and the offline MCP interface. Keep the [agent presets](../launcher/agent.json), [run manifest](../data/runs-us.json) and [packaged input scripts](../tools/package_windows.py) in sync. Repeat the disc tests after any change to the runtime or game glue. The [setup tests](../tests/test_launcher_setup.py) and [disc tests](../tests/test_launcher_disc.py) use synthetic fixtures.
 
-The December 19 verification reproduced all four [headless cases](../data/runs-us.json) from a verified US disc, including the reference audio hashes. Repeat the disc tests after any change to the runtime or game glue. The [setup tests](../tests/test_launcher_setup.py) and [disc tests](../tests/test_launcher_disc.py) use synthetic fixtures.
+**How it was built.** [package_windows.py](../tools/package_windows.py) ran on Linux, with the Windows compiler it bundles under Wine. `OpenTerasKasi.exe` is the file from v0.3.0, byte for byte (SHA-256 `a22b4dcd930028fb069c52fef31a336b66891852f7c967c3476beb0fe6c666a2`), because only Microsoft's C# compiler can build it and nothing it is built from has changed. Done the same way, the v0.3.0 tag gives the published v0.3.0 ZIP again, except for line endings in text files. When the launcher changes, package on Windows x64.
+
+**How it was checked,** under Wine: one-time setup from the disc; an update of a v0.3.0 installation, without the disc and with its saves kept; all eight recorded runs on the players that setup built, cycle counts and saved card included; `--verify-reference`; every MCP preset. The updater in v0.3.0 accepts and installs the new ZIP.
+
+## Windows release v0.3.0 (19 December 2026)
+
+The release bundled the toolkit at [v0.1.0-preview.2](https://github.com/CodaLilitari/psyq-recomp/releases/tag/v0.1.0-preview.2).
+
+The December 19 verification reproduced all four [headless cases](../data/runs-us.json) from a verified US disc, including the reference audio hashes.
 
 The Windows release passed setup, a cached restart, rejection of a bad replacement CUE and the movie check. Both direct and relay loopback matches using the installed players reproduced all 59 state comparisons per match over 1,780 frames with 25 ms simulated one-way latency and 5 ms jitter. The final PPM hash for both was `4a519c4f677ff0ccf35327412019098547dc07cee56abd06584e427a9c3d75fa`. The MCP adapter reproduced the PPM hashes of all named reference checkpoints in the preset list. See the [online test](../tools/check_online.py) and [agent guide](windows-launcher.md#local-mcp-control).
 

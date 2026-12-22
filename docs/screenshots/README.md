@@ -1,8 +1,8 @@
 # OpenTerasKasi Screenshots
 
-## Windows launcher v0.3.0
+## Windows launcher
 
-[Download the Windows ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.0/OpenTerasKasi-US-win64.zip) · [Setup guide](../windows-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.3.0)
+[Download the Windows ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.3.1/OpenTerasKasi-US-win64.zip) · [Setup guide](../windows-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.3.1)
 
 Open `OpenTerasKasi.exe` after extracting the ZIP. Select the original US CUE with all 17 tracks. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
 
@@ -24,7 +24,7 @@ The launcher verifies your disc and builds the player locally. **View log** show
 
 ### How these previews were made
 
-The [v0.3.0 launcher](https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.3.0/launcher/Launcher.cs) rendered all five 848 × 594 previews offscreen. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
+The [v0.3.0 launcher](https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.3.0/launcher/Launcher.cs) rendered all five 848 × 594 previews offscreen. v0.3.1 has the same launcher window. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
 
 To reproduce them in PowerShell, open the extracted release folder and run the following loop.
 
@@ -36,7 +36,7 @@ foreach ($state in 'setup', 'working', 'ready', 'controls', 'online') {
 
 ## Gameplay and movie captures
 
-The older images below retain their original build information. The [v0.3.0 verification results](../handoff.md#windows-release-v030) cover the current release.
+The older images below retain their original build information. The [v0.3.1 checks](../handoff.md#windows-release-v031) cover the current release.
 
 Every gameplay and movie screenshot in this directory was captured directly from our native, device-free `OpenTerasKasi` build running over Andrei's US `SLUS-00562` disc, via `tools/check_runs.py` against [data/runs-us.json](../../data/runs-us.json) and `tools/check_online.py` for the 2-player online Versus match, then scaled to PlayStation 4:3 CRT display aspect (`640×480`, and `640×256` for the letterboxed 24-bit `512×128` FMV). Those marked **21** or **22 December** come from the current toolkit with all eight device models off. The others are from 17 December (`psyq-recomp` `6e0c9f5`, six models off).
 
