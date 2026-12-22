@@ -37,6 +37,7 @@ Red reviewed v0.3.0 by playing it, fixed what stopped or went wrong, moved the g
 1. **Real hardware.** Physical controllers, and a match between two PCs over the internet.
 2. **The goals.** Widescreen, higher resolution and texture packs come from the toolkit's renderer and need tuning for this game. An inspector for `FILE.WFF` (`0x8008F188`) would help with textures.
 3. **PAL and Japanese discs**, if anyone wants them.
+4. **The next toolkit version** opens the player's window as large as suits the screen, instead of 960 × 720. When moving the pin, give the player `--title OpenTerasKasi` in `player_command` of [setup_game.py](../launcher/setup_game.py), or its window is still called "psyq-recomp play".
 
 ## Release v0.3.1, for Windows and Linux
 
@@ -46,8 +47,8 @@ The guides for [Windows](windows-launcher.md) and [Linux](linux-launcher.md) cov
 
 **How it was checked,** with those two files and the real disc:
 
-- **Linux:** one-time setup on Ubuntu 22.04 and 24.04, which gave the same player on both; `--verify-reference`; the [recorded runs](../tools/check_runs.py) on the installed player, cycle counts and saved card included; every MCP preset; an update, with a made-up GitHub that offered the real file. An earlier build of the same launcher was also operated in X11 and Wayland sessions, and started the game up to character select, drawn by Mesa's software Vulkan.
-- **Windows, under Wine:** one-time setup; an update of a v0.3.0 installation, without the disc and with its saves kept; `--verify-reference`; the same recorded runs; every MCP preset. The updater in v0.3.0 accepts and installs the new ZIP.
+- **Linux:** one-time setup on Ubuntu 22.04 and 24.04, which gave the same player on both; `--verify-reference`; the [recorded runs](../tools/check_runs.py) on the installed player, cycle counts and saved card included; every MCP preset; an update to the published release, started with **Check now** in the launcher's window and up to the running game. An earlier build of the same launcher was also operated in X11 and Wayland sessions, and started the game up to character select, drawn by Mesa's software Vulkan.
+- **Windows, under Wine:** one-time setup; an update of a v0.3.0 installation, without the disc and with its saves kept; `--verify-reference`; the same recorded runs; every MCP preset. The updater in v0.3.0 finds and installs the published ZIP.
 - **Online:** [a Windows against a Linux player](online.md#windows-against-linux), each as host once, direct and through a relay.
 
 The window of the Windows launcher is that of v0.3.0, without the faint line that was beside its logo.
