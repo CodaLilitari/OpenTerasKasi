@@ -32,7 +32,7 @@ Choose the Windows ZIP for one-time setup. If you previously used the v0.2.0 sou
 | --- | --- |
 | [![OpenTerasKasi one-time disc setup](screenshots/windows-setup.png)](screenshots/windows-setup.png) | [![OpenTerasKasi ready to play after setup](screenshots/windows-ready.png)](screenshots/windows-ready.png) |
 
-The [launcher previews](screenshots/README.md#windows-launcher) show the two states. The installed `game` folder used about 470 MB in the v0.3.0 US disc test. Allow extra space for the extracted ZIP, temporary files and a second copy during an update.
+The [launcher previews](screenshots/README.md#windows-launcher) show the two states. The installed `game` folder used about 469 MB in the v0.3.1 US disc test. Allow extra space for the extracted ZIP, temporary files and a second copy during an update.
 
 ### Disc requirements
 
