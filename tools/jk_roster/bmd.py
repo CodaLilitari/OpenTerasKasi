@@ -14,6 +14,8 @@ import math
 import struct
 from typing import Sequence
 
+import numpy as np
+
 from .tk_disc import (
     BODY_BONE_IDS,
     COSMETIC_STUB_IDS,
@@ -100,12 +102,23 @@ class BuiltFighterBmd:
     shadow_bmd: bytes
     tpage0_4bpp: bytes
     tpage1_4bpp: bytes
-    tpage0_rgba: bytes              # 256x256 lossless 32-bit RGBA for model.bmd
-    tpage0_rgba_alt: bytes          # 256x256 lossless 32-bit RGBA for model2.bmd
+    tpage0_rgba: bytes              # lossless 32-bit RGBA for model.bmd, 256x256 times tpage0_scale both ways
+    tpage0_rgba_alt: bytes          # the same for model2.bmd
     cluts: list[tuple[int, ...]]    # 32 CLUTs for model.bmd
     cluts_alt: list[tuple[int, ...]]  # 32 CLUTs for model2.bmd
     used_body_cluts: list[int]      # Sorted body CLUT indices referenced on tpage 0
     placements: dict[str, AtlasPlacement]
+    tpage0_scale: int = 1           # 2 or 4 when textures had to be made smaller for the console's page
+    weapon_page: "FullPage | None" = None   # a Jedi Knight weapon's or lightsaber's textures
+
+
+@dataclass
+class FullPage:
+    """Tpage 1 in full color, for the texture pack: 256x128 times `scale` both ways."""
+
+    rgba: bytes
+    scale: int
+    cluts: list[int]                # the palettes that its faces use
 
 
 def _clamp_int(val: int, lo: int, hi: int) -> int:
@@ -478,28 +491,6 @@ def _blit_4bpp_tile(
                 page[boff] = (page[boff] & 0xF0) | idx
 
 
-def _blit_rgba_tile(
-    canvas: bytearray,
-    canvas_w: int,
-    tile_rgba: bytes,
-    w: int,
-    h: int,
-    u0: int,
-    v0: int,
-    pad: int,
-) -> None:
-    """Blit RGBA8888 tile onto an RGBA canvas, extruding 1px borders if pad==1."""
-    for dy in range(-pad, h + pad):
-        sy = _clamp_int(dy, 0, h - 1)
-        py = v0 + dy
-        for dx in range(-pad, w + pad):
-            sx = _clamp_int(dx, 0, w - 1)
-            px = u0 + dx
-            so = (sy * w + sx) * 4
-            do = (py * canvas_w + px) * 4
-            canvas[do : do + 4] = tile_rgba[so : so + 4]
-
-
 def _shrink_solid_mat(mat: MatTexture) -> MatTexture:
     if not mat.is_solid or (mat.width <= 4 and mat.height <= 4):
         return mat
@@ -507,17 +498,51 @@ def _shrink_solid_mat(mat: MatTexture) -> MatTexture:
     return MatTexture(name=mat.name, width=4, height=4, rgba=px * 16, is_solid=True)
 
 
+def _full_page(
+    packed: dict[str, tuple[int, int]],
+    placed: dict[str, MatTexture],
+    originals: dict[str, MatTexture],
+    height: int,
+    pad: int,
+) -> tuple[np.ndarray, int]:
+    """The page in full color, with every texture in its own size: `scale` times the console's page both ways."""
+    scale = max(1, *(originals[name].width // max(1, mat.width) for name, mat in placed.items()))
+    page = np.zeros((height * scale, 256 * scale, 4), np.uint8)
+    border = pad * scale
+    for name, mat in placed.items():
+        full = originals[name]
+        px = np.frombuffer(full.rgba, np.uint8).reshape(full.height, full.width, 4)
+        h, w = mat.height * scale, mat.width * scale
+        rows = np.arange(-border, h + border).clip(0, h - 1) * full.height // h
+        cols = np.arange(-border, w + border).clip(0, w - 1) * full.width // w
+        x, y = packed[name][0] * scale - border, packed[name][1] * scale - border
+        page[y:y + len(rows), x:x + len(cols)] = px[rows][:, cols]
+    return page, scale
+
+
+def _tinted(page: np.ndarray, alt_tint_rgb: tuple[int, int, int]) -> np.ndarray:
+    """The page of costume 2: every color tinted as its palettes are."""
+    flat = page.reshape(-1, 4)
+    colors, where = np.unique(flat, axis=0, return_inverse=True)
+    out = np.zeros_like(colors)
+    for i, (r, g, b, a) in enumerate(colors.tolist()):
+        if a >= 128:
+            out[i] = (*tint_rgb8(r, g, b, alt_tint_rgb), a)
+    return out[where.reshape(-1)].reshape(page.shape)
+
+
 def _pack_fighter_atlas(
     materials: dict[str, MatTexture],
     used_mats: list[str],
     alt_tint_rgb: tuple[int, int, int],
-) -> tuple[bytes, bytes, bytes, list[tuple[int, ...]], list[tuple[int, ...]], dict[str, AtlasPlacement]]:
+) -> tuple[bytes, bytes, bytes, int, list[tuple[int, ...]], list[tuple[int, ...]], dict[str, AtlasPlacement]]:
     """Pack all fighter MATs onto tpage 0 (256x256) with dedicated CLUTs 0..23."""
     active_mats: dict[str, MatTexture] = {}
     for name in used_mats:
         if name not in materials:
             raise KeyError(f"Face references missing material {name!r}")
         active_mats[name] = _shrink_solid_mat(materials[name])
+    originals = dict(active_mats)
 
     for _ in range(8):
         rects = [(name, m.width, m.height) for name, m in active_mats.items()]
@@ -535,8 +560,7 @@ def _pack_fighter_atlas(
         raise ValueError(f"Fighter MATs ({len(rects)} textures) exceed 256x256 tpage 0 budget")
 
     page0 = bytearray(0x8000)
-    rgba0 = bytearray(256 * 256 * 4)
-    rgba0_alt = bytearray(256 * 256 * 4)
+    full, scale = _full_page(packed, active_mats, originals, 256, pad)
 
     cluts: list[tuple[int, ...]] = []
     cluts_alt: list[tuple[int, ...]] = []
@@ -558,22 +582,6 @@ def _pack_fighter_atlas(
             clut_idx, indices = _map_mat_to_best_clut(mat, cluts)
 
         _blit_4bpp_tile(page0, indices, mat.width, mat.height, u0, v0, pad)
-        _blit_rgba_tile(rgba0, 256, mat.rgba, mat.width, mat.height, u0, v0, pad)
-
-        # Build tinted 32-bit RGBA tile for Costume 2 HD texture pack
-        alt_tile = bytearray(len(mat.rgba))
-        for i in range(0, len(mat.rgba), 4):
-            a = mat.rgba[i + 3]
-            if a < 128:
-                alt_tile[i : i + 4] = b"\x00\x00\x00\x00"
-            else:
-                nr, ng, nb = tint_rgb8(mat.rgba[i], mat.rgba[i + 1], mat.rgba[i + 2], alt_tint_rgb)
-                alt_tile[i] = nr
-                alt_tile[i + 1] = ng
-                alt_tile[i + 2] = nb
-                alt_tile[i + 3] = a
-        _blit_rgba_tile(rgba0_alt, 256, bytes(alt_tile), mat.width, mat.height, u0, v0, pad)
-
         placements[name] = AtlasPlacement(
             mat_name=name,
             tpage=0,
@@ -591,7 +599,7 @@ def _pack_fighter_atlas(
         cluts.append(opaque_black_clut)
         cluts_alt.append(opaque_black_clut)
 
-    return bytes(page0), bytes(rgba0), bytes(rgba0_alt), cluts, cluts_alt, placements
+    return bytes(page0), full.tobytes(), _tinted(full, alt_tint_rgb).tobytes(), scale, cluts, cluts_alt, placements
 
 
 def _map_mat_to_best_clut(
@@ -706,12 +714,13 @@ def _pack_weapon_atlas(
 
 def _pack_jk_weapon_atlas(
     materials: dict[str, MatTexture],
-) -> tuple[bytes, list[tuple[int, ...]], dict[str, AtlasPlacement]]:
+) -> tuple[bytes, list[tuple[int, ...]], dict[str, AtlasPlacement], FullPage]:
     """Put a Jedi Knight weapon's textures on tpage 1 (256x128 of it are uploaded), with CLUTs 24..31.
 
     A gun has up to twelve small textures and there are eight palettes, so the ones closest in colour share.
     """
     mats = {name: _shrink_solid_mat(mat) for name, mat in materials.items()}
+    originals = dict(mats)
     for _ in range(4):
         rects = [(name, m.width, m.height) for name, m in mats.items()]
         pad = 1
@@ -754,8 +763,10 @@ def _pack_jk_weapon_atlas(
             placements[name] = AtlasPlacement(name, 1, 24 + len(cluts), u0, v0, mat.width, mat.height, pad > 0)
             at += count
         cluts.append(clut)
+    full, scale = _full_page(packed, mats, originals, 128, pad)
+    whole = FullPage(full.tobytes(), scale, list(range(24, 24 + len(cluts))))
     cluts += [(0x8000,) * 16] * (8 - len(cluts))
-    return bytes(page), cluts, placements
+    return bytes(page), cluts, placements, whole
 
 
 def _halve_mat(mat: MatTexture) -> MatTexture:
@@ -1357,7 +1368,7 @@ def _saber_nodes(
     saber: SaberMesh,
     rig: TemplateRig,
     units: float,
-) -> tuple[bytes, list[tuple[int, ...]], list[tuple[int, ...]], dict[int, list[ParsedBmdNode]]]:
+) -> tuple[bytes, list[tuple[int, ...]], list[tuple[int, ...]], dict[int, list[ParsedBmdNode]], FullPage]:
     """Jedi Knight's lightsaber in the place of the template's: page 1, its palettes for both costumes, bone -> nodes.
 
     The template's program draws the blade, hides it and strikes with it by the joints 0x1011 to 0x1014, so those
@@ -1368,7 +1379,8 @@ def _saber_nodes(
         raise ValueError(f"template {rig.template!r} has no blade")
     tile = rig.weapon_tiles[key]
     blade_mat = MatTexture("#blade", tile.width, tile.height, bytes((255, 0, 255, 255)) * (tile.width * tile.height))
-    page_bytes, cluts, placements = _pack_jk_weapon_atlas({**saber.materials, "#blade": blade_mat})
+    page_bytes, cluts, placements, whole = _pack_jk_weapon_atlas({**saber.materials, "#blade": blade_mat})
+    whole.cluts.remove(placements["#blade"].clut_index)     # that one is the game's own picture in a color of ours
     page = bytearray(page_bytes)
     spot = placements["#blade"]
     if (spot.width, spot.height) != (tile.width, tile.height):
@@ -1439,7 +1451,7 @@ def _saber_nodes(
         other.children += [ParsedBmdNode(0x1016, marks[0x1012], 0, 0, 0, 0, [], [], [], []),
                            ParsedBmdNode(0x1017, marks[0x1013], 0, 0, 0, 0, [], [], [], [])]
         nodes.setdefault(0x1010, []).append(other)
-    return bytes(page), cluts, alt, nodes
+    return bytes(page), cluts, alt, nodes, whole
 
 
 def _jk_weapon_nodes(
@@ -1485,7 +1497,7 @@ def build_fighter_bmds(
     used_mats = sorted(used_mats_set)
 
     # 1. Pack fighter body MATs onto tpage 0 (CLUTs 0..23)
-    page0, rgba0, rgba0_alt, cluts_body, cluts_body_alt, placements = _pack_fighter_atlas(
+    page0, rgba0, rgba0_alt, scale0, cluts_body, cluts_body_alt, placements = _pack_fighter_atlas(
         model.materials, used_mats, spec.alt_tint_rgb
     )
 
@@ -1498,15 +1510,16 @@ def build_fighter_bmds(
     # 2. Pack the weapons onto tpage 1 (v <= 127, CLUTs 24..31)
     saber_nodes: dict[int, list[ParsedBmdNode]] = {}
     cluts_wep_alt: list[tuple[int, ...]] = []
+    weapon_page: FullPage | None = None
     if saber is not None:
-        page1, cluts_wep, cluts_wep_alt, saber_nodes = _saber_nodes(saber, rig, 1720.0 / 1.022 * spec.scale_mul)
+        page1, cluts_wep, cluts_wep_alt, saber_nodes, weapon_page = _saber_nodes(saber, rig, 1720.0 / 1.022 * spec.scale_mul)
         weapon_placements: dict[str, AtlasPlacement] = {}
         wep_remap = {}
     elif weapon is None:
         page1, cluts_wep, wep_remap = _pack_weapon_atlas(rig, spec.saber_rgb)
         weapon_placements = {}
     else:
-        page1, cluts_wep, weapon_placements = _pack_jk_weapon_atlas(
+        page1, cluts_wep, weapon_placements, weapon_page = _pack_jk_weapon_atlas(
             {**(weapon.stowed.materials if weapon.stowed else {}), **weapon.materials})
         wep_remap = {}
 
@@ -1673,4 +1686,6 @@ def build_fighter_bmds(
         cluts_alt=cluts_full_alt,
         used_body_cluts=sorted(used_body_cluts_set),
         placements=placements,
+        tpage0_scale=scale0,
+        weapon_page=weapon_page,
     )

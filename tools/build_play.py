@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     binary = build / ("motk-play.exe" if platform.system() == "Windows" else "motk-play")
     link = [cc, *[str(obj) for _, obj, _ in jobs], *sdl_libs, "-o", str(binary)]
     if platform.system() == "Linux":
-        link += ["-rdynamic", "-pthread"]
+        link += ["-rdynamic", "-pthread", "-lm"]
     elif platform.system() == "Darwin":
         link += ["-pthread"]
     elif platform.system() == "Windows":

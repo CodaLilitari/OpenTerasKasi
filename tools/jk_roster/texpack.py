@@ -104,37 +104,35 @@ def emit_fighter_texpack(
     out_dir: Path,
     written_hashes: set[int] | None = None,
 ) -> list[Path]:
-    """Write lossless 32-bit RGBA PNGs for every body (tpage=0, clut) hash in model & model2.
+    """Write lossless 32-bit RGBA PNGs for every body (tpage=0, clut) hash in model & model2, and for a weapon's.
 
-    Files are written as `<16hex>_<slug>_c<clut:02d>_256x256.png` (and `_alt_` for
-    Costume 2) inside `out_dir`, compatible directly with `--texture-pack`.
+    Files are written as `<16hex>_<slug>_c<clut:02d>_256x256.png` (and `_alt_` for Costume 2) inside `out_dir`,
+    compatible directly with `--texture-pack`. The name has the size on the console; a picture is two or four times
+    as large when the textures had to be made smaller to fit there. A weapon's or lightsaber's page is `_w<clut>_256x128`.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     seen = written_hashes if written_hashes is not None else set()
     emitted: list[Path] = []
+    side = 256 * built.tpage0_scale
+    pictures: dict[str, bytes] = {}
 
-    png_p1: bytes | None = None
-    png_p2: bytes | None = None
+    def write(key: str, rgba: bytes, width: int, height: int, name: str, page: bytes, clut: tuple[int, ...], th: int) -> None:
+        h = compute_vram_tex_hash_4bpp(page, clut, tw=256, th=th)
+        if h in seen:
+            return
+        seen.add(h)
+        if key not in pictures:
+            pictures[key] = encode_png_rgba(rgba, width, height)
+        dst = out_dir / f"{h:016x}_{slug}_{name}_256x{th}.png"
+        dst.write_bytes(pictures[key])
+        emitted.append(dst)
 
     for cl_idx in built.used_body_cluts:
-        # Costume 1 (model.bmd)
-        h1 = compute_vram_tex_hash_4bpp(built.tpage0_4bpp, built.cluts[cl_idx], tw=256, th=256)
-        if h1 not in seen:
-            seen.add(h1)
-            if png_p1 is None:
-                png_p1 = encode_png_rgba(built.tpage0_rgba, 256, 256)
-            dst = out_dir / f"{h1:016x}_{slug}_c{cl_idx:02d}_256x256.png"
-            dst.write_bytes(png_p1)
-            emitted.append(dst)
-
-        # Costume 2 (model2.bmd)
-        h2 = compute_vram_tex_hash_4bpp(built.tpage0_4bpp, built.cluts_alt[cl_idx], tw=256, th=256)
-        if h2 not in seen:
-            seen.add(h2)
-            if png_p2 is None:
-                png_p2 = encode_png_rgba(built.tpage0_rgba_alt, 256, 256)
-            dst = out_dir / f"{h2:016x}_{slug}_alt_c{cl_idx:02d}_256x256.png"
-            dst.write_bytes(png_p2)
-            emitted.append(dst)
+        write("1", built.tpage0_rgba, side, side, f"c{cl_idx:02d}", built.tpage0_4bpp, built.cluts[cl_idx], 256)
+        write("2", built.tpage0_rgba_alt, side, side, f"alt_c{cl_idx:02d}", built.tpage0_4bpp, built.cluts_alt[cl_idx], 256)
+    weapon = built.weapon_page
+    for cl_idx in weapon.cluts if weapon else ():
+        write("w", weapon.rgba, 256 * weapon.scale, 128 * weapon.scale, f"w{cl_idx:02d}", built.tpage1_4bpp,
+              built.cluts[cl_idx], 128)
 
     return emitted
