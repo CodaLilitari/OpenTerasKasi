@@ -2,7 +2,7 @@
 
 ## Launcher
 
-The launcher has the same screens on Windows and Linux. [Download](../../README.md#play-on-windows-or-linux) · [Windows guide](../windows-launcher.md) · [Linux guide](../linux-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.0)
+The launcher has the same screens on Windows and Linux. [Download](../../README.md#play-on-windows-or-linux) · [Windows guide](../windows-launcher.md) · [Linux guide](../linux-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.1)
 
 Extract the package and open `OpenTerasKasi.exe` on Windows, or `OpenTerasKasi` on Linux. Select the original US CUE. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
 

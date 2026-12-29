@@ -1,6 +1,6 @@
 # OpenTerasKasi for Windows
 
-**[Download OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.0/OpenTerasKasi-US-win64.zip)** · [Release v0.4.0](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.0/SHA256SUMS.txt) · [Six launcher screens](screenshots/README.md#windows-launcher)
+**[Download OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/OpenTerasKasi-US-win64.zip)** · [Release v0.4.1](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/SHA256SUMS.txt) · [Six launcher screens](screenshots/README.md#windows-launcher)
 
 On Linux? See [the Linux guide](linux-launcher.md).
 
@@ -8,13 +8,15 @@ Use Windows 10 or 11 x64 with .NET Framework 4.8. The launcher is unsigned. Use 
 
 ## Coming from an earlier version
 
-v0.4.0 brings [the picture](picture.md): widescreen, up to 8 times the console's resolution, steady models and straight floors. The character select shows its holograms whole, and movies are no longer stretched. v0.3.1 had already repaired the running drop kick, the prompts of the save screens and movies that did not end ([details](handoff.md#faults-in-v030-fixed-in-v031)).
+v0.4.1 repairs the launcher's window. It opened too far down and to the right. On a 1920 × 1080 screen at 150 %, **Play** lay below the edge. During play, **F1** now goes up to 8×.
 
-Choose **Check now** in the launcher you have, or extract the new ZIP beside the old folder. The first start builds the player again from the disc copy already on your PC, which can take a few minutes. Your saves and settings stay. For online play, both players need v0.4.0: different versions refuse to play each other.
+v0.4.0 brought [the picture](picture.md): widescreen, up to 8 times the console's resolution, steady models and straight floors. The character select has shown its holograms whole since then, and movies are no longer stretched. v0.3.1 repaired the running drop kick, the prompts of the save screens and movies that did not end ([details](handoff.md#faults-in-v030-fixed-in-v031)).
+
+Choose **Check now** in the launcher you have, or extract the new ZIP beside the old folder. The first start builds the player again from the disc copy already on your PC, which can take a few minutes. Your saves and settings stay. For online play, both players need v0.4.0 or v0.4.1. Earlier versions are refused.
 
 ## First run
 
-Choose the Windows ZIP for one-time setup. If you previously used the v0.2.0 source release, download v0.4.0 and select your original disc image once. The source GUI and the Windows launcher use separate work folders. Back up any existing memory cards before changing installations.
+Choose the Windows ZIP for one-time setup. If you previously used the v0.2.0 source release, download v0.4.1 and select your original disc image once. The source GUI and the Windows launcher use separate work folders. Back up any existing memory cards before changing installations.
 
 1. Download the Windows ZIP and `SHA256SUMS.txt` from the same release. Run the following PowerShell command in your download folder and compare its result with the entry for that ZIP. If they differ, download it again before opening it.
 
@@ -104,7 +106,7 @@ The **Auto update checks** option starts off. The launcher saves your choice imm
 
 A newer stable `vMAJOR.MINOR.PATCH` release prompts you before downloading. Choose **Play current** or **Back** to keep the current version. **Install and play** rechecks the offered version, downloads the ZIP, verifies the published size and SHA-256, checks the archive structure and package digest, and opens the new launcher. During first setup the buttons read **Use current** and **Install and open**.
 
-The [updater](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/tools/psxupdate.py) creates a sibling folder such as `OpenTerasKasi-v0.4.1`. It refuses to overwrite an existing folder. Use the new EXE for future launches. Versions share the same local files and cards, so switching back can trigger another build. The updater contacts GitHub for release information and approved downloads. It sends no game files or local settings.
+The [updater](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/tools/psxupdate.py) creates a sibling folder such as `OpenTerasKasi-v0.4.2`. It refuses to overwrite an existing folder. Use the new EXE for future launches. Versions share the same local files and cards, so switching back can trigger another build. The updater contacts GitHub for release information and approved downloads. It sends no game files or local settings.
 
 ## Command line and verification
 
@@ -122,7 +124,7 @@ Run these examples individually from the extracted folder in PowerShell. Piping 
 - `--verify-reference` runs the [fmv-220 movie case](../data/runs-us.json) for 220 frames using the CPU renderer and dummy SDL drivers. It checks the final frame hash and counters. The audio waveform, controller hardware and network play are outside this check.
 - `--play` starts directly. Select `--mode solo`, `two` or `mixed` and `--kb-layout classic` or `wasd`. Direct launches default to `solo` and `classic`. For one local player online, use `--host PORT`, `--join HOST:PORT` or `--relay HOST:PORT --room NUMBER`. The relay host adds `--relay-host`. Only hosts set `--input-delay FRAMES`.
 - `--widescreen`, `--res-scale 1`, `2`, `4` or `8`, `--plain-3d`, `--smooth-textures` and `--fullscreen` set [the picture](picture.md) for this start. `--play` without them uses 4:3, 4× and Steady 3D, not your choice on the **Picture** page.
-- `--check-updates` alone performs a manual check and prints `CURRENT` or an offer such as `UPDATE v0.4.1`. It never installs an update.
+- `--check-updates` alone performs a manual check and prints `CURRENT` or an offer such as `UPDATE v0.4.2`. It never installs an update.
 
 A successful command returns 0. Exit 10 means setup needs your disc. Exit 64 indicates invalid launcher arguments. Exit 70 can indicate an incomplete ZIP, a second running launcher or a process startup failure.
 
@@ -163,7 +165,7 @@ MCP has no game window, audio output, physical controller input, online play or 
 GitHub builds the released package, on Windows x64 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself, use Windows x64 with Python 3.13 and the .NET Framework 4.8 C# compiler, and run this in PowerShell:
 
 ```powershell
-git clone --branch v0.4.0 --recursive https://github.com/CodaLilitari/OpenTerasKasi.git
+git clone --branch v0.4.1 --recursive https://github.com/CodaLilitari/OpenTerasKasi.git
 Set-Location .\OpenTerasKasi
 python -B psyq-recomp/tools/get_build_tools.py windows ..\downloads
 python -B tools/package_windows.py --downloads ..\downloads --out ..\OpenTerasKasi-release

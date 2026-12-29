@@ -1,6 +1,6 @@
 # OpenTerasKasi for Linux
 
-**[Download OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.0/OpenTerasKasi-US-linux-x64.tar.gz)** · [Release v0.4.0](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.0/SHA256SUMS.txt) · [Launcher screens](screenshots/README.md#linux-launcher)
+**[Download OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/OpenTerasKasi-US-linux-x64.tar.gz)** · [Release v0.4.1](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/SHA256SUMS.txt) · [Launcher screens](screenshots/README.md#linux-launcher)
 
 You need a 64-bit x86 PC, a system with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later versions of them, a current Arch Linux, openSUSE Tumbleweed or SteamOS), and your own unmodified US disc (`SLUS-00562`). There is nothing to install: Python, the compiler and SDL3 are in the package, and setup works offline. Alpine and other systems without glibc will not do. Nobody has tried it on a Steam Deck yet.
 
@@ -49,7 +49,7 @@ Everything is in `~/.local/share/OpenTerasKasi/us`, or in `$XDG_DATA_HOME/OpenTe
 
 ## Updates
 
-**Check now** looks for a newer release. **Auto update checks** does so once a day and is off until you turn it on. If you accept an update, it is downloaded, checked and put in a folder of its own beside the current one, for example `OpenTerasKasi-v0.4.1`. Your disc copy and saves stay in use. [Details](windows-launcher.md#optional-updates).
+**Check now** looks for a newer release. **Auto update checks** does so once a day and is off until you turn it on. If you accept an update, it is downloaded, checked and put in a folder of its own beside the current one, for example `OpenTerasKasi-v0.4.2`. Your disc copy and saves stay in use. [Details](windows-launcher.md#optional-updates).
 
 ## If something goes wrong
 

@@ -789,7 +789,7 @@ namespace DiscLauncher {
                 if (o.State=="online") { SetRole(2); address.Text="relay.example:7847"; ShowPage(network); }
                 else if (o.State=="controls") ShowPage(help);
                 else if (o.State=="picture") ShowPage(look);
-                else if (o.State=="update") Offer("v0.4.1");
+                else if (o.State=="update") Offer("v0.4.2");
                 else if (o.State=="working") { SetBusy(true); Report("Compiling player (42 of 75)...",false); }
                 else if (o.State!="setup" && o.State!="ready") throw new ArgumentException("Invalid preview state.");
             }

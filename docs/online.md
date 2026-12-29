@@ -2,7 +2,7 @@
 
 ## With the launcher
 
-1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs, and the same screen on the **Picture** page: both 4:3 or both widescreen. One can run Windows and the other Linux. Different versions refuse to play each other.
+1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs, and the same screen on the **Picture** page: both 4:3 or both widescreen. One can run Windows and the other Linux. v0.4.0 and v0.4.1 also play each other. Earlier versions are refused.
 2. Choose **Online…**. For a direct match, choose **Direct host** on one PC and **Direct join** on the other. For a relay match, choose **Relay host** and **Relay join** with the same relay address and room code.
 3. Choose **Use connection**, then **Play**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
 

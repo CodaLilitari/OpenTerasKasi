@@ -2,7 +2,7 @@
 
 ## Pick up here (29 December 2026)
 
-Red moved the game to the current toolkit and gave it the picture it can have on today's screens. **v0.4.0 is the release with it.** Then it ran [on a real Windows PC](#on-a-real-windows-pc) for the first time, and what was wrong there has been repaired.
+Red moved the game to the current toolkit and gave it the picture it can have on today's screens. **v0.4.0 is the release with it.** Then it ran [on a real Windows PC](#on-a-real-windows-pc) for the first time, and **v0.4.1 repairs what was wrong there.**
 
 ### New since v0.3.1
 
