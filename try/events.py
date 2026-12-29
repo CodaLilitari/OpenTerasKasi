@@ -13,10 +13,11 @@ import test_frontends as t
 F = t.Frontends
 F.setUpClass()
 test = F("test_window_name_and_size")
-for extra in ((), ("--p2",)):
-    cmd, env = test.command(F.play, "--frames", "42", *extra, keyboard="classic")
+for extra in (("--p2",), ("--p2", "--unthrottled"), ("--p2",)):
+    cmd, env = test.command(F.play, "--frames", "90", *extra, keyboard="classic")
     run = subprocess.run(cmd, cwd=F.work, env=env, capture_output=True, text=True)
     print("\n===", extra, run.returncode)
-    print("\n".join(run.stderr.splitlines()[:70]))
-    print(run.stdout[-900:])
+    print("\n".join([line for line in run.stderr.splitlines() if "key -1" in line or "EVENT" not in line][19:]))
+    print("\n".join(run.stderr.splitlines()[-14:]))
+    print(" ".join(run.stdout.split("keys ")).replace("\n", ""))
 F.doClassCleanups()
