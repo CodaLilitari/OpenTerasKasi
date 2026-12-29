@@ -1,5 +1,5 @@
 {
-  "comment": "Recompiler settings for SLUS_005.62 (US). roots: function starts the analysis misses; overrides: guest functions answered by native code in src/. Addresses are the game's own; nothing here is game data.",
+  "comment": "Recompiler settings for SLUS_005.62 (US). roots: function starts the analysis misses; overrides: guest functions answered by native code in src/; wrappers: guest functions that native code in src/ runs and watches. Addresses are the game's own; nothing here is game data.",
   "roots": [
     "0x800217c4",
     "0x800218a0",
@@ -100,6 +100,20 @@
     "0x8006ef90": "motk_gpu_draw_otag",
     "0x8006f004": "motk_gpu_put_draw_env",
     "0x8006f1dc": "motk_gpu_put_disp_env"
+  },
+  "wrappers": {
+    "0x80017a0c": "motk_part_corners",
+    "0x80017bdc": "motk_part_quads",
+    "0x80017dd8": "motk_part_triangles",
+    "0x80017f98": "motk_stars",
+    "0x8001ea84": "motk_scene_picture",
+    "0x8001fdd0": "motk_panorama",
+    "0x80020738": "motk_trail",
+    "0x80045ab8": "motk_shadow_corners",
+    "0x80045e5c": "motk_shadow_quads",
+    "0x80050f80": "motk_new_screen",
+    "0x8005f374": "motk_copy_screen",
+    "0x8005f4b8": "motk_transition"
   },
   "overlay_roots": {
     "hs_a": [
