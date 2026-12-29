@@ -15,7 +15,7 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 
 ### On the current toolkit
 
-- **The pin is [`25f22e0`](https://github.com/CodaLilitari/psyq-recomp/tree/25f22e03cb1f76b9b4390351000e684125797c10).** It needs `audio_pack.c` among the runtime sources, here for [build_headless.py](../tools/build_headless.py).
+- **v0.4.1's pin is [`25f22e0`](https://github.com/CodaLilitari/psyq-recomp/tree/25f22e03cb1f76b9b4390351000e684125797c10).** It needs `audio_pack.c` among the runtime sources, here for [build_headless.py](../tools/build_headless.py).
 - **Seven of the eight references were recorded again,** after looking at each. Only their pictures changed. Cycles, sound and all other counters are v0.3.1's, to the last digit.
 - **Look at a new toolkit's pictures before recording them.** `python -B tools/check_runs.py` leaves each frame in `build/check-runs/`.
 
@@ -39,13 +39,13 @@ Three things were wrong, in this and in earlier releases:
 2. **F1 stopped at 6×.** The launcher offers 8×, and now F1 does too.
 3. **Setup asked for too little space:** 456 MB, the size of the disc copy. The build needs 26 MB more. In between, it ended with “Translating slus_00562 failed” instead of a word about space.
 
-### Waiting on the branch `graphics-check`
+### On the main branch since v0.4.1: a graphics check
 
-What is left to try on real hardware needed a person at the PC each time. On this branch a program can do part of it.
+What is left to try on real hardware needed a person at the PC each time. A program can do part of it now.
 
 - **A graphics check in the [MCP adapter](windows-launcher.md#local-mcp-control).** Its new tool `graphics` plays a recorded run in a window on the PC's graphics card, through Direct3D 12 or Vulkan, at 1× to 8×. It answers with the last picture, the card's name, the frames a second and the sound device that opened. At 1× it also counts the pixels that differ from the software renderer's picture.
-- **[A small server for a test PC](https://github.com/CodaLilitari/psyq-recomp/blob/cd7ca14f4281ad01ae9516427a34146f10b294f9/docs/agent.md#try-builds-on-a-test-pc)** in the toolkit. Registered there once, it sets up any package beside the installed game and runs that check with it.
-- **Here** it takes the pin on the toolkit's branch of the same name, and `picture_options` in [setup_game.py](../launcher/setup_game.py), which asks for the launcher's picture. The toolkit's branch goes into its main branch first, then this one takes the pin there. That brings its [other changes since v0.4.1](https://github.com/CodaLilitari/psyq-recomp/compare/25f22e03cb1f76b9b4390351000e684125797c10...cd7ca14f4281ad01ae9516427a34146f10b294f9) along. They are for another port's launcher, which shares a source file with the Linux launcher here.
+- **[A small server for a test PC](https://github.com/CodaLilitari/psyq-recomp/blob/8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9/docs/agent.md#try-builds-on-a-test-pc)** in the toolkit. Registered there once, it sets up any package beside the installed game and runs that check with it.
+- **Here** it takes a newer pin, [`8e8f46b`](https://github.com/CodaLilitari/psyq-recomp/tree/8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9), and `picture_options` in [setup_game.py](../launcher/setup_game.py), which asks for the launcher's picture. The pin's [other changes since v0.4.1](https://github.com/CodaLilitari/psyq-recomp/compare/25f22e03cb1f76b9b4390351000e684125797c10...8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9) are for another port's launcher, which shares a source file with the Linux launcher here, and for the packages' own checks.
 
 Tried with the real disc and the packages from [this run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52518244657), on Linux and under Wine: `graphics` with every preset, all of it through the server; the other tools and the eight recorded runs, which came out as recorded. The Linux launcher's seven pages are the same to the byte as v0.4.1's. In the fight at 1×, 0.07 % of the pixels differ from the software renderer's, with Mesa's software Vulkan. **Not tried on a graphics card yet.**
 
