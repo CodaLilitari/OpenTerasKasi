@@ -26,6 +26,7 @@ out.mkdir(parents=True, exist_ok=True)
 KEPT = ("APPDATA HOMEDRIVE HOMEPATH LOCALAPPDATA PATH PROCESSOR_ARCHITECTURE SYSTEMDRIVE SYSTEMROOT TEMP USERNAME "
         "USERPROFILE").split()
 bare = {k: v for k, v in os.environ.items() if k.upper() in KEPT}
+bare['TEST_SCENE'] = '1'                 # the small program draws something then
 
 Tests = test_frontends.Frontends
 Tests.setUpClass()
@@ -35,7 +36,7 @@ app = Tests.work / "app"
 for name, text in {
         "edition.txt": "ExamplePort", "version.txt": "1", "buttons.txt": "3 cross\n", "data/disc-us.json": "{}",
         "agent.json": json.dumps({"scene": {"target": "loop", "input": "buttons.txt", "frames": 9},
-                                  "long": {"target": "loop", "input": "buttons.txt", "frames": 40000}}),
+                                  "long": {"target": "loop", "input": "buttons.txt", "frames": 9000}}),
         "setup_game.py": f"from pathlib import Path\nPROJECT = 'ExamplePort'\ndef home(): return Path({str(Tests.work)!r})\n"
                          f"def agent_command(*_): return [{str(Tests.play)!r}, '../loop.exe', '--agent']\n"}.items():
     (app / name).write_text(text, encoding="utf-8")

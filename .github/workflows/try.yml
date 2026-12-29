@@ -29,8 +29,21 @@ jobs:
           Get-ChildItem "$env:RUNNER_TEMP/dl"
           Expand-Archive "$env:RUNNER_TEMP/dl/SDL3-devel-3.4.2-VC.zip" "$env:RUNNER_TEMP/sdl"
           "SDL3_DIR=$env:RUNNER_TEMP/sdl/SDL3-3.4.2" >> $env:GITHUB_ENV
-      - name: Events
-        run: python -B -u try/events.py kit
+      - uses: actions/checkout@v6
+        with:
+          repository: CodaLilitari/psyq-recomp
+          ref: check-window
+          path: other
+      - name: The window check, with main merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gcc --version | Select-Object -First 1
+          foreach ($v in "v0.4.0", "v0.4.1") { gh release download $v -R CodaLilitari/OpenTerasKasi --pattern "*win64.zip" --dir "$env:RUNNER_TEMP/zips/$v" }
+          python -B -u try/launchers.py other "$env:RUNNER_TEMP/zips"
+      - name: The check in a window, with something to see
+        if: always()
+        run: python -B -u try/graphics.py kit "$env:RUNNER_TEMP/try"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
