@@ -2,20 +2,20 @@
 
 ## Pick up here (29 December 2026)
 
-Red moved the game to the current toolkit and gave it the picture it can have on today's screens. **v0.4.0 is the release with it.**
+Red moved the game to the current toolkit and gave it the picture it can have on today's screens. **v0.4.0 is the release with it.** Then it ran [on a real Windows PC](#on-a-real-windows-pc) for the first time, and what was wrong there has been repaired.
 
 ### New since v0.3.1
 
 - **[The picture](picture.md).** Widescreen that shows more of each arena and keeps menus, life bars and text in shape; 2, 4 or 8 times the console's resolution; models that do not tremble; textures in perspective. [picture.c](../src/picture.c) does it, with thirteen wrappers in the [config](../config/slus_00562.json) and nothing written to the game's memory.
 - **A Picture page in both launchers,** and the same options for [setup_game.py](../launcher/setup_game.py) and [build_play.py](../tools/build_play.py) through [tools/picture.py](../tools/picture.py). At first it is 4:3, 4× and **Steady 3D**.
-- **The holograms are whole.** In the character select, the left half of each was missing in v0.3.1. They are made of triangles one pixel high, and the toolkit decided in the middle of a pixel whether it is covered. A console does it at the corner. The toolkit's drawing rules now come from [a console's video memory](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
+- **The holograms are whole.** In the character select, the left half of each was missing in v0.3.1. They are made of triangles one pixel high, and the toolkit decided in the middle of a pixel whether it is covered. A console does it at the corner. The toolkit's drawing rules now come from [a console's video memory](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/docs/architecture.md#the-picture-measured).
 - **Movies keep their cinema shape.** v0.3.1 stretched them to nearly twice their height with a graphics driver.
 - **The window** is called "OpenTerasKasi" and opens as large as suits the screen, no longer at 960 × 720.
 - **Online,** both players need the same screen shape. The rest of the picture is up to each. v0.3.1 and this version refuse to play each other, tried in both directions.
 
 ### On the current toolkit
 
-- **The pin is [`4cbb9b8`](https://github.com/CodaLilitari/psyq-recomp/tree/4cbb9b848a59299eb776fc6a8a1f11a95748a86f).** It needs `audio_pack.c` among the runtime sources, here for [build_headless.py](../tools/build_headless.py).
+- **The pin is [`25f22e0`](https://github.com/CodaLilitari/psyq-recomp/tree/25f22e03cb1f76b9b4390351000e684125797c10).** It needs `audio_pack.c` among the runtime sources, here for [build_headless.py](../tools/build_headless.py).
 - **Seven of the eight references were recorded again,** after looking at each. Only their pictures changed. Cycles, sound and all other counters are v0.3.1's, to the last digit.
 - **Look at a new toolkit's pictures before recording them.** `python -B tools/check_runs.py` leaves each frame in `build/check-runs/`.
 
@@ -26,11 +26,22 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 - **Without a graphics driver** the player starts in a window, says so and draws in software.
 - **When you compare drawing lists, take an odd step.** In the recorded Arcade fight the game draws on odd frames only. Every 20th frame shows its menus and not one moment of the fight.
 - **Both packages,** as GitHub built them: [Release v0.4.0](#release-v040-for-windows-and-linux).
-- **Not checked:** the game on a real Windows PC; graphics cards, sound output and controllers on either system; two PCs over the internet.
+- **On a Windows PC with a graphics card:** [below](#on-a-real-windows-pc).
+- **Not checked:** sound output and controllers on either system; Vulkan on a graphics card; two PCs over the internet.
+
+### On a real Windows PC
+
+On 29 December Red tried the published v0.4.0 on a Windows PC with a graphics card, on a 4K display at 300 %. Setup from the disc took under 25 seconds. The game ran through Direct3D 12: the opening movie, the menus, character select, and fights on Hoth and Dagobah, in 4:3 and in widescreen, in a window and in full screen. **F1**, **F2**, **F3**, **F11** and **Escape** did what they should, but for the second point below. At 8× the game still ran at full speed. The launcher kept its picture settings for the next start.
+
+Three things were wrong, in this and in earlier releases:
+
+1. **The Windows launcher opened off the middle.** Asking for the display's scale created its window at 300 × 300, and Windows centered that. At its real size it lay 274 pixels too far right and 147 too low, at larger scales more. On that PC, **Play** and **Picture** were below the edge of the screen, and so they are at 1920 × 1080 and 150 %. Dragging the window up by its banner helps. The [package check](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/tests/check_package.py) now opens the launcher on GitHub's Windows machine and measures where it is.
+2. **F1 stopped at 6×.** The launcher offers 8×, and now F1 does too.
+3. **Setup asked for too little space:** 456 MB, the size of the disc copy. The build needs 26 MB more. In between, it ended with “Translating slus_00562 failed” instead of a word about space.
 
 ### Next, in order
 
-1. **Real hardware.** Graphics cards, physical controllers, and a match between two PCs over the internet. The first thing to try is v0.4.0 on a Windows PC: every page of the launcher, then a fight with each sharpness, in 4:3 and in widescreen.
+1. **Real hardware,** what is left of it: sound and physical controllers, Vulkan on a graphics card, and a match between two PCs over the internet.
 2. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
 3. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
 4. **PAL and Japanese discs**, if anyone wants them.
@@ -46,8 +57,6 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 - **Online:** [a Windows against a Linux player](online.md#windows-against-linux), each as host once, direct and through a relay.
 - **The published release,** on both: **Check now** in v0.3.1 finds it, installs it and goes on into the game, with the save and the settings kept.
 - **An update on a full drive** (on Linux) stops. The installed game, its save and settings stay as they are, and the old version still plays.
-
-**A small flaw for next time:** [setup_game.py](../launcher/setup_game.py) asks for 456 MB of free space, the size of the disc copy. The build around it needs 482. In between, it ends with “Translating slus_00562 failed” instead of a word about space.
 
 ## v0.3.1 (22 December 2026)
 
