@@ -23,6 +23,7 @@
 
 #include "devices.h"
 #include "guest.h"
+#include "roster.h"
 #include "roster_moves.h"
 #include "roster_sounds.h"
 
@@ -104,12 +105,12 @@ enum {
     SHOT_KIND    = 0x68u,
     SHOT_AGE     = 0x6Cu,
     SHOT_LIFE    = 0x70u,
-    SHOT_STATE   = 0x74u,               /* 0 flies, 1 lies, 2 sticks to the victim */
-    SHOT_FED     = 0x78u,               /* an arc's: when the trigger was held last */
+    SHOT_STATE   = 0x74u,               /* 0 flies, 1 lies, 2 sticks to the victim, 3 has glanced off a blade */
+    SHOT_FED     = 0x78u,               /* an arc's: when the trigger was held last; else 1 when a blade had its chance */
     SHOT_OWNER   = 0x7Cu,
     SHOT_SPRITES = 0x80u,               /* the first one's routine moves the shot */
 };
-enum { FLIES, LIES, STICKS };
+enum { FLIES, LIES, STICKS, GLANCED };
 
 typedef struct vec { double x, y, z; } vec;
 typedef struct image { uint16_t page, first, frames, ticks, blend, spare; } image;
@@ -447,6 +448,38 @@ static void warn(psx_cpu *c, uint32_t victim, vec at, vec speed) {
     if (far < guest_u32(victim + PLAYER_SHOT_NEAR)) put_u32(victim + PLAYER_SHOT_NEAR, far);
 }
 
+/* A lightsaber in the way. The move for it sends back everything that flies; a blade that is only held up turns every
+ * third blaster bolt aside. 1 if the shot has a new way. */
+static int parried(psx_cpu *c, uint32_t shot, const int32_t *k, vec at, vec *speed) {
+    uint32_t victim = guest_u32(shot + SHOT_TARGET);
+    unsigned other = guest_u16(victim + PLAYER_SIDE) & 1u;
+    int32_t sound = -1;
+    int parry = motk_moves_parry(victim, &sound);
+    if (!parry || guest_u32(shot + SHOT_FED)) return 0;
+    vec to = sub(chest_place(c, other), at);
+    to.y *= 2.0;
+    if (length(to) > (parry == SENDS_BACK ? 800.0 : 600.0) + length(*speed)) return 0;
+    put_u32(shot + SHOT_FED, 1);
+    if (parry == MAY_GLANCE && (k[LENGTH] <= 0 || k[BLAST] > 0 || chance(other) > -0.34)) return 0;
+    double fast = length(*speed);
+    if (parry == SENDS_BACK) {
+        uint32_t from = guest_u32(shot + SHOT_OWNER);
+        *speed = times(unit(sub(chest_place(c, guest_u16(from + PLAYER_SIDE) & 1u), at), times(*speed, -1.0)), fast);
+        put_u32(shot + SHOT_TARGET, from);
+        put_u32(shot + SHOT_OWNER, victim);
+        put_u32(shot + SHOT_AGE, 0);
+        put_u32(shot + SHOT_LIFE, (uint32_t)(guest_s32(shot + SHOT_LIFE) + 8));
+    } else {
+        vec back = unit(times(*speed, -1.0), to), aside = {chance(other), 0.5 + 0.5 * fabs(chance(other)), chance(other)};
+        *speed = times(unit(add(back, times(aside, 1.6)), back), fast);
+        put_u32(shot + SHOT_STATE, GLANCED);
+        put_u32(shot + SHOT_LIFE, guest_u32(shot + SHOT_AGE) + 14u);
+    }
+    puff(c, other, 0, at, (vec){0, 0, 0}, 0x300, 0x100, 6, motk_roster_blade(other));
+    motk_sounds_play(other, sound);
+    return 1;
+}
+
 static void tick_shot(psx_cpu *c, uint32_t address, uint32_t pc) {
     (void)address; (void)pc;
     uint32_t sprite = c->r[4], shot = guest_u32(sprite + 0xB4u);
@@ -480,7 +513,16 @@ static void tick_shot(psx_cpu *c, uint32_t address, uint32_t pc) {
             speed = times(unit(add(now, off), now), length(speed));
         }
         speed.y -= k[GRAVITY];
-        int steps = (int)(length(speed) / 192.0) + 1;
+        if (state == GLANCED) {
+            if ((int32_t)age >= life || at.y < 0) { end_shot(shot); return; }
+            at = add(at, speed);
+        } else if (parried(c, shot, k, at, &speed)) {
+            victim = guest_u32(shot + SHOT_TARGET);
+            state = guest_u32(shot + SHOT_STATE);
+            age = guest_u32(shot + SHOT_AGE);
+            life = guest_s32(shot + SHOT_LIFE);
+        }
+        int steps = state == GLANCED ? 0 : (int)(length(speed) / 192.0) + 1;
         for (int i = 0; i < steps; i++) {
             at = add(at, times(speed, 1.0 / steps));
             int ground = at.y <= 0;
@@ -517,7 +559,7 @@ static void tick_shot(psx_cpu *c, uint32_t address, uint32_t pc) {
             return;
         }
         if (k[TRAIL] >= 0) puff(c, side, k[TRAIL], at, (vec){0, 8, 0}, k[TRAIL_SIZE], 0x60, k[TRAIL_LIFE], 0x505050u);
-        warn(c, victim, at, speed);
+        if (state != GLANCED) warn(c, victim, at, speed);
     }
     put_vec(shot + SHOT_PLACE, at);
     put_vec(shot + SHOT_SPEED, speed);

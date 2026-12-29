@@ -86,9 +86,11 @@ enum {
     KEYS_MAX          = 31u,
     PAD_BUTTONS       = 0xF0u,
     STEP_BYTES        = 12u,
-    ROWS_BYTES        = 32u,
+    ROWS_BYTES        = 32u,            /* the moves of the stance without the weapon, then with it */
+    ROWS_STANCE       = 8u,             /* standing, crouching, steps and hops; what follows is blocking */
     BUTTONS_BYTES     = 0x120u,
     STRING_BYTES      = 8u,             /* +0 a move, +2 the button, +4 what follows; button 0: a sound that it begins with */
+    STRING_PARRY      = 0x8000u,        /* as the button: the move that sends shots back, and the sound of that */
     STRING_STATE      = 0x7F00u,        /* in a side's part of MOVES_SHOTS, which snapshots hold */
 
     FILE_MAGIC        = 0x564F4D4Fu,    /* "OMOV" */
@@ -399,6 +401,21 @@ uint32_t motk_moves_shot(unsigned side, uint32_t entry) {
     uint32_t i = (entry - s->move_table) / MOVE_BYTES;
     if (!s->file || entry < s->move_table || i >= s->moves) return 0xFFFFFFFFu;
     return s->file[s->offset[PART_MOVES] + i * MOVE_RECORD + 3u];
+}
+
+int motk_moves_parry(uint32_t player, int32_t *sound) {
+    const side_moves *s = &sides[guest_u16(player + PLAYER_SIDE) & 1u];
+    if (!s->file || guest_u32(player + PLAYER_MOVE_TABLE) != s->move_table) return NO_PARRY;
+    if (!(guest_u32(player + PLAYER_FLAGS) & FLAG_ARMED)) return NO_PARRY;
+    const uint8_t *p = s->file + s->offset[PART_STRINGS];
+    for (uint32_t i = 0; i < s->length[PART_STRINGS] / STRING_BYTES; i++, p += STRING_BYTES) {
+        if (le16(p + 2) != STRING_PARRY) continue;
+        uint32_t move = guest_u32(player + PLAYER_RUNNING), rows = guest_u32(player + PLAYER_ROWS) + ROWS_BYTES / 2u;
+        *sound = (int32_t)(int16_t)le16(p + 4);
+        if (move == le16(p)) return SENDS_BACK;
+        for (uint32_t row = 0; row < ROWS_STANCE; row++) if (guest_u8(rows + row) == move) return MAY_GLANCE;
+    }
+    return NO_PARRY;
 }
 
 int motk_moves_mark(unsigned side) {

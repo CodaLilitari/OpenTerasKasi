@@ -26,6 +26,11 @@ void motk_moves_load(int side, const char *path);
 uint32_t motk_moves_shot(unsigned side, uint32_t entry);
 int motk_moves_mark(unsigned side);
 
+/* What a lightsaber does about a shot that comes to its owner: SENDS_BACK with the move that is there for it, MAY_GLANCE
+ * while he stands or walks with the blade lit. `sound` is what a blade sounds like that is hit. */
+enum { NO_PARRY, MAY_GLANCE, SENDS_BACK };
+int motk_moves_parry(uint32_t player, int32_t *sound);
+
 /* Wrappers registered in config/slus_00562.json. */
 void motk_moves_fighter(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x8002a36c: a fighter's record set up */
 void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc);   /* 0x8004f484: the computer's repertoire */

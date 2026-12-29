@@ -58,7 +58,8 @@ def duelist(s: Style, stance: str, block: str = "", legs: str = "", power: bool 
         s.m.drop("darth_force_choke_start")
         if s.spec.template == "ls":
             s.m.drop("jedi_blade_throw01")
-    s.tell("D+C", "throws a shot back with the blade")
+    s.m.parry = s.m.base.find("reverse_projectile"), s.sounds.number("ltsaberhit03|ltsaberhit05|ltsaberhit07")
+    s.tell("D+C", "a short wave of the Force; sends shots back")
 
 
 def kyle(s: Style) -> None:

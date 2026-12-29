@@ -204,6 +204,7 @@ class MoveSet:
         self.shots: list[str] = []                      # in the order of arms.bin
         self.strings: list[tuple[int, str, int]] = []   # after this move, this button, that move
         self.starts: dict[int, int] = {}                # the number of a sound that a move begins with
+        self.parry: tuple[int, int] | None = None       # the move that sends shots back, and the sound of it
         self._taken: dict[tuple[str, int, float], int] = {}
         self.fit: Callable[[Movement], Movement] = lambda movement: movement     # to a body of another build
 
@@ -413,7 +414,8 @@ class MoveSet:
         parts.append(bytes(steps))
         pads = {"D": 0x10, "B": 0x20, "A": 0x40, "C": 0x80}
         parts.append(b"".join(struct.pack("<4H", first, pads[button], then, 0) for first, button, then in self.strings)
-                     + b"".join(struct.pack("<4H", move, 0, sound, 0) for move, sound in sorted(self.starts.items())))
+                     + b"".join(struct.pack("<4H", move, 0, sound, 0) for move, sound in sorted(self.starts.items()))
+                     + (struct.pack("<2Hh2x", self.parry[0], 0x8000, self.parry[1]) if self.parry else b""))
         near, far = self.nears or (0, 0)
         size = 12 + 4 * 4 + 8 + 8 * len(parts)
         out = bytearray()
