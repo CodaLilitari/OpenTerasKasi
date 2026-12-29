@@ -42,8 +42,9 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 **How it was checked,** with those two files and the real disc:
 
 - **Linux** (Ubuntu 24.04) **and Windows** (under Wine 9): one-time setup; an update of a v0.3.1 installation, without the disc and with its save and settings kept; `--smoke-test` and `--verify-reference`; the [recorded runs](../tools/check_runs.py) on the installed player, after the setup and again after the update; every MCP preset.
-- **By mouse and keyboard, on Linux:** from the launcher's **Picture** page to the game in widescreen, up to character select, drawn by Mesa's software Vulkan.
+- **By mouse and keyboard, on both:** the launcher's **Picture** page, whose choice is kept and reaches the game. The game in widescreen, drawn by Mesa's software Vulkan: on Linux up to character select, on Windows into a fight.
 - **Online:** [a Windows against a Linux player](online.md#windows-against-linux), each as host once, direct and through a relay.
+- **The published release,** on both: **Check now** in v0.3.1 finds it, installs it and goes on into the game, with the save and the settings kept.
 - **An update on a full drive** (on Linux) stops. The installed game, its save and settings stay as they are, and the old version still plays.
 
 **A small flaw for next time:** [setup_game.py](../launcher/setup_game.py) asks for 456 MB of free space, the size of the disc copy. The build around it needs 482. In between, it ends with “Translating slus_00562 failed” instead of a word about space.
