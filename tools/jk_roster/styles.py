@@ -57,7 +57,8 @@ class Built:
     moves: bytes
     arms: bytes
     sounds: bytes
-    list: list[tuple[str, str]]     # the keys and what they do, for the players
+    list: list[tuple[str, str, bool]]                   # the keys, what they do, and whether that takes power
+    about: str                      # a line on how he fights
 
 
 class Style:
@@ -72,7 +73,7 @@ class Style:
         self.pictures = Pictures(assets)
         self.sounds = Sounds(assets, spec.snd_game)
         self.shots: dict[str, Shot] = {}
-        self.list: list[tuple[str, str]] = []
+        self.list: list[tuple[str, str, bool]] = []
         self.guard: anim.Movement | None = None         # his stance, one picture
         saber = SABERS.get(spec.saber)
         self.left = bool(saber and saber.left)
@@ -243,9 +244,10 @@ class Style:
         self.m.change(slot, sequence=self.m.library.add(frames))
 
     # -- keys -----------------------------------------------------------------------------------------
-    def tell(self, keys: str, what: str) -> None:
+    def tell(self, keys: str, what: str, power: bool = False) -> None:
+        """A line for the list of moves; `power` says that it takes some from the bar."""
         if what:
-            self.list.append((keys, what))
+            self.list.append((keys, what, power))
 
     def on(self, keys: str, move: int | str, what: str = "", armed: bool | None = True, kind: int = 1, power: int = 0) -> None:
         """A command leads to a move; `armed` None: with the weapon and without."""
@@ -257,7 +259,7 @@ class Style:
     def press(self, keys: str, move: int | str, what: str = "", table: str = "armed") -> None:
         """A button, with a direction or without, leads to a move."""
         self.m.button(table, keys, move)
-        self.tell(keys if table in ("armed", "stand") else f"{table}: {keys}", what)
+        self.tell("+".join((keys[:-1], keys[-1])) if len(keys) > 1 else keys, what)
 
     def string(self, keys: str, *moves: int | str, what: str = "", odds: int = 30, where: int = NEAR, armed: bool = True) -> None:
         """Blows that follow one another, a button each: the first is what that button does already."""
@@ -314,7 +316,8 @@ class Style:
         """A Force power: a command with the weapon and without."""
         self.shot(name, shot)
         index = self.act(None, names, name, like=values.pop("like", "ls:jedi_blade_throw01"), damage=0, reaction=-1, **values)
-        self.on(keys, index, what, armed=None)
+        self.on(keys, index, armed=None)
+        self.tell(keys, what, shot.power > 0)
         for armed in (True, False):
             self.plays(index, odds, where, armed, 1)
         return index
@@ -372,12 +375,16 @@ class Style:
     # -- done -----------------------------------------------------------------------------------------------
     def built(self) -> Built:
         self.m.shots = list(self.shots)
+        self.m.follow_buttons()
         if self.weapon or self.spec.saber:
             self.m.armed_only()
         arms = write_arms(self.shots, self.pictures, self.sounds.number)
         for slot, names in self.spec.voice_clips.items():
             self.sounds.instead(slot, names)
-        return Built(self.m.write(), arms, self.sounds.write(), self.list)
+        chains = self.m.chains(bool(self.weapon or self.spec.saber) or self.spec.template == "al")
+        if chains:
+            self.tell(" or ".join(f"~{keys}" for keys in chains), "the long chain; two that stand together come quickly")
+        return Built(self.m.write(), arms, self.sounds.write(), self.list, "")
 
 
 def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter], weapon: Weapon | None,
@@ -389,7 +396,9 @@ def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str],
         return None
     style = Style(spec, assets, fighters, weapon, model, rig)
     make(style)
-    return style.built()
+    built = style.built()
+    built.about = (make.__doc__ or "").strip()
+    return built
 
 
 __all__ = ["Act", "Built", "Style", "build_style"]

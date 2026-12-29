@@ -59,7 +59,7 @@ def duelist(s: Style, stance: str, block: str = "", legs: str = "", power: bool 
         if s.spec.template == "ls":
             s.m.drop("jedi_blade_throw01")
     s.m.parry = s.m.base.find("reverse_projectile"), s.sounds.number("ltsaberhit03|ltsaberhit05|ltsaberhit07")
-    s.tell("D+C", "a short wave of the Force; sends shots back")
+    s.tell("D+C", "a short wave of the Force, which sends shots back", True)
 
 
 def kyle(s: Style) -> None:
@@ -171,7 +171,7 @@ def jerec(s: Style) -> None:
     s.string("DB", slash, one, what="slash and shred")
     s.string("BD", one, two, what="both halves of the shred")
     s.sounds_as("darth_force_choke_start", "forcegrip01")
-    s.tell("VX>D", "Force grip")
+    s.tell("VX>D", "Force grip", True)
     s.power("VX>C", "lightning", "jebolt|kyltblt0", "lightning", LIGHTNING, 45, MIDDLE, at=9)
     s.power("VZ<D", "Force destruction", "jeforce|kydestr0", "destruction", DESTRUCTION, 35, FAR, at=14)
 
@@ -187,7 +187,7 @@ def dark_rahn(s: Style) -> None:
            pistol_whip="ls:luke_precision2_cutting02", r_high_spin_saber="ls:r_saber_spin_hi_clothesline")
     s.chain("ls", after="darth_r_saber", armed=True)
     s.sounds_as("darth_force_choke_start", "forcegrip01")
-    s.tell("VX>D", "Force grip")
+    s.tell("VX>D", "Force grip", True)
     s.power("VX>C", "throws rocks", "kydestr0", "rocks", ROCKS, 45, FAR, pace=0.8)
     s.power("VZ<D", "Force pull", "kyfpull0", "pull", PULL, 35, FAR, at=12)
 
@@ -234,7 +234,7 @@ def gorc(s: Style) -> None:
            slide="ch:shoulder_slam", l_hammer_punch="ch:l_hammer_punch", r_knee="th:thok_head_rush")
     s.pose(153, "gogrip", end=20, longest=24)           # the grip keeps the game's program and has his arm
     s.sounds_as("darth_force_choke_start", "forcegrip01")
-    s.tell("VX>D", "Force grip")
+    s.tell("VX>D", "Force grip", True)
     s.shot("quake", QUAKE)
     stamp = s.act(None, "goland", "quake", at=6, joint=HAND, like="th:thok_butt_drop_shockwave", damage=0, level=1)
     s.on("VVVA", stamp, "shakes the ground", armed=None, kind=0)
@@ -286,7 +286,7 @@ def maw(s: Style) -> None:
            jump_hi_l_kick03="dv:jump_hi_r_punch03", jump_lo_l_kick03="dv:jump_lo_r_punch03", jump_up_r_kick_male="dv:jump_up_r_punch")
     s.pose(153, "magrip", end=20, longest=24, legs="darth_idle")
     s.sounds_as("darth_force_choke_start", "forcegrip01")
-    s.tell("VX>D", "Force grip")
+    s.tell("VX>D", "Force grip", True)
     s.power("VZ<D", "throws rocks", "mathrow", "rocks", ROCKS, 45, FAR, at=20, legs="darth_idle")
     s.pose(75, "mawin", legs="darth_idle")
 
@@ -312,7 +312,7 @@ def gunman(s: Style, stand: str, fire: str, aim: int = 5, slow: int = 9, smack: 
     s.press("D", shot, weapon.name)
     s.press("D", low, table="armed crouch")
     s.press("D", low, table="armed crouch behind")
-    s.tell("VX>D", "second trigger")
+    s.tell("VX>D", weapon.second, bool(weapon.shots["second"].power))
     s.tell("VVD", "fires upwards")
     s.plays(shot, 45, FAR)
     s.plays(shot, 25, MIDDLE)
@@ -343,7 +343,7 @@ def throws(s: Style, what: str, name: str, shot: Shot, odds: int = 30, where: in
         index = toss
         s.m.drop(toss)
         s.m.fires(toss, name)
-    s.on(keys, index, what)
+    s.on(keys, index, what, armed=None)
     for armed in (True, False):
         s.plays(index, odds, where, armed, 1)
 
@@ -370,7 +370,7 @@ def greedo(s: Style) -> None:
     s.take(l_front_low_kick="al:shin_kicks01", r_spin_kick="ho:spin_low_kicks", r_gutpunch="bf:r_gutpunch",
            ax_kick="bf:spin_double_kick", two_fist_uppercut="ho:crouch_r_uppercut", r_spin_backhand="dv:r_spin_backhand")
     s.chain("bf", after="r_punch")
-    s.tell("VX>VX>D, D D D", "empties the gun")
+    s.tell("VX>VX>D, then D D D", "empties the gun")
     throws(s, "thermal detonator", "thermal", THERMAL, 30)
 
 
@@ -441,7 +441,7 @@ def kaerobani(s: Style) -> None:
     s.take(ax_kick="le:crescent_kick", r_spin_kick="al:r_kick_to_mid", r_gutpunch="ch:arden_r_swing_across", r_uppercut="ho:crouch_r_uppercut",
            r_knee="al:ax_kick_special02", r_spin_kick_high="dv:r_spin_kick_high", l_gutpunch="al:arden_l_swing_across")
     s.chain("dv", after="r_spin_kick_high")
-    s.tell("VX>VX>D, D D D", "empties the gun")
+    s.tell("VX>VX>D, then D D D", "empties the gun")
     throws(s, "thermal detonator", "thermal", THERMAL, 30)
 
 
@@ -460,7 +460,7 @@ def bossk(s: Style) -> None:
     gunman(s, "bsstand", "bsfire", aim=9, slow=14, smack="bsclub", damage=33, hit=(12, 19), reaction=56, pace=1.1)
     s.take(chew_r_lower_punches="al:arden_r_swing_across", chew_l_lower_punches="al:arden_l_swing_across", l_hammer_punch="al:head_box_attack",
            r_hammer_punch="ho:r_spin_backhand", r_front_low_kick="ho:l_front_kick", gorilla_slap="th:thok_head_rush")
-    s.tell("D, C", "claws")
+    s.tell("without the rifle: D, C", "claws")
     s.chain("ch")
     throws(s, "thermal detonator", "thermal", THERMAL, 20)
 
@@ -528,7 +528,6 @@ def scout(s: Style) -> None:
            r_spin_kick_high="le:r_spin_kick", l_gutpunch="le:gazelle_kick")
     s.chain("le", after="r_spin_kick_high")
     s.plays(156, 70, VERY_FAR, True, 1)
-    s.tell("VX>D", "through the scope: one shot across the arena")
     throws(s, "sequencer charge", "charge", CHARGE, 35, MIDDLE)
     s.m.nears = (2600, 3900)
 
@@ -538,10 +537,10 @@ def weequay(s: Style) -> None:
     gunman(s, "tkstandg", "tkfireg", aim=6, smack="tksmackg|kysabrb1", damage=27, reaction=46, hit=(10, 18))
     right, left = s.m.add("ho:r_staff_across"), s.m.add("ho:l_staff_across")
     over, low = s.m.add("ho:overhead_staff"), s.m.add("ho:r_staff_downswing01")
-    s.press("B", right, "rifle across")
-    s.press("C", left, "and back")
-    s.press("<D", over, "from above")
-    s.string("BC", right, left)
+    s.press("B", right, "swings the rifle")
+    s.press("C", left, "swings it back")
+    s.press("<D", over, "brings it down from above")
+    s.string("BC", right, left, what="there and back")
     s.string("CB", left, right)
     s.swap("r_gutpunch", "ho:leia_staff_thrust")
     s.on(">>C", low, "low sweep", kind=0, power=3)

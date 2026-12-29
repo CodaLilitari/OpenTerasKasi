@@ -23,6 +23,7 @@ towards, Z down and away, + together with, . when the part before has begun.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 import struct
 from typing import Callable, Iterable
 
@@ -36,6 +37,7 @@ SHARED_MOVES = 79                   # 0..78 mean the same in every fighter and k
 START, FOLLOW, POWERED = 0x00010000, 0x00020000, 0x00040000
 LAST, ARMED, FRESH = 0x00080000, 0x00100000, 0x00200000
 AFTER_MOVE = 0x01000000
+_CHAIN = re.compile(r">?[A-D]\+?[A-D](?:\.*[A-D]){4,}\.*")
 
 
 @dataclass(frozen=True)
@@ -328,6 +330,18 @@ class MoveSet:
         if any(c.keys == keys and c.flags & ARMED == flags & ARMED for c in self.commands):
             self.drop_keys(keys, armed)
         self.commands.append(Command(keys, move, flags, timing, 0, power, kind))
+
+    def follow_buttons(self) -> None:
+        """A command such as `BC` counts while B's blow begins: whatever B does by now, with the weapon or without."""
+        for command in self.commands:
+            if command.flags & AFTER_MOVE and command.keys[0] in _COLUMNS:
+                command.kind = self.buttons[BUTTON_TABLES["armed" if command.flags & ARMED else "stand"] + 4 + _COLUMNS[command.keys[0]]]
+
+    def chains(self, armed: bool) -> list[str]:
+        """The keys of the long chains to their ends, a space for each pause: `BC D CB D B C B`."""
+        found = [c.keys for c in self.commands if bool(c.flags & ARMED) == armed and _CHAIN.fullmatch(c.keys)]
+        return sorted({" ".join(part for part in keys.split(".") if part) for keys in found
+                       if not any(other != keys and other.startswith(keys) for other in found)})
 
     def button(self, table: str, keys: str, move: int | str) -> None:
         """What a single button does: keys are a direction and a button, `>D`, or the button alone."""

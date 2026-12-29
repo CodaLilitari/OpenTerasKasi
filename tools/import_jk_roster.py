@@ -130,6 +130,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip writing lossless 32-bit RGBA PNGs into <out>/textures/",
     )
     parser.add_argument(
+        "--move-list",
+        type=Path,
+        default=None,
+        help="Also write the fighters' moves as a Markdown page (docs/roster-moves.md is made with it)",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Inspect and validate selected fighters without writing output files",
@@ -148,6 +154,7 @@ def run_import(args: argparse.Namespace) -> int:
     # Deferred imports so --help and roster.tsv helpers work independently
     from jk_roster.audio import build_owsf_voice_bin
     from jk_roster.manifest import select_roster
+    from jk_roster.movelist import as_page, as_text
     from jk_roster.portraits import render_fighter_tims
     from jk_roster.moves import Fighter
     from jk_roster.sith import SithAssets, load_jk_model, load_jk_model_world_pose
@@ -176,6 +183,7 @@ def run_import(args: argparse.Namespace) -> int:
     manifest_entries: list[dict] = []
     tsv_rows: list[tuple[FighterSpec, bool, bool]] = []
     written_hashes: set[int] = set()
+    move_list: list[tuple] = []
     total_pngs = 0
 
     out_dir: Path | None = args.out
@@ -222,6 +230,8 @@ def run_import(args: argparse.Namespace) -> int:
             has_voice = len(voice_bytes) > 0
 
             style = build_style(spec, assets, fighters, weapon, built.model_bmd, rig)
+            if style is not None:
+                move_list.append((spec, style, weapon.id if weapon else ""))
 
             png_count = 0
             if not args.dry_run and out_dir is not None:
@@ -271,8 +281,11 @@ def run_import(args: argparse.Namespace) -> int:
                 f"voice={len(voice_bytes):5d}/{rig.wsf_voice_budget}B pngs={png_count}"
             )
 
+    if args.move_list is not None:
+        args.move_list.write_text(as_page(move_list), encoding="utf-8")
     if not args.dry_run and out_dir is not None:
         (out_dir / "roster.tsv").write_text(format_roster_tsv(tsv_rows), encoding="utf-8")
+        (out_dir / "moves.txt").write_text(as_text(move_list), encoding="utf-8")
         manifest_doc = {
             "format": "OTK-ROSTER v1",
             "fighter_count": len(tsv_rows),
