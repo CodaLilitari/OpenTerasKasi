@@ -43,7 +43,7 @@
         "macroblocks": 786520,
         "samples_mixed": 5087232,
         "voices_keyed": 0,
-        "frame_sha256": "fc5ce5175f2a85733d19c0d0167d6ce0e3d0165c014af73dc06ffb5c5f38a110",
+        "frame_sha256": "1518aed2954b63ec5925b0dc37dc57d1ff1ef56eaa2c9fbe20ccd95319858bec",
         "sound_sha256": "6dfe265db1b4a0faaa964faf3f2dba7ca664e90418b61fcccaf1cb69c2571206"
       }
     },
@@ -61,7 +61,7 @@
         "macroblocks": 32352,
         "samples_mixed": 405440,
         "voices_keyed": 0,
-        "frame_sha256": "17a0b97a84f09e418f373f25bd66ea5766bb98358b67de3bf69c4773be1d9f60"
+        "frame_sha256": "14db10bec32d4298191e730e6b7a71df91227b62e8bc6a58119fe20b633f7af4"
       }
     },
     {
@@ -78,7 +78,7 @@
         "macroblocks": 32352,
         "samples_mixed": 626624,
         "voices_keyed": 2,
-        "frame_sha256": "2d4629e87d7ebf73ed5c9a80a6c91afe111ac3d9bde1e98f092a2adbb9dfbf0b"
+        "frame_sha256": "f624bddf94d0dd9794c924e6b884ed05538c7bddfef6532405c028773e68ca72"
       }
     },
     {
@@ -96,7 +96,7 @@
         "macroblocks": 32352,
         "samples_mixed": 1621952,
         "voices_keyed": 69,
-        "frame_sha256": "586a4d0d60ee0c5a1ca5c6f997fbc10bc0b939450683bda3223499a9b3ef53f7",
+        "frame_sha256": "a6d16bfd28c6c0df0573756ba7c4ae0cfa27197d35d5c7c7aadd593c2f8fbefe",
         "sound_sha256": "3151c4af76c356a2854ed9c50714f43dd5accdf5d3df8b844fd0d2b879e14e31"
       }
     },
@@ -114,7 +114,7 @@
         "macroblocks": 32352,
         "samples_mixed": 1593952,
         "voices_keyed": 27,
-        "frame_sha256": "025dae50c3322a33c33a5b874f012d02c6ec0d2305881773086f4f65e63e220d"
+        "frame_sha256": "55c9d4eb956c422f73c0a443aa4ba32f396e84f50799ae4e996bc71c7725c0ca"
       }
     },
     {
@@ -131,7 +131,7 @@
         "macroblocks": 32352,
         "samples_mixed": 884672,
         "voices_keyed": 17,
-        "frame_sha256": "421305f9aa44f49067dc6cf42361d990e8597c67efbb7e653855f8f6c6026f85"
+        "frame_sha256": "7dec9b9c5270dd063873b11238f7473a3d864cf1d3c6aa90d4e604278c2cd41d"
       }
     },
     {
@@ -149,7 +149,7 @@
         "macroblocks": 32600,
         "samples_mixed": 958400,
         "voices_keyed": 17,
-        "frame_sha256": "65c7c31f63665dc2f06af5a79b59aee33b1d09093625233ce66628a916c2ba99",
+        "frame_sha256": "063a079fff29c2204ac32d67eeb225c97482d8649f0519147d4207acd48e28f0",
         "card_sha256": "98b0583df64f193bb3aadbe72bb68d6313d3b05ef28504f98208b869bb6d561f"
       }
     }
