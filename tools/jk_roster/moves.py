@@ -5,10 +5,11 @@ routine it calls). A roster fighter starts from one of the nine programs and get
 be exchanged for other fighters', new ones put behind them, commands added and dropped. The result goes into the
 pack as moves.bin, which src/roster_moves.c puts in place when a match is loaded.
 
-  move, 76 bytes      +4 sequence, +5 damage, +8 push level, +0xA reach, +0x10 routine, +0x16 the victim's
-                      reaction, +0x18 recovery, +0x19 start-up, +0x1A level (1 low, 2 mid, 3 high, 4 overhead),
-                      +0x1B blend, +0x26 slowing, +0x28 how many frames before the end another may follow, +0x2C the
-                      developers' name
+  move, 76 bytes      +4 sequence, +5 damage, +8 push level, +0xA reach, +0xC what the start is faster by, +0xE for
+                      how many frames the victim is safe afterwards, +0x10 routine, +0x16 the victim's reaction,
+                      +0x18 recovery, +0x19 start-up, +0x1A level (1 low, 2 mid, 3 high, 4 overhead), +0x1B blend,
+                      +0x1C speed ahead, +0x26 slowing, +0x28 how many frames before the end another may follow,
+                      +0x2C the developers' name
   command, 60 bytes   s16 length, s16 move, u32 flags, +0xC the keys, +0x2C/+0x2E the time between the last two
                       presses in frames, +0x34 power gained, +0x38 the kind handed to the routine, or the move
                       that has to be running. The list is sorted by length, then as strcmp does; the game exits
