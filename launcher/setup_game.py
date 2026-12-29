@@ -20,6 +20,7 @@ APP = Path(__file__).resolve().parent
 KIT = APP / "psyq-recomp"
 ENGINE = APP / "engine"
 sys.path[:0] = [str(APP), str(APP / "tools"), str(KIT / "tools")]
+import picture  # noqa: E402
 import psxhost  # noqa: E402  what differs between Windows and Linux
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -27,6 +28,7 @@ PROJECT = "OpenTerasKasi"
 DISC = "disc.cue"
 MEDIA = (DISC, *(f"track{n:02d}.bin" for n in range(1, 18)))
 TARGETS = ("slus_00562",)
+PAGES = ("setup", "ready", "online", "controls", "picture", "update", "working")     # psyq-recomp/tests/check_package.py draws them
 MOVIE = "fmv-220"
 
 
@@ -130,7 +132,7 @@ def controls(args):
 
 
 def play(directory, manifest, args):
-    cmd = player_command(directory, manifest, TARGETS[0]) + controls(args)
+    cmd = player_command(directory, manifest, TARGETS[0]) + picture.player_options(args) + controls(args)
     say("PLAYING")
     result = subprocess.run(cmd, cwd=directory, creationflags=NO_WINDOW)
     if result.returncode not in (0, 5):
@@ -251,6 +253,7 @@ def parse_args(argv):
     parser.add_argument("--mode", choices=("solo", "two", "mixed"), default="solo")
     parser.add_argument("--kb-layout", choices=("classic", "wasd"), default="classic")
     parser.add_argument("--stick-dpad", action=argparse.BooleanOptionalAction, default=True)
+    picture.add_options(parser)
     online = parser.add_mutually_exclusive_group()
     online.add_argument("--host")
     online.add_argument("--join")

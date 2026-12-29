@@ -7,7 +7,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_play  # noqa: E402
 
 TITLE = "OpenTerasKasi"
-EXTRAS = ["data/overlays-us.tsv", "runs/arcade-fight.txt"]
+EXTRAS = ["data/overlays-us.tsv", "runs/arcade-fight.txt", "tools/picture.py"]
 
 
 def sources():

@@ -7,6 +7,8 @@
 #define GAME_FILTER_NAME "US disc CUE sheet"
 #define GAME_FILTER "cue"
 #define GAME_JOIN "P1 chooses VS MODE on the main menu for two players."
+/* A page for the picture. This line explains its first check box. */
+#define GAME_PICTURE "Steady 3D keeps fighters from trembling and floor lines straight. Widescreen shows more of the arena."
 
 #define GAME_BODY 0x0b1725u
 #define GAME_FIELD 0x06101cu

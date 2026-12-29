@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_headless as headless  # noqa: E402
+import picture  # noqa: E402
 
 ROOT = headless.ROOT
 RUNTIME_SOURCES = [name if name != "headless.c" else "play.c" for name in headless.RUNTIME_SOURCES] + ["gpu_hw.c", "png_io.c"]
@@ -69,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="local keyboard layout (default: classic)")
     parser.add_argument("--stick-dpad", action=argparse.BooleanOptionalAction, default=True,
                         help="use the left stick for D-pad directions (default: on)")
+    picture.add_options(parser)
     parser.add_argument("--host", help="with --run: host 2P online match on UDP [ADDR:]PORT (default 7845)")
     parser.add_argument("--join", help="with --run: join 2P online match at HOST[:PORT]")
     parser.add_argument("--relay", help="with --run: connect via NAT-friendly UDP Relay at HOST[:PORT]")
@@ -155,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     stack = (disc.get("system_cnf") or {}).get("STACK") or f"{int(disc['boot']['s_addr'], 16) - 0xF0:08x}"
-    command = [str(binary), str(exe), "--stack", "0x" + stack, "--scale", str(args.scale)]
+    command = [str(binary), str(exe), "--stack", "0x" + stack, "--scale", str(args.scale), *picture.player_options(args)]
     if args.disc:
         command += ["--disc", args.disc]
     if args.input:

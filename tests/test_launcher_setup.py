@@ -141,6 +141,20 @@ class WindowsSetup(unittest.TestCase):
         with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
             setup.parse_args(["--mode", "mixed", "--host", "7845"])
 
+    def test_picture_options(self):
+        """Every choice has a player option of its own, and online play keeps them."""
+        def chosen(*words):
+            return setup.picture.player_options(setup.parse_args([*words]))
+        usual = chosen()
+        self.assertEqual(usual, ["--title", "OpenTerasKasi", "--renderer", "auto", "--aspect", "4:3", "--res-scale", "4",
+                                 "--option", "smooth=1"])
+        self.assertEqual(chosen("--widescreen"), [*usual[:5], "16:9-wide", *usual[6:]])
+        self.assertEqual(chosen("--res-scale", "1", "--plain-3d"), [*usual[:7], "1"])
+        self.assertEqual(chosen("--smooth-textures", "--fullscreen"), [*usual, "--texture-filter", "linear", "--fullscreen"])
+        self.assertIn("16:9-wide", chosen("--join", "192.0.2.1", "--widescreen"))
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            setup.parse_args(["--res-scale", "3"])
+
     def test_live_player_uses_cue_and_both_cards(self):
         self.install()
         with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:

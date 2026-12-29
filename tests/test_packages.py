@@ -31,7 +31,7 @@ class WindowsPackage(unittest.TestCase):
             packaged = runtime + "".join((ROOT / "src" / name).read_text(encoding="utf-8") for name in names)
             config = json.loads((ROOT / f"config/{target}.json").read_text(encoding="utf-8"))
             overlays = config.get("overlay_overrides", {}).values()
-            for function in {f for table in (config["overrides"], *overlays) for f in table.values()}:
+            for function in {f for table in (config["overrides"], config["wrappers"], *overlays) for f in table.values()}:
                 with self.subTest(target=target, function=function):
                     self.assertRegex(packaged, rf"\b{function}\b")
 
@@ -52,6 +52,23 @@ class WindowsPackage(unittest.TestCase):
         with mock.patch.object(psxpackage_linux, "main") as main:
             runpy.run_path(str(ROOT / "tools/package_linux.py"), run_name="__main__")
         self.assertEqual(main.call_args.args[2:], (self.runtime, self.sources, self.extras))
+
+    def test_both_launchers_offer_the_picture_options(self):
+        """The same words in the setup script, in a source build and on the command line of both launchers."""
+        import argparse
+        import picture
+        self.assertIn("tools/picture.py", self.extras)
+        parser = argparse.ArgumentParser()
+        picture.add_options(parser)
+        flags = [flag for action in parser._actions for flag in action.option_strings if flag not in ("-h", "--help")]
+        self.assertGreater(len(flags), 4)
+        for launcher in (ROOT / "launcher/Launcher.cs", build_headless.toolkit() / "tools/linux/launcher.c"):
+            text = launcher.read_text(encoding="utf-8")
+            for flag in flags:
+                with self.subTest(launcher=launcher.name, flag=flag):
+                    self.assertIn(f'case "{flag}"' if launcher.suffix == ".cs" else f'{{"{flag}", &o->', text)   # understood
+                    self.assertRegex(text, rf'(add(_value)?\("|args \+= " ){flag}')                              # and passed on
+        self.assertIn("#define GAME_PICTURE", (ROOT / "launcher/linux/launcher.h").read_text(encoding="utf-8"))
 
     def test_the_linux_launcher_has_its_look_and_texts(self):
         folder = ROOT / "launcher/linux"
