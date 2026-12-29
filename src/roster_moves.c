@@ -8,8 +8,9 @@
  *   f_8002F8E8, f_8002F9DC  take a move table and a command list into use
  *   f_8004F484              looks up the commands behind the computer's combinations (+0x1D0, +0x1D4)
  *   f_80036A1C              a0 the pad (new presses, held), a1 player: every frame, notes the keys at +0x38
- *   f_80029014              a0 player, a1 a move, a2 1 to put it behind the running one, which then ends in its last
- *                           frames (their number is at +0x28 of its entry); -1 if it did
+ *   f_80029014              a0 player, a1 a move, a2 0 to start it, 1 to put it behind the others that wait
+ *   f_800275A8              a0 what f_8002A724 gives for a player and 8, a1 a move, a2 1 to have it wait alone: 0 if it
+ *                           does; the running one then ends in its last frames, +0x28 of its entry says how many
  *
  * The entry routine runs as ever. What it registered is then exchanged, and moves that stay are copied with
  * all that it wrote into them. The button tables stay where they are: drawing a weapon switches between two
@@ -44,11 +45,15 @@ enum {
 
     FN_TAKE_MOVES     = 0x8002F8E8u,
     FN_TAKE_COMMANDS  = 0x8002F9DCu,
-    FN_START_MOVE     = 0x80029014u,
+    FN_PART           = 0x8002A724u,    /* a0 player, a1 which: a part of his record */
+    PART_ANIMATION    = 8u,
+    FN_QUEUE          = 0x800275A8u,
+    FN_FRAME          = 0x8002839Cu,    /* a0 player: how far the running move is */
     FN_STRIKE         = 0x80041638u,    /* a0 player, a1 joint, a2 the other: does it hit him? */
 
     PLAYER_KEYS       = 0x38u,
     PLAYER_SIDE       = 0x78u,
+    PLAYER_SINCE      = 0xC8u,          /* the time from one key to the next, 512 a frame */
     PLAYER_SAFE_UNTIL = 0xFCu,
     PLAYER_MOVE       = 0x10Cu,         /* -> the entry of the running one */
     PLAYER_FLAGS      = 0x110u,
@@ -58,6 +63,7 @@ enum {
     PLAYER_COMMANDS   = 0x138u,
     PLAYER_ROWS       = 0x13Cu,
     PLAYER_BUTTONS    = 0x140u,
+    PLAYER_RUNNING    = 0x16Cu,         /* the number of the running one */
     PLAYER_KEEP_NEAR  = 0x198u,
     PLAYER_KEEP_FAR   = 0x19Au,
     PLAYER_COMBOS     = 0x1D0u,
@@ -65,10 +71,19 @@ enum {
 
     MOVE_BYTES        = 76u,
     MOVE_WORDS        = 19u,
+    MOVE_CHOSEN       = 0x02000000u,    /* in its first word: by the player, so it cannot be broken off */
     MOVE_ROUTINE      = 0x10u,
     MOVE_PUSH_WORD    = 7u,             /* f_8002F8E8 scales it, so it starts as the file has it */
     MOVE_RECORD       = 8u + MOVE_BYTES,
-    COMMAND_BYTES     = 60u,
+    COMMAND_BYTES     = 60u,            /* +0 how many keys, +2 the move, +4 what for, +0xC the keys */
+    COMMAND_TEXT      = 0x0Cu,
+    COMMAND_TIMES     = 0x2Cu,          /* the least and the most time between its last two keys, if there is a most */
+    COMMAND_AFTER_WHICH = 0x38u,        /* the move during whose first frames it counts, with this flag: */
+    COMMAND_AFTER     = 0x01000000u,
+    COMMAND_ARMED     = 0x00100000u,
+    COMMAND_FOLLOW    = 0x00020000u,    /* goes on with one that has begun */
+    KEYS_MAX          = 31u,
+    PAD_BUTTONS       = 0xF0u,
     STEP_BYTES        = 12u,
     ROWS_BYTES        = 32u,
     BUTTONS_BYTES     = 0x120u,
@@ -100,6 +115,8 @@ static side_moves sides[2];
 static uint32_t le32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
+
+static uint32_t le16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
 
 static uint8_t *read_file(const char *path, size_t *size) {
     FILE *fp = fopen(path, "rb");
@@ -242,38 +259,75 @@ void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc) {
     original(c);
 }
 
+/* Do the keys end in a command of the fighter's? Those go before a string: "VX>D" after a cut is the Force. */
+static int commanded(psx_cpu *c, const side_moves *s, uint32_t player) {
+    char keys[KEYS_MAX + 1];
+    uint32_t n = 0;
+    while (n < KEYS_MAX && (keys[n] = (char)guest_u8(player + PLAYER_KEYS + n)) != 0) n++;
+    if (n && keys[n - 1] == '.') n--;                               /* nothing held with it */
+    uint32_t armed = guest_u32(player + PLAYER_FLAGS) & FLAG_ARMED ? COMMAND_ARMED : 0u;
+    int32_t since = (int32_t)guest_u32(player + PLAYER_SINCE) / 512;
+    const uint8_t *k = s->file + s->offset[PART_COMMANDS];
+    for (uint32_t i = 0; i < s->commands; i++, k += COMMAND_BYTES) {
+        uint32_t length = le16(k), flags = le32(k + 4);
+        if (length < 2u || length > KEYS_MAX || (flags & (COMMAND_ARMED | COMMAND_FOLLOW)) != armed) continue;
+        const uint8_t *text = k + COMMAND_TEXT;
+        if (text[length - 1u] == '.') length--;
+        if (length < 2u || length > n || memcmp(keys + n - length, text, length)) continue;
+        int32_t least = (int16_t)le16(k + COMMAND_TIMES), most = (int16_t)le16(k + COMMAND_TIMES + 2u);
+        if (most && (since < least || since > most)) continue;
+        if (!(flags & COMMAND_AFTER)) return 1;
+        if (guest_u32(player + PLAYER_RUNNING) == le32(k + COMMAND_AFTER_WHICH) &&
+            call_guest(c, FN_FRAME, player, 0, 0, 0, NULL, 0) < 7u) return 1;
+    }
+    return 0;
+}
+
 /* Blows that follow one another, a button each. In the game's own strings the second press comes within a few frames
  * and exchanges the blow for one that holds both; in the roster's every blow lands, and a press counts for as long as
- * the one before it lasts. */
+ * the one before it lasts. A press that a string takes is not seen by the rest of the game, which would start that
+ * button's own blow in the last frames of the running one. */
 void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
     enum { RUNNING = 0, BEGUN = 4, NEXT = 8, LATER = 12 };
-    uint32_t pressed = guest_u32(c->r[4]) & 0xF0u, player = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
+    uint32_t pad = c->r[4], player = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
     const side_moves *s = &sides[side];
     uint32_t m = MOVES_SHOTS + side * MOVES_SHOTS_SIDE + STRING_STATE;
     original(c);
     if (!s->file || !s->length[PART_STRINGS] || guest_u32(player + PLAYER_MOVE_TABLE) != s->move_table) return;
     uint32_t record = guest_u32(player + PLAYER_MOVE), entry = record ? guest_u32(record) : 0u;
     uint32_t move = entry >= s->move_table ? (entry - s->move_table) / MOVE_BYTES : s->moves;
-    if (move == guest_u32(m + BEGUN)) put_u32(m + BEGUN, 0);        /* one of ours takes a frame to begin */
-    else if (move != guest_u32(m + RUNNING)) { put_u32(m + BEGUN, 0); put_u32(m + NEXT, 0); put_u32(m + LATER, 0); }
+    uint32_t begun = guest_u32(m + BEGUN), pressed = guest_u32(pad) & PAD_BUTTONS;
+    if (begun && move == begun) {                                   /* one of ours has taken over */
+        put_u32(m + BEGUN, begun = 0);
+    } else if (move != guest_u32(m + RUNNING)) {                    /* something else came between */
+        put_u32(m + BEGUN, begun = 0);
+        put_u32(m + NEXT, 0);
+        put_u32(m + LATER, 0);
+    }
     put_u32(m + RUNNING, move);
-    uint32_t begun = guest_u32(m + BEGUN), next = guest_u32(m + NEXT);
-    if (pressed) {
+    uint32_t next = guest_u32(m + NEXT);
+    if (pressed && !commanded(c, s, player)) {
         const uint8_t *p = s->file + s->offset[PART_STRINGS];
         uint32_t from = next ? next : begun ? begun : move, to = m + (next ? LATER : NEXT);
-        for (uint32_t i = 0; i < s->length[PART_STRINGS] / STRING_BYTES; i++, p += STRING_BYTES)
-            if ((uint32_t)(p[0] | p[1] << 8) == from && (pressed & p[2])) put_u32(to, (uint32_t)(p[4] | p[5] << 8));
+        for (uint32_t i = 0; i < s->length[PART_STRINGS] / STRING_BYTES; i++, p += STRING_BYTES) {
+            if ((uint32_t)(p[0] | p[1] << 8) != from || !(pressed & p[2])) continue;
+            put_u32(to, (uint32_t)(p[4] | p[5] << 8));
+            put_u32(pad, guest_u32(pad) & ~PAD_BUTTONS);
+            put_u8(player + PLAYER_KEYS, 0);
+        }
         next = guest_u32(m + NEXT);
     }
     if (!next || next >= s->moves || begun) return;
     uint32_t frame = guest_u32(guest_u32(ADDR_ACTORS) + side * ACTOR_BYTES + ACTOR_FRAME);
-    if (frame && (guest_u16(frame + FRAME_MARKS) & MARK_FREE) &&
-        call_guest(c, FN_START_MOVE, player, s->move_table + next * MOVE_BYTES, 1, 0, NULL, 0) == 0xFFFFFFFFu) {
+    if (!frame || !(guest_u16(frame + FRAME_MARKS) & MARK_FREE)) return;
+    /* As f_80029014 puts a move behind the running one, but before the stance if that waits already. */
+    uint32_t chosen = s->move_table + next * MOVE_BYTES;
+    put_u32(chosen, guest_u32(chosen) | MOVE_CHOSEN);
+    if (call_guest(c, FN_QUEUE, call_guest(c, FN_PART, player, PART_ANIMATION, 0, 0, NULL, 0), chosen, 1, 0, NULL, 0) == 0) {
         put_u32(m + BEGUN, next);
         put_u32(m + NEXT, guest_u32(m + LATER));
         put_u32(m + LATER, 0);
-        put_u8(player + PLAYER_KEYS, 0);
     }
 }
 
