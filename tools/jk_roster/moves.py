@@ -37,7 +37,7 @@ SHARED_MOVES = 79                   # 0..78 mean the same in every fighter and k
 START, FOLLOW, POWERED = 0x00010000, 0x00020000, 0x00040000
 LAST, ARMED, FRESH = 0x00080000, 0x00100000, 0x00200000
 AFTER_MOVE = 0x01000000
-_CHAIN = re.compile(r">?[A-D]\+?[A-D](?:\.*[A-D]){4,}\.*")
+_CHAIN = re.compile(r"(?:>>[A-D]|>?[A-D]\+?[A-D])(?:\.*[A-D]){4,}\.*")
 
 
 @dataclass(frozen=True)

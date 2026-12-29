@@ -47,7 +47,7 @@ def as_text(entries: list[Entry]) -> str:
     """moves.txt of the pack."""
     out = ["The roster's moves", "", HOW.replace("`", ""), ""]
     for spec, built, weapon in entries:
-        out += [spec.name, f"  {carries(spec, weapon)}; the rest from {TEMPLATES[spec.template]}", f"  {built.about}"]
+        out += [spec.name, f"  {carries(spec, weapon)}; built on {TEMPLATES[spec.template]}", f"  {built.about}"]
         width = min(24, max(len(spelled(keys)) for keys, _, _ in built.list))
         out += [f"  {spelled(keys):<{width}}  {what}{' ⚡' if power else ''}" for keys, what, power in built.list]
         out.append("")
@@ -60,7 +60,7 @@ def as_page(entries: list[Entry]) -> str:
            "Written by the importer (`--move-list`) from what it puts into the pack; the pack has it as `moves.txt`.", "", HOW, ""]
     for spec, built, weapon in entries:
         out += [f"## {spec.name.title().replace('C-3Po', 'C-3PO').replace('Tie ', 'TIE ').replace('At-At', 'AT-AT')}", "",
-                f"{built.about} *{carries(spec, weapon)[0].upper() + carries(spec, weapon)[1:]}; everything else from {TEMPLATES[spec.template]}.*", "",
+                f"{built.about} *{carries(spec, weapon)[0].upper() + carries(spec, weapon)[1:]}; built on {TEMPLATES[spec.template]}.*", "",
                 "| Keys | |", "| :--- | :--- |"]
         out += [f"| {spelled(keys)} | {what[0].upper() + what[1:]}{' ⚡' if power else ''} |" for keys, what, power in built.list]
         out.append("")

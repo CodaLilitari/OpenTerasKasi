@@ -384,10 +384,12 @@ def officer(s: Style) -> None:
 
 
 def admiral(s: Style) -> None:
-    """Slow and heavy-handed: hammer blows, a stiff knee, and three shots where others fire one."""
+    """Slow and heavy-handed: hammer blows, a stiff knee, and two shots where others fire one."""
     gunman(s, "iostand", "iofire", aim=9, slow=12, smack="iosmack|icsmack", damage=30, reaction=45, joints=RIGHT_HAND, pace=0.85)
-    s.shot("fire", replace(s.weapon.shots["fire"], damage=8, count=2, every=6))
-    s.shot("second", replace(s.weapon.shots["fire"], damage=8, count=4, every=5, fan=30, power=0x30, poor="fire"))
+    s.shot("fire", replace(s.weapon.shots["fire"], damage=9, count=2, every=6))
+    s.shot("second", replace(s.weapon.shots["fire"], damage=9, count=4, every=5, fan=30, power=0x30, poor="fire"))
+    s.tell("D", "Officer's pistol, two shots each time")
+    s.tell("VX>D", "four shots in a row", True)
     s.take(r_gutpunch="al:r_hammer_punch", r_uppercut="dv:l_hammer_punch", r_knee="ch:walking_knee", r_spin_kick="ch:chew_l_front_high_kick",
            two_fist_uppercut="ch:two_fist_down_swing", ax_kick="ch:chew_head_box", l_gutpunch="ch:r_hammer_punch",
            r_spin_kick_high="dv:r_front_kick")

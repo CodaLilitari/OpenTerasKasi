@@ -245,9 +245,9 @@ class Style:
 
     # -- keys -----------------------------------------------------------------------------------------
     def tell(self, keys: str, what: str, power: bool = False) -> None:
-        """A line for the list of moves; `power` says that it takes some from the bar."""
+        """A line for the list of moves, in place of one with the same keys; `power`: it takes some from the bar."""
         if what:
-            self.list.append((keys, what, power))
+            self.list = [line for line in self.list if line[0] != keys] + [(keys, what, power)]
 
     def on(self, keys: str, move: int | str, what: str = "", armed: bool | None = True, kind: int = 1, power: int = 0) -> None:
         """A command leads to a move; `armed` None: with the weapon and without."""
