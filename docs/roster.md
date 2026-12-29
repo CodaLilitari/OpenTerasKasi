@@ -213,6 +213,6 @@ With the real disc and both games, on Linux, on 29 December 2026:
 - **The arenas' sounds:** in a recording they begin with the fight and end with it. They are as loud as those of the game's louder arenas.
 - **The game without a roster:** the eight [recorded runs](../data/runs-us.json) come out as recorded.
 - **Damaged files:** 6,000 of a fighter's and 2,800 of an arena's, with the compiler's checks for bad memory use on. Each was refused or played.
-- **Windows:** the runner without a window, built for Windows and run under Wine. Four fights, one in each arena, with seven of the roster and Mara Jade gave the same picture and the same sound as on Linux, bit for bit.
+- **Windows,** under Wine: four fights, one in each arena, with seven of the roster and Mara Jade gave the same picture and the same sound as on Linux, bit for bit. That was the runner without a window. The player with its window, in widescreen at 4× and with the roster's textures, drew one of these fights through Mesa's software Vulkan, again with the very same picture.
 
-**Not tried yet:** the player's window on Windows, a graphics card, a gamepad. Nobody has listened to it yet.
+**Not tried yet:** a real Windows PC, a graphics card, a gamepad. Nobody has listened to it yet.
