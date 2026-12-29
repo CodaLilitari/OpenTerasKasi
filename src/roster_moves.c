@@ -41,8 +41,15 @@ enum {
     MARK_FREE         = 0x200u,         /* another move may follow */
     ADDR_CLOCK        = 0x800AAE04u,
     NODE_MARKS        = 0x8Cu,          /* of a joint's node: 2 strikes, 4 leaves a trail, 8 is "now" */
+    NODE_PLACE        = 0x34u,          /* s32 x, y, z in the world */
+    NODE_BEFORE       = 0x54u,          /* the same, a frame ago */
+    WEAPON_ROOT       = 0x11u,          /* the weapon in hand, up to 0x14 */
+    WEAPON_MIDDLE     = 0x12u,
+    WEAPON_TIP        = 0x13u,
+    WEAPON_LAST       = 0x14u,
     BLADE_ROOT        = 0x15u,
     BLADE_TIP         = 0x17u,
+    PLACES_ALONG      = 6u,
 
     FN_TAKE_MOVES     = 0x8002F8E8u,
     FN_TAKE_COMMANDS  = 0x8002F9DCu,
@@ -348,10 +355,32 @@ static void begins(uint32_t side, uint32_t player) {
         if (!le16(p + 2) && le16(p) == (entry - s->move_table) / MOVE_BYTES) motk_sounds_play(side, (int32_t)le16(p + 4));
 }
 
-/* Boc's second lightsaber. The game looks for blows at the joints 0x11 to 0x14 when a weapon is in hand; his other
- * blade is 0x15 to 0x17 (tools/jk_roster/bmd.py). */
+/* Boc's second lightsaber, joints 0x15 to 0x17 (tools/jk_roster/bmd.py). The game knows the weapon's own only. */
 static uint32_t second_blade(unsigned side) {
     return sides[side].file ? guest_u32(ADDR_JOINTS + side * 128u + BLADE_TIP * 4u) : 0u;
+}
+
+static uint32_t joint_node(unsigned side, uint32_t joint) {
+    return guest_u32(ADDR_JOINTS + side * 128u + joint * 4u);
+}
+
+/* The game asks for a weapon's root, middle and tip, and a long blade goes through a man between two of them. This
+ * asks for the places in between as well: the middle's node stands there for as long as the question takes. */
+static uint32_t strikes_along(psx_cpu *c, unsigned side, uint32_t player, uint32_t other, uint32_t root, uint32_t middle, uint32_t tip) {
+    static const uint32_t places[2] = {NODE_PLACE, NODE_BEFORE};
+    uint32_t from = joint_node(side, root), node = joint_node(side, middle), to = joint_node(side, tip), kept[6], hits = 0u;
+    if (!from || !node || !to) return 0u;
+    for (unsigned k = 0; k < 6u; k++) kept[k] = guest_u32(node + places[k / 3u] + 4u * (k % 3u));
+    for (int32_t i = 1; i < (int32_t)PLACES_ALONG && !hits; i++) {
+        for (unsigned k = 0; k < 6u; k++) {
+            uint32_t at = places[k / 3u] + 4u * (k % 3u);
+            int32_t start = guest_s32(from + at), way = guest_s32(to + at) - start;
+            put_u32(node + at, (uint32_t)(start + way * i / (int32_t)PLACES_ALONG));
+        }
+        hits = call_guest(c, FN_STRIKE, player, middle, other, 0, NULL, 0);
+    }
+    for (unsigned k = 0; k < 6u; k++) put_u32(node + places[k / 3u] + 4u * (k % 3u), kept[k]);
+    return hits;
 }
 
 void motk_moves_strikes(psx_cpu *c, psx_func original, uint32_t pc) {
@@ -359,14 +388,19 @@ void motk_moves_strikes(psx_cpu *c, psx_func original, uint32_t pc) {
     uint32_t player = c->r[4], other = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
     begins(side, player);
     original(c);
-    uint32_t tip = second_blade(side), marks = tip ? guest_u32(tip + NODE_MARKS) : 0u;
-    if (!tip || !(guest_u32(player + PLAYER_FLAGS) & FLAG_ARMED)) return;
-    if (marks & 4u) motk_shots_ribbon(c, side, BLADE_ROOT, BLADE_TIP, motk_roster_blade(side));
-    if (c->r[2] || !(marks & 2u) || guest_u32(ADDR_CLOCK) < guest_u32(other + PLAYER_SAFE_UNTIL)) return;
-    for (uint32_t joint = BLADE_TIP; joint > BLADE_ROOT; joint--) {
-        uint32_t hits = call_guest(c, FN_STRIKE, player, joint, other, 0, NULL, 0);
-        if (hits) { c->r[2] = hits; return; }
+    if (!sides[side].file || !(guest_u32(player + PLAYER_FLAGS) & FLAG_ARMED)) return;
+    uint32_t second = joint_node(side, BLADE_TIP), marks = 0u, others = second ? guest_u32(second + NODE_MARKS) : 0u;
+    if (others & 4u) motk_shots_ribbon(c, side, BLADE_ROOT, BLADE_TIP, motk_roster_blade(side));
+    for (uint32_t joint = WEAPON_ROOT; joint <= WEAPON_LAST; joint++) {
+        uint32_t node = joint_node(side, joint);
+        if (node) marks |= guest_u32(node + NODE_MARKS);
     }
+    if (c->r[2] || guest_u32(ADDR_CLOCK) < guest_u32(other + PLAYER_SAFE_UNTIL)) return;
+    if (marks & 2u) c->r[2] = strikes_along(c, side, player, other, WEAPON_ROOT, WEAPON_MIDDLE, WEAPON_TIP);
+    if (c->r[2] || !(others & 2u)) return;
+    for (uint32_t joint = BLADE_TIP; joint > BLADE_ROOT && !c->r[2]; joint--)
+        c->r[2] = call_guest(c, FN_STRIKE, player, joint, other, 0, NULL, 0);
+    if (!c->r[2]) c->r[2] = strikes_along(c, side, player, other, BLADE_ROOT, BLADE_ROOT + 1u, BLADE_TIP);
 }
 
 /* A blow lands once: the game takes the marks off the joints that it knows. */

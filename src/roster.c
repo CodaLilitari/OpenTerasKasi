@@ -51,6 +51,7 @@ enum {
     ADDR_TEAM_P2         = 0x800AC280u,  /* u8[4]: P2 locked-in team fighter codes */
     ADDR_TEAM_IDX_P2     = 0x800AC288u,  /* u8: P2 current team slot count/index */
     ADDR_GAME_MODE       = 0x800AC298u,  /* s8: 0=Arc,1=VS,2=Surv,3=Team,4=Prac,7=Demo,8=Spec */
+    ADDR_ARENA           = 0x800AC299u,
     ADDR_HUMAN_SIDE      = 0x800AC29Du,  /* u8: 1=P1, 2=P2 in 1P modes */
     ADDR_BANNER_STATE    = 0x800AC2A8u,  /* u32: & 0x7F -> 7=P1 WINS, 8=P2 WINS */
     ADDR_TRAIL_BASE      = 0x800AC410u,  /* trail[0]=P1, trail[1]=+156=P2 */
@@ -1352,11 +1353,12 @@ void motk_roster_char_text(psx_cpu *c, psx_func original, uint32_t pc) {
 }
 
 /* For trying things: --option roster_fight=bossk,kyle_katarn sends these two into any match, whatever was picked.
- * "-" or nothing leaves a side as it is, and a third word is the arena's number. @FILE looks them up in a file at
- * each match. */
-static void put_up_a_test_fight(psx_cpu *c) {
+ * One of the game's own goes by the name of his file, `dv`. "-" or nothing leaves a side as it is, and a third word
+ * is the arena's number, 0 to 8. @FILE looks them up in a file at each match. */
+static void test_fight_word(unsigned number, char *word, size_t size) {
     const char *at = psx_game_option("roster_fight");
     char line[128] = "";
+    word[0] = '\0';
     if (at && *at == '@') {
         FILE *list = fopen(at + 1, "r");
         if (list) {
@@ -1366,23 +1368,44 @@ static void put_up_a_test_fight(psx_cpu *c) {
         line[strcspn(line, "\r\n")] = '\0';
         at = line;
     }
-    for (uint32_t side = 0; at && *at && side < 3u; side++) {
-        size_t n = strcspn(at, ",");
-        if (side == 2u) {
-            c->r[6] = (uint32_t)strtoul(at, NULL, 0);
-        } else {
-            uint32_t idx = guest_u8(side == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
-            for (uint32_t i = 0; idx < 4u && i < roster->count; i++) {
-                const custom_fighter *f = &roster->fighters[i];
-                if (strlen(f->id) != n || strncmp(f->id, at, n) != 0) continue;
-                roster->team_custom[side][idx] = (int16_t)i;
-                roster->team_costume2[side][idx] = 0u;
-                put_u8((side == 0u ? ADDR_TEAM_P1 : ADDR_TEAM_P2) + idx, f->template_code);
-                c->r[4u + side] = f->template_code;
-            }
-        }
-        at += n + (at[n] == ',');
+    for (; at && *at && number; number--) {
+        at += strcspn(at, ",");
+        at += *at == ',';
     }
+    size_t n = at ? strcspn(at, ",") : 0u;
+    if (n >= size) return;
+    if (n) memcpy(word, at, n);
+    word[n] = '\0';
+}
+
+static void put_up_a_test_fight(psx_cpu *c) {
+    for (uint32_t side = 0; side < 2u; side++) {
+        uint32_t idx = guest_u8(side == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
+        char who[32];
+        test_fight_word(side, who, sizeof who);
+        int custom = -1;
+        uint8_t code = 0u;
+        for (uint32_t i = 0; custom < 0 && i < roster->count; i++)
+            if (strcmp(roster->fighters[i].id, who) == 0) custom = (int)i;
+        if (custom >= 0) code = roster->fighters[custom].template_code;
+        if (idx >= 4u || (custom < 0 && !parse_template_code(who, &code))) continue;
+        roster->team_custom[side][idx] = (int16_t)custom;
+        roster->team_costume2[side][idx] = 0u;
+        put_u8((side == 0u ? ADDR_TEAM_P1 : ADDR_TEAM_P2) + idx, code);
+        c->r[4u + side] = code;
+    }
+}
+
+/* 0x80053d7c: asks the disc for an arena's file (a0 = its number), before the match is loaded. */
+void motk_roster_load_arena(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    char number[8] = "";
+    if (roster && (int8_t)guest_u8(ADDR_GAME_MODE) != 7) test_fight_word(2u, number, sizeof number);
+    if (number[0] >= '0' && number[0] <= '8' && !number[1]) {
+        c->r[4] = (uint32_t)(number[0] - '0');
+        put_u8(ADDR_ARENA, (uint8_t)c->r[4]);
+    }
+    original(c);
 }
 
 /* A roster fighter's moves, weapons and sounds; id NULL for one of the game's own. */

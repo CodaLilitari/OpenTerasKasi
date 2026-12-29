@@ -83,6 +83,13 @@ static void touches(psx_cpu *c) {                       /* is the shot within it
     c->r[2] = 1;
     for (unsigned i = 0; i < 3; i++) if (abs(guest_s32(shot + 0x0Cu + 4u * i) - guest_s32(chest + 4u * i)) > reach) c->r[2] = 0;
 }
+static unsigned asked;
+static void blade_hits(psx_cpu *c) {                    /* f_80041638: is this joint near the other's chest? */
+    uint32_t node = NODES + guest_u16(c->r[4] + 0x78u) * 0x1000u + c->r[5] * 0x100u;
+    uint32_t chest = NODES + guest_u16(c->r[6] + 0x78u) * 0x1000u + 8u * 0x100u;
+    asked++;
+    c->r[2] = abs(guest_s32(node + 0x34u) - guest_s32(chest + 0x34u)) < 250;
+}
 psx_func psx_find_function(uint32_t a) {
     switch (a) {
     case ENTRY: return entry_routine;
@@ -93,6 +100,7 @@ psx_func psx_find_function(uint32_t a) {
     case 0x800374B4u: return new_sprite;
     case 0x80047BCCu: return body_place;
     case 0x80041338u: return touches;
+    case 0x80041638u: return blade_hits;
     default: return NULL;
     }
 }
@@ -264,6 +272,28 @@ int main(int argc, char **argv) {
     motk_moves_strikes(&cpu, nothing, 0);
     printf("begins=%d\n", sounds_played - before);
 
+    /* A blade that goes through the other between its middle and its end. */
+    put_u32(PLAYER + 0x110u, 0x8000u);
+    place(0, 0x11u, -1500, 800, 0);
+    place(0, 0x12u, 0, 800, 0);
+    place(0, 0x13u, 1500, 800, 0);
+    place(1, 0x08u, 800, 800, 0);
+    for (unsigned step = 0; step < 3; step++) {         /* not marked, marked, and the other is still safe */
+        uint32_t tip = NODES + 0x13u * 0x100u + 0x8Cu;
+        put_u32(tip, step ? 2u : 0u);
+        put_u32(PLAYER + PLAYER_BYTES + 0xFCu, step == 2 ? 0xFFFFFFFFu : 0u);
+        cpu.r[2] = 0;
+        cpu.r[4] = PLAYER;
+        cpu.r[5] = PLAYER + PLAYER_BYTES;
+        asked = 0;
+        motk_moves_strikes(&cpu, nothing, 0);
+        printf("%s%u/%u", step ? " " : "blade=", cpu.r[2], asked);
+        put_u32(tip, 0);
+    }
+    printf(" middle=%d\n", guest_s32(NODES + 0x12u * 0x100u + 0x34u));
+    put_u32(PLAYER + PLAYER_BYTES + 0xFCu, 0);
+    for (uint32_t joint = 0x11u; joint <= 0x13u; joint++) put_u32(0x8008A200u + joint * 4u, 0);
+
     /* Shots: the two stand 4000 apart, the shooter's hand is before him. */
     for (unsigned side = 0; side < 2; side++) {
         int32_t x = side ? 2000 : -2000, to = side ? -1 : 1;
@@ -365,6 +395,9 @@ class TestRosterFight(unittest.TestCase):
 
     def test_the_blade(self) -> None:
         self.says("parry: back=2 stands=1 busy=0 bare=0 sound=1")
+
+    def test_a_blade_strikes_along_its_whole_length(self) -> None:
+        self.says("blade=0/0 1/5 0/0 middle=0")
 
     def test_a_sound_to_begin_with_plays_once(self) -> None:
         self.says("begins=1")

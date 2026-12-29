@@ -27,6 +27,7 @@ void motk_roster_confirm_pick(psx_cpu *c, psx_func original, uint32_t pc);   /* 
 void motk_roster_cancel_pick(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x80057568 */
 void motk_roster_back_out(psx_cpu *c, psx_func original, uint32_t pc);       /* 0x80057180 */
 void motk_roster_char_text(psx_cpu *c, psx_func original, uint32_t pc);      /* 0x80058b54 */
+void motk_roster_load_arena(psx_cpu *c, psx_func original, uint32_t pc);     /* 0x80053d7c */
 void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc);     /* 0x80053e78 */
 void motk_roster_upload_wsf(psx_cpu *c, psx_func original, uint32_t pc);     /* 0x80051fd4 */
 void motk_roster_set_ambient(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x80022370 */
