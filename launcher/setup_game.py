@@ -132,6 +132,16 @@ def controls(args):
     return options
 
 
+def picture_options(scale, widescreen):
+    """For the MCP adapter's graphics check: what this launcher shows, and at 1x the console's own picture."""
+    args = ["--res-scale", str(scale)]
+    if widescreen:
+        args.append("--widescreen")
+    if scale == 1:
+        args.append("--plain-3d")
+    return picture.player_options(parse_args(args))
+
+
 def play(directory, manifest, args):
     cmd = player_command(directory, manifest, TARGETS[0]) + picture.player_options(args) + controls(args)
     say("PLAYING")

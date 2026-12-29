@@ -164,6 +164,10 @@ class WindowsSetup(unittest.TestCase):
         self.assertEqual(chosen("--res-scale", "1", "--plain-3d"), [*usual[:7], "1"])
         self.assertEqual(chosen("--smooth-textures", "--fullscreen"), [*usual, "--texture-filter", "linear", "--fullscreen"])
         self.assertIn("16:9-wide", chosen("--join", "192.0.2.1", "--widescreen"))
+        # The MCP adapter's graphics check shows the same, and at 1x the console's own picture.
+        self.assertEqual(setup.picture_options(4, False), usual)
+        self.assertEqual(setup.picture_options(8, True), chosen("--widescreen", "--res-scale", "8"))
+        self.assertEqual(setup.picture_options(1, False), chosen("--res-scale", "1", "--plain-3d"))
         with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
             setup.parse_args(["--res-scale", "3"])
 
