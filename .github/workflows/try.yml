@@ -29,8 +29,8 @@ jobs:
           Get-ChildItem "$env:RUNNER_TEMP/dl"
           Expand-Archive "$env:RUNNER_TEMP/dl/SDL3-devel-3.4.2-VC.zip" "$env:RUNNER_TEMP/sdl"
           "SDL3_DIR=$env:RUNNER_TEMP/sdl/SDL3-3.4.2" >> $env:GITHUB_ENV
-      - name: Since when do tests fail
-        run: python -B -u try/when.py kit ff1edc8 9768e42 25f22e0 graphics-check
+      - name: Events
+        run: python -B -u try/events.py kit
       - uses: actions/upload-artifact@v6
         if: always()
         with:
