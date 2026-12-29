@@ -77,6 +77,8 @@ For the optional [local MCP tools](windows-launcher.md#local-mcp-control), this 
 ./app/python/bin/python3 -I -B -X utf8 ./app/psxmcp.py --print-config
 ```
 
+The tool `graphics` opens a window. If your client does not hand `DISPLAY` or `WAYLAND_DISPLAY` and `XDG_RUNTIME_DIR` on to the server, add them to the entry’s `env`.
+
 ## Building the package
 
 GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:

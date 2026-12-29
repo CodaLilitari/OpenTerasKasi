@@ -39,6 +39,16 @@ Three things were wrong, in this and in earlier releases:
 2. **F1 stopped at 6×.** The launcher offers 8×, and now F1 does too.
 3. **Setup asked for too little space:** 456 MB, the size of the disc copy. The build needs 26 MB more. In between, it ended with “Translating slus_00562 failed” instead of a word about space.
 
+### Waiting on the branch `graphics-check`
+
+What is left to try on real hardware needed a person at the PC each time. On this branch a program can do part of it.
+
+- **A graphics check in the [MCP adapter](windows-launcher.md#local-mcp-control).** Its new tool `graphics` plays a recorded run in a window on the PC's graphics card, through Direct3D 12 or Vulkan, at 1× to 8×. It answers with the last picture, the card's name, the frames a second and the sound device that opened. At 1× it also counts the pixels that differ from the software renderer's picture.
+- **[A small server for a test PC](https://github.com/CodaLilitari/psyq-recomp/blob/cd7ca14f4281ad01ae9516427a34146f10b294f9/docs/agent.md#try-builds-on-a-test-pc)** in the toolkit. Registered there once, it sets up any package beside the installed game and runs that check with it.
+- **Here** it takes the pin on the toolkit's branch of the same name, and `picture_options` in [setup_game.py](../launcher/setup_game.py), which asks for the launcher's picture. The toolkit's branch goes into its main branch first, then this one takes the pin there. That brings its [other changes since v0.4.1](https://github.com/CodaLilitari/psyq-recomp/compare/25f22e03cb1f76b9b4390351000e684125797c10...cd7ca14f4281ad01ae9516427a34146f10b294f9) along. They are for another port's launcher, which shares a source file with the Linux launcher here.
+
+Tried with the packages GitHub built from this branch and the real disc, on Linux and under Wine: `graphics` with every preset, and through the server; all other presets as recorded. The software driver there differs from the software renderer in 0.07 % of the pixels of the fight at 1×. **Not tried on a graphics card yet.**
+
 ### Next, in order
 
 1. **Real hardware,** what is left of it: sound and physical controllers, Vulkan on a graphics card, and a match between two PCs over the internet.
@@ -53,7 +63,7 @@ Three things were wrong, in this and in earlier releases:
 **How it was checked,** with those two files and the real disc:
 
 - **Linux** (Ubuntu 24.04) **and Windows** (under Wine 9): one-time setup; an update of a v0.4.0 installation, without the disc and with its save and settings kept; `--smoke-test` and `--verify-reference`; the [recorded runs](../tools/check_runs.py) after the setup and again after the update; every MCP preset. By mouse, from the launcher into the game.
-- **The launcher's window,** v0.4.0's and this one's: on GitHub's Windows machine at 1024 × 768 and 100 %, and at 1920 × 1080 and 150 %; under Wine at nine sizes, from 1024 × 768 at 100 % to 4096 × 2160 at 300 %. The old one was off the middle every time, the new one never. On the Windows machine, every page was also opened by mouse.
+- **The launcher's window,** v0.4.0's and this one's: on GitHub's Windows machine at 1024 × 768 and 100 %, and at 1920 × 1080 and 150 %; under Wine at nine sizes, from 1024 × 768 at 100 % to 4096 × 2160 at 300 %. The old one was off the middle every time, the new one never. On the Windows machine, every page but the one for updates was also opened by mouse.
 - **F1** from 1× to 8× and round again, on both, and in a fight on Linux, drawn by Mesa's software Vulkan.
 - **Online:** [a Windows against a Linux player](online.md#windows-against-linux), v0.4.1 with itself and with v0.4.0.
 - **Space:** with 485 MB free, setup says that it needs 490, and stops before it copies anything. With 491 it goes through.
