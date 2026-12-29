@@ -29,7 +29,7 @@ The game, the launcher, the controls and the saves are the same as [on Windows](
 | --- | --- |
 | [![OpenTerasKasi one-time disc setup on Linux](screenshots/linux-setup.png)](screenshots/linux-setup.png) | [![OpenTerasKasi ready to play on Linux](screenshots/linux-ready.png)](screenshots/linux-ready.png) |
 
-Setup took under half a minute on a PC with two processor cores. The installed game takes about 471 MB, the extracted package 190 MB.
+Setup took under half a minute on a PC with two processor cores. The installed game takes about 470 MB, the extracted package 190 MB. An update needs another 490 MB until it is done.
 
 ## Picture, sound and gamepads
 

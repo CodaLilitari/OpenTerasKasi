@@ -1,6 +1,6 @@
 # OpenTerasKasi for Windows
 
-**[Download OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.0/OpenTerasKasi-US-win64.zip)** · [Release v0.4.0](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.0/SHA256SUMS.txt) · [Five launcher screens](screenshots/README.md#windows-launcher)
+**[Download OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.0/OpenTerasKasi-US-win64.zip)** · [Release v0.4.0](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.0/SHA256SUMS.txt) · [Six launcher screens](screenshots/README.md#windows-launcher)
 
 On Linux? See [the Linux guide](linux-launcher.md).
 
@@ -30,7 +30,7 @@ Choose the Windows ZIP for one-time setup. If you previously used the v0.2.0 sou
 | --- | --- |
 | [![OpenTerasKasi one-time disc setup](screenshots/windows-setup.png)](screenshots/windows-setup.png) | [![OpenTerasKasi ready to play after setup](screenshots/windows-ready.png)](screenshots/windows-ready.png) |
 
-The [launcher previews](screenshots/README.md#windows-launcher) show the two states. The installed `game` folder used about 469 MB in the v0.3.1 US disc test. Allow extra space for the extracted ZIP, temporary files and a second copy during an update.
+The [launcher previews](screenshots/README.md#windows-launcher) show the two states. The extracted ZIP takes 170 MB. Setup needs about 490 MB of free space on the drive that holds `%LOCALAPPDATA%`, and an update as much again until it is done. With less, it stops and leaves an installed game as it is.
 
 ### Disc requirements
 
@@ -69,6 +69,8 @@ For a local fight, **P1 chooses VS MODE** from the main menu.
 ### Picture
 
 **Picture** on the main page has widescreen, four levels of sharpness, **Steady 3D**, **Smooth textures** and full screen. The launcher keeps your choice. [What each setting does](picture.md).
+
+[![Screen shape, sharpness and Steady 3D on the Picture page](screenshots/windows-picture.png)](screenshots/windows-picture.png)
 
 ### Online play
 

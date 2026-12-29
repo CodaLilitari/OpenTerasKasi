@@ -25,15 +25,28 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 - **Recorded runs:** all eight, on Linux with gcc. **Online:** [direct and through the relay](online.md#end-to-end-verification-29-december-2026), 59 of 59.
 - **Without a graphics driver** the player starts in a window, says so and draws in software.
 - **When you compare drawing lists, take an odd step.** In the recorded Arcade fight the game draws on odd frames only. Every 20th frame shows its menus and not one moment of the fight.
-- **A Linux package,** built on Ubuntu 24.04 for this test only: setup from the disc, all eight recorded runs on the installed player, and the way through the launcher by mouse, from the **Picture** page to the running game.
-- **Not checked:** the Windows package and the Windows launcher outside Mono; the new shaders in Direct3D 12, which are compiled but have not run; a real graphics card. The [Packages workflow](../.github/workflows/packages.yml) does the first two on GitHub as soon as this is on `main` or a release branch.
+- **Both packages,** as GitHub built them: [Release v0.4.0](#release-v040-for-windows-and-linux).
+- **Not checked:** the game on a real Windows PC; graphics cards, sound output and controllers on either system; two PCs over the internet.
 
 ### Next, in order
 
-1. **Real hardware.** Graphics cards, physical controllers, and a match between two PCs over the internet.
+1. **Real hardware.** Graphics cards, physical controllers, and a match between two PCs over the internet. The first thing to try is v0.4.0 on a Windows PC: every page of the launcher, then a fight with each sharpness, in 4:3 and in widescreen.
 2. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
 3. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
 4. **PAL and Japanese discs**, if anyone wants them.
+
+## Release v0.4.0, for Windows and Linux
+
+**How it was built.** GitHub built both packages in [one run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52481323587) of the [Packages workflow](../.github/workflows/packages.yml). [v0.4.0.sha256](releases/v0.4.0.sha256) has their hashes. The run also tried both without a disc, with a small PlayStation program of our own: on Windows, Ubuntu 22.04 and 26.04, Debian 12, Fedora, Arch Linux and openSUSE Tumbleweed. That program was drawn with the new shaders, through Direct3D 12 on Windows and through Vulkan on Ubuntu 26.04, by drivers that need no graphics card.
+
+**How it was checked,** with those two files and the real disc:
+
+- **Linux** (Ubuntu 24.04) **and Windows** (under Wine 9): one-time setup; an update of a v0.3.1 installation, without the disc and with its save and settings kept; `--smoke-test` and `--verify-reference`; the [recorded runs](../tools/check_runs.py) on the installed player, after the setup and again after the update; every MCP preset.
+- **By mouse and keyboard, on Linux:** from the launcher's **Picture** page to the game in widescreen, up to character select, drawn by Mesa's software Vulkan.
+- **Online:** [a Windows against a Linux player](online.md#windows-against-linux), each as host once, direct and through a relay.
+- **An update on a full drive** (on Linux) stops. The installed game, its save and settings stay as they are, and the old version still plays.
+
+**A small flaw for next time:** [setup_game.py](../launcher/setup_game.py) asks for 456 MB of free space, the size of the disc copy. The build around it needs 482. In between, it ends with “Translating slus_00562 failed” instead of a word about space.
 
 ## v0.3.1 (22 December 2026)
 

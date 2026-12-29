@@ -11,7 +11,7 @@ GitHub builds the Windows and the Linux package. They are then tried with the re
    - some play with a screen, sound and gamepads.
 
    Then an online match between the two.
-4. **Name the files.** `docs/releases/vX.Y.Z.sha256` has the address of the run and the two hashes, `docs/releases/vX.Y.Z.md` the title and the text of the release. See those of [v0.3.1](releases). Commit them on the branch. Changes to pages alone do not build new packages. After a change to anything inside a package, go back to step 2.
+4. **Name the files.** `docs/releases/vX.Y.Z.sha256` has the address of the run and the two hashes, `docs/releases/vX.Y.Z.md` the title and the text of the release. See those of [v0.4.0](releases). Commit them on the branch. Changes to pages alone do not build new packages. After a change to anything inside a package, go back to step 2.
 5. **Publish.** On the Actions page, run the [Release workflow](../.github/workflows/release.yml) on the branch, with the version. It takes the packages from the run you named, makes sure that nothing in them has changed since, compares the hashes, adds source archives with the toolkit, makes the tag and publishes. Then bring `main` up to the branch.
 
 GitHub keeps the packages of a run for 90 days.

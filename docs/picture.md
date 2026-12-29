@@ -8,7 +8,7 @@
 
 ## The settings
 
-Open **Picture** in the launcher. Your choice is kept for the next time.
+Open [**Picture**](screenshots/windows-picture.png) in the launcher. Your choice is kept for the next time.
 
 | Setting | What it does | At first |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driv
 - **Online,** two players with different settings but the same shape agree at 59 of 59 points, in 4:3 and in widescreen. Different shapes are refused.
 - **By eye:** every entry of the main menu, all nine arenas, the movies, the change between two screens, the pause menu, a lost match and its continue screen; character select with all fighters unlocked in a test build; and F3 pressed in a fight, in the middle of a change of screens and in the pause menu.
 
-**Not checked:** a real graphics card, and Direct3D 12. The shaders are compiled for it, but all of the above ran in Vulkan.
+**Not checked:** a real graphics card. Through Direct3D 12 the packages' player has drawn a small program of our own, on GitHub's Windows machine, but not this game.
 
 ## For developers
 
