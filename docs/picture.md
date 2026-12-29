@@ -24,7 +24,7 @@ During play, **F1** changes the sharpness, **F2** the textures, **F3** the shape
 
 **Movies** stay as they are on the disc: 512 × 128 pixels in a cinema shape. They get as wide as the window, with bars above and below.
 
-Without a graphics driver (Vulkan or Direct3D 12) the player still starts. It then draws in software, at the console's resolution and in 4:3, whatever is chosen. That picture is [the console's, pixel for pixel](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured), as far as it could be measured.
+Without a graphics driver (Vulkan or Direct3D 12) the player still starts. It then draws in software, at the console's resolution and in 4:3, whatever is chosen. That picture is [the console's, pixel for pixel](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/docs/architecture.md#the-picture-measured), as far as it could be measured.
 
 On the command line of the launcher and of [`tools/build_play.py`](../tools/build_play.py), the same settings are `--widescreen`, `--res-scale 1|2|4|8`, `--plain-3d`, `--smooth-textures` and `--fullscreen` ([picture.py](../tools/picture.py)).
 
@@ -62,11 +62,12 @@ On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driv
 - **Exact corners.** Of 353,075 triangles of fighters, arena and shadows, in three arenas, all but 81 get their exact corners. Those 81 reach beyond the range of the engine's coordinates.
 - **Online,** two players with different settings but the same shape agree at 59 of 59 points, in 4:3 and in widescreen. Different shapes are refused.
 - **By eye:** every entry of the main menu, all nine arenas, the movies, the change between two screens, the pause menu, a lost match and its continue screen; character select with all fighters unlocked in a test build; and F3 pressed in a fight, in the middle of a change of screens and in the pause menu.
+- **On a graphics card,** in a Windows PC, through Direct3D 12: movies, menus, character select and two arenas, in 4:3 and in widescreen, from 1× to 8×. At 8× the game still ran at full speed ([more](handoff.md#on-a-real-windows-pc)).
 
-**Not checked:** a real graphics card. The Windows player has drawn the game through Vulkan, under Wine. Through Direct3D 12 it has only drawn a small program of our own, on GitHub's Windows machine.
+**Not checked:** Vulkan on a graphics card. Through Vulkan, the Linux player and, under Wine, the Windows player have drawn the game in software.
 
 ## For developers
 
-The addresses of the thirteen routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/presentation.md).
+The addresses of the thirteen routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/docs/presentation.md).
 
-Texture packs work too. The player takes `--dump-textures DIR` and `--texture-pack DIR` ([how](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#4-what-exists)), and F6 switches a pack on and off. The launcher has no field for one yet, and nobody has made one for this game.
+Texture packs work too. The player takes `--dump-textures DIR` and `--texture-pack DIR` ([how](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/docs/architecture.md#4-what-exists)), and F6 switches a pack on and off. The launcher has no field for one yet, and nobody has made one for this game.

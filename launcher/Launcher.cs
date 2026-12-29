@@ -542,8 +542,10 @@ namespace DiscLauncher {
         }
     }
 
+    // Windows Forms forgets a click when another window comes on top between press and release, such as the overlay
+    // of a program that controls the screen. The two controls below take it.
     sealed class MenuButton : Button {
-        bool hot, down, selected;
+        bool hot, down, selected, clicked;
         public bool Primary;
         public bool Selected {
             set { selected=value; Invalidate(); }
@@ -557,6 +559,16 @@ namespace DiscLauncher {
             MouseLeave += delegate { hot=down=false; Invalidate(); };
             MouseDown += delegate { down=true; Invalidate(); };
             MouseUp += delegate { down=false; Invalidate(); };
+        }
+        protected override void OnClick(EventArgs e) {
+            clicked=true;
+            base.OnClick(e);
+        }
+        protected override void OnMouseUp(MouseEventArgs e) {
+            bool pressed=down;
+            clicked=false;
+            base.OnMouseUp(e);
+            if (pressed && !clicked && e.Button==MouseButtons.Left && ClientRectangle.Contains(e.Location)) OnClick(e);
         }
         protected override void OnPaint(PaintEventArgs e) {
             bool active=Enabled && (selected || hot || down);
@@ -586,6 +598,21 @@ namespace DiscLauncher {
     }
 
     sealed class UpdateCheckBox : CheckBox {
+        bool pressed, clicked;
+        protected override void OnClick(EventArgs e) {
+            clicked=true;
+            base.OnClick(e);
+        }
+        protected override void OnMouseDown(MouseEventArgs e) {
+            pressed=e.Button==MouseButtons.Left;
+            clicked=false;
+            base.OnMouseDown(e);
+        }
+        protected override void OnMouseUp(MouseEventArgs e) {
+            base.OnMouseUp(e);
+            if (pressed && !clicked && e.Button==MouseButtons.Left && ClientRectangle.Contains(e.Location)) OnClick(e);
+            pressed=false;
+        }
         // Use the same DPI scale as the other controls, including off-screen renders.
         protected override void OnPaint(PaintEventArgs e) {
             var g=e.Graphics;
@@ -710,6 +737,7 @@ namespace DiscLauncher {
                 width=Math.Min(width,area.Width-S(10));
             }
             ClientSize=new Size(width,height);
+            CenterToScreen();                      // the calls above have already placed the window, in its first size
             AutoScrollMinSize=new Size(S(Art.W),S(Art.H));
             Point grab=Point.Empty;
             MouseDown+=delegate(object sender,MouseEventArgs e) {
@@ -761,7 +789,7 @@ namespace DiscLauncher {
                 if (o.State=="online") { SetRole(2); address.Text="relay.example:7847"; ShowPage(network); }
                 else if (o.State=="controls") ShowPage(help);
                 else if (o.State=="picture") ShowPage(look);
-                else if (o.State=="update") Offer("v0.4.1");
+                else if (o.State=="update") Offer("v0.4.2");
                 else if (o.State=="working") { SetBusy(true); Report("Compiling player (42 of 75)...",false); }
                 else if (o.State!="setup" && o.State!="ready") throw new ArgumentException("Invalid preview state.");
             }

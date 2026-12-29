@@ -30,6 +30,7 @@ MEDIA = (DISC, *(f"track{n:02d}.bin" for n in range(1, 18)))
 TARGETS = ("slus_00562",)
 PAGES = ("setup", "ready", "online", "controls", "picture", "update", "working")     # psyq-recomp/tests/check_package.py draws them
 MOVIE = "fmv-220"
+BUILD = 34_000_000                                                # bytes that setup needs beside its copy of the disc
 
 
 def player(target):
@@ -131,6 +132,16 @@ def controls(args):
     return options
 
 
+def picture_options(scale, widescreen):
+    """For the MCP adapter's graphics check: what this launcher shows, and at 1x the console's own picture."""
+    args = ["--res-scale", str(scale)]
+    if widescreen:
+        args.append("--widescreen")
+    if scale == 1:
+        args.append("--plain-3d")
+    return picture.player_options(parse_args(args))
+
+
 def play(directory, manifest, args):
     cmd = player_command(directory, manifest, TARGETS[0]) + picture.player_options(args) + controls(args)
     say("PLAYING")
@@ -217,9 +228,10 @@ def install(source, folder, manifest, version):
     current, old = folder / "game", folder / "previous"
     if old.exists() or (current.exists() and not (current / "ready.json").is_file()):
         raise RuntimeError(f"Please check the existing setup folders in {folder} before retrying.")
-    minimum = manifest["image"]["bytes"] + sum(track["bytes"] for track in manifest.get("audio", []))
-    if shutil.disk_usage(folder).free < minimum:
-        raise ValueError("Insufficient free space for the disc copy on the local application data drive.")
+    needed = manifest["image"]["bytes"] + sum(track["bytes"] for track in manifest.get("audio", [])) + BUILD
+    free = shutil.disk_usage(folder).free
+    if free < needed:
+        raise ValueError(f"Setup needs {needed // 10**6} MB of space on {folder.drive or folder} but only {free // 10**6} MB are free.")
     with tempfile.TemporaryDirectory(prefix="setup-", dir=folder) as staging:
         game = Path(staging) / "game"
         game.mkdir()

@@ -2,7 +2,7 @@
 
 ## With the launcher
 
-1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs, and the same screen on the **Picture** page: both 4:3 or both widescreen. One can run Windows and the other Linux. Different versions refuse to play each other.
+1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs, and the same screen on the **Picture** page: both 4:3 or both widescreen. One can run Windows and the other Linux. v0.4.0 and v0.4.1 also play each other. Earlier versions are refused.
 2. Choose **Online…**. For a direct match, choose **Direct host** on one PC and **Direct join** on the other. For a relay match, choose **Relay host** and **Relay join** with the same relay address and room code.
 3. Choose **Use connection**, then **Play**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
 
@@ -77,7 +77,7 @@ python3 -B tools/build_play.py \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
-- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
+- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
 - Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
 - Both peers must agree on expanded widescreen projection. If they do not, the guest reads “the host runs a different build, or only one of you plays in widescreen”, and no match begins. F3 is locked online. The rest of [the picture](picture.md), window scale and mute can differ.
 - While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).
@@ -99,7 +99,7 @@ Two independent `motk-headless` processes over `127.0.0.1` UDP, with `--disable-
 | Desyncs | **0** | **0** |
 | Final frame, both peers | `22def29ce96b1c85...` | `22def29ce96b1c85...` |
 
-The same match ended on `fd7f6824c482cb51...` with v0.3.1. Nothing in it has changed since but the picture, which the software renderer now draws [as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
+The same match ended on `fd7f6824c482cb51...` with v0.3.1. Nothing in it has changed since but the picture, which the software renderer now draws [as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/docs/architecture.md#the-picture-measured).
 
 ![Han Solo vs. Boba Fett Online Versus](screenshots/online-versus.png)
 
@@ -113,4 +113,4 @@ python3 -B tools/check_online.py \
 
 ## Windows against Linux
 
-The [two packages of v0.4.0](handoff.md#release-v040-for-windows-and-linux) were set up from the disc, the Windows one under Wine, and played the match above against each other, with the same simulated latency: Windows as host and Linux as host, each direct and through the relay. All four matches agreed in 59 of 59 state fingerprints and ended on the same frame, `22def29ce96b1c85...`.
+The [two packages of v0.4.0](handoff.md#release-v040-for-windows-and-linux) were set up from the disc, the Windows one under Wine, and played the match above against each other, with the same simulated latency: Windows as host and Linux as host, each direct and through the relay. All four matches agreed in 59 of 59 state fingerprints and ended on the same frame, `22def29ce96b1c85...`. With the [packages of v0.4.1](handoff.md#release-v041-for-windows-and-linux) they ended the same way, and so did all eight between a v0.4.1 and a v0.4.0.
