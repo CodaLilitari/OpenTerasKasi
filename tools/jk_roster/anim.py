@@ -394,6 +394,7 @@ _JK_INDEX = {"k_hip": 2, "k_lcalf": 3, "k_lfoot": 4, "k_lforearm": 5, "k_lhand":
 # Joint -> parent joint in the game's skeleton (0x1007, the waist, never turns here).
 TK_PARENT = {0: -1, 1: 0, 2: 1, 3: 2, 4: 0, 5: 4, 6: 5, 7: 0, 8: 7, 9: 8, 10: 9, 11: 8, 12: 11, 13: 12, 14: 8, 15: 14, 16: 15}
 UPPER_BODY = frozenset({7, 8, 9, 10, 11, 12, 13, 14, 15, 16})
+WEAPON = 0x11                       # hangs on a hand
 
 
 def _jk_turn(pitch: float, yaw: float, roll: float) -> Mat3:
@@ -465,10 +466,21 @@ def pose_frame(pose: Pose, scale: float, before: Frame | None = None, joints: in
     return Frame((side, ahead, up), turns, [STAY] * joints)
 
 
+def turned_in_hand(key: Key, frame: float, node: str, hand: str) -> Mat3 | None:
+    """How a lightsaber turns in the hand that holds it: a part of its own in the bosses' models. None if it does not."""
+    found = key.at(node, frame)
+    if not found:
+        return None
+    arm = _arm_tpose_matrix(_JK_INDEX[hand])            # from the hand in Jedi Knight's axes to the game's
+    return _mul(arm, _mul(_jk_turn(*found[1]), _transpose(arm)))
+
+
 def key_movement(key: Key, scale: float, fps: float = 30.0, start: float = 0.0, end: float | None = None,
-                 joints: int = 20, rest_hip: Vec3 = REST_HIP, barrel: Vec3 | None = None) -> Movement:
+                 joints: int = 20, rest_hip: Vec3 = REST_HIP, barrel: Vec3 | None = None,
+                 saber: tuple[str, str] | None = None) -> Movement:
     """A whole .key file at the game's speed. `scale`: the game's units in a metre; `rest_hip`: where the hip of the
-    model it was made for is; `barrel`: how a gun lies in the hand (joint 0x0D), to point it where Jedi Knight does."""
+    model it was made for is; `barrel`: how a gun lies in the hand (joint 0x0D), to point it where Jedi Knight does;
+    `saber`: the lightsaber's node and the hand's, for the bosses, who turn theirs in the hand."""
     last = key.frames - 1 if end is None else end
     count = max(1, round((last - start) * fps / key.fps)) + 1
     out: Movement = []
@@ -477,7 +489,11 @@ def key_movement(key: Key, scale: float, fps: float = 30.0, start: float = 0.0, 
         pose = key_pose(key, frame, rest_hip)
         if barrel is not None:
             pose.world[0x0D] = _mul(turn_onto(_apply(pose.world[0x0D], barrel), pose.gun), pose.world[0x0D])
-        out.append(pose_frame(pose, scale, out[-1] if out else None, joints))
+        before = out[-1] if out else None
+        out.append(pose_frame(pose, scale, before, joints))
+        turn = turned_in_hand(key, frame, *saber) if saber else None
+        if turn:
+            out[-1].turns[WEAPON] = matrix_turn(turn, before.turns[WEAPON] if before else None)
     return out
 
 
@@ -610,14 +626,18 @@ class Body:
 
     def ahead(self, frame: Frame, joint: int) -> float:
         """How far a joint is in front of the place where the fighter stands."""
-        pose = movement_pose(frame, 1.0)
+        world = movement_pose(frame, 1.0).world
+
+        def turned(part: int) -> Mat3:
+            if part not in world:                       # what hangs on the hand turns with it, and on its own
+                own = turn_matrix(frame.turns[part]) if part < len(frame.turns) else turn_matrix((0, 0, 0))
+                world[part] = _mul(turned(self.parents[part]), own)
+            return world[part]
+
         out = float(frame.root[1])
         while self.parents[joint] >= 0:
             parent = self.parents[joint]
-            turned = parent
-            while turned not in pose.world:             # what hangs on the hand turns with it
-                turned = self.parents[turned]
-            out += _apply(pose.world[turned], self.places[joint])[2]
+            out += _apply(turned(parent), self.places[joint])[2]
             joint = parent
         return out
 
@@ -638,6 +658,19 @@ def mirror(movement: Movement) -> Movement:
                 marks[joint] = frame.marks[other]
         frame.turns = [tuple(_signed(v, 12) for v in turn) for turn in turns]  # type: ignore[misc]
         frame.marks = marks
+    return movement
+
+
+def face(movement: Movement, degrees: float) -> Movement:
+    """Turn the whole fighter to his left while he does it, for a blow that would go past the opponent."""
+    angle = math.radians(degrees)
+    c, s = math.cos(angle), math.sin(angle)
+    about_up: Mat3 = ((c, 0.0, s), (0.0, 1.0, 0.0), (-s, 0.0, c))
+    before: Angles | None = None
+    for frame in movement:
+        side, ahead, up = frame.root
+        frame.root = (round(c * side + s * ahead), round(c * ahead - s * side), up)
+        before = frame.turns[0] = matrix_turn(_mul(about_up, turn_matrix(frame.turns[0])), before or frame.turns[0])
     return movement
 
 

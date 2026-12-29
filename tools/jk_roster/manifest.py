@@ -1,9 +1,9 @@
-"""Canonical 30-fighter deduplicated stock JKDF2 & MotS MP roster manifest.
+"""The roster: 34 fighters from Jedi Knight: Dark Forces II and Mysteries of the Sith.
 
-Excludes all characters/species already present in Star Wars: Masters of Teras Kasi
-(Luke Skywalker, Darth Vader, Mara Jade / Dark Mara, Boba Fett / Jodo Kast,
-Stormtrooper, Tusken Raider / Hoar) and CTF team color variants, yielding 30 unique
-fighters (19 JKDF2 + 11 MotS-exclusive).
+The multiplayer characters of both games, without those that Star Wars: Masters of Teras Kasi has itself (Luke
+Skywalker, Darth Vader, Mara Jade / Dark Mara, Boba Fett / Jodo Kast, Stormtrooper, Tusken Raider / Hoar) and
+without the team colors: 19 from JKDF2 and 11 more from MotS. Then Boc, Gorc, Pic and Maw, whom JKDF2 has in its
+campaign only.
 
 Zero copyrighted game bytes live here — only identifiers, moveset/color metadata,
 and relative member paths inside the user's own local JKDF2 / MotS archives.
@@ -382,7 +382,7 @@ _VOICE_REBEL_3: dict[int, list[str]] = {
 
 ROSTER_SPECS: list[FighterSpec] = [
     # -----------------------------------------------------------------------
-    # JKDF2 (19 fighters — present in both JKDF2 Res2.gob and MotS JKMRES.GOO)
+    # JKDF2: 19 whose models are in both JKDF2's Res2.gob and MotS's JKMRES.GOO, and four Dark Jedi of its campaign
     # -----------------------------------------------------------------------
     FighterSpec(
         id="kyle_katarn",

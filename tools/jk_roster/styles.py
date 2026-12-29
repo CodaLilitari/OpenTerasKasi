@@ -78,6 +78,8 @@ class Style:
         self.guard: anim.Movement | None = None         # his stance, one picture
         saber = SABERS.get(spec.saber)
         self.left = bool(saber and saber.left)
+        node = saber.hilts[0][2] if saber else ""
+        self.own_saber = (node, "k_lhand" if self.left else "k_rhand") if node else None
         if saber and saber.second:
             self.m.library.widen(SECOND_BLADE[-1] + 1)
         if spec.own_body or self.left:
@@ -90,7 +92,7 @@ class Style:
         """Bring the game's animations to a body that is not the template's: short legs, or a weapon on the left."""
         stretch = STRETCH.get(self.spec.template, 1.0)
         places = {bone & 0xFFF: tuple(float(c) for c in rig.bone_pos[bone]) for bone in (0x1000 + j for j in range(7))}
-        x0, y0, z0, x1, _, z1 = rig.bone_bboxes[0x1003]
+        x0, x1, y0, _, z0, z1 = rig.bone_bboxes[0x1003]
         sole = [(x, float(y0), z) for x in (float(x0), float(x1)) for z in (float(z0), float(z1))]
         other = anim.Body({0: -1, 1: 0, 2: 1, 3: 2, 4: 0, 5: 4, 6: 5}, places, {3: sole, 6: sole}, stretch)  # type: ignore[arg-type]
 
@@ -122,7 +124,7 @@ class Style:
             start, end = 0.0, None
         last = key.frames - 1 if end is None else end
         frames = self.body.ground(anim.key_movement(key, UNITS, 30.0 / pace, start, last, self.m.library.joints,
-                                                    barrel=self.barrel))
+                                                    barrel=self.barrel, saber=self.own_saber))
         if legs:
             fighter, index = self.m._donor(legs)
             frames = anim.layer(frames, fighter.library.movement(get_field(fighter.moves[index], "sequence")), 0.2)
@@ -166,15 +168,18 @@ class Style:
     def blow(self, slot: int | str | None, names: str, damage: int, level: int = 2, reaction: int = -1, part: int | None = None,
              pace: float = 1.0, push: int = 48, hit: tuple[int, int] | None = None, free: int | None = None, start: float = 0.0,
              end: float | None = None, joints: tuple[int, ...] = BLADE, like: str = "ls:overhead_saber", trail: bool | None = None,
-             air: tuple[int, int, int] | None = None, legs: str = "", **values: int) -> int:
+             air: tuple[int, int, int] | None = None, legs: str = "", turn: float = 0.0, **values: int) -> int:
         """A blow with an animation of Jedi Knight's. The .key says when it strikes; `part` takes one blow out of several.
 
-        level 1 low, 2 mid, 3 high, 4 from above; `air` leaves the ground from one frame to another, so high.
+        level 1 low, 2 mid, 3 high, 4 from above; `air` leaves the ground from one frame to another, so high; `turn` is
+        how many degrees he has to face to his left for it to go where the opponent is.
         """
         act = self.read(names, pace, start, end, legs)
         movement, cuts = act.frames, act.cuts
         if not act.own:
-            hit = None
+            hit, turn = None, 0.0
+        if turn:
+            anim.face(movement, turn)
         if part is not None and len(cuts) > 1:
             first = 0 if part == 0 else act.halves[part - 1]
             last = len(movement) - 1 if part >= len(cuts) - 1 else act.halves[part]
@@ -317,6 +322,14 @@ class Style:
         given = dict(speed=-1, slowing=0, blend=4, push=0, cancel=len(movement) - 1 - free)
         return self._place(slot, names.split("|")[0], movement, like, shot, {**given, **values})
 
+    def sends(self, move: int | str, shot: str, at: int, joint: int = HAND) -> None:
+        """One of the game's moves sends something of ours out at frame `at`."""
+        index = self.m.base.find(move)
+        movement = self.m.library.movement(get_field(self.m.moves[index].entry, "sequence"))
+        anim.mark(movement, (joint,), at, at, 8)
+        self.m.change(index, sequence=self.m.library.add(movement))
+        self.m.fires(index, shot)
+
     def power(self, keys: str, what: str, names: str, name: str, shot: Shot, odds: int = 35, where: int = ANY, **values) -> int:
         """A Force power: a command with the weapon and without."""
         self.shot(name, shot)
@@ -378,14 +391,15 @@ class Style:
                                for steps in lists]
 
     # -- done -----------------------------------------------------------------------------------------------
-    def built(self) -> Built:
+    def built(self, voices: bool = True) -> Built:
         self.m.shots = list(self.shots)
         self.m.follow_buttons()
         if self.weapon or self.spec.saber:
             self.m.armed_only()
         arms = write_arms(self.shots, self.pictures, self.sounds.number)
-        for slot, names in self.spec.voice_clips.items():
-            self.sounds.instead(slot, names)
+        if voices:
+            for slot, names in self.spec.voice_clips.items():
+                self.sounds.instead(slot, names)
         chains = self.m.chains(bool(self.weapon or self.spec.saber) or self.spec.template == "al")
         if chains:
             self.tell(" or ".join(f"~{keys}" for keys in chains), "the long chain; two that stand together come quickly")
@@ -393,7 +407,7 @@ class Style:
 
 
 def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter], weapon: Weapon | None,
-                model: bytes, rig: TemplateRig) -> Built | None:
+                model: bytes, rig: TemplateRig, voices: bool = True) -> Built | None:
     from .fighters import STYLES
 
     make = STYLES.get(spec.id)
@@ -401,7 +415,7 @@ def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str],
         return None
     style = Style(spec, assets, fighters, weapon, model, rig)
     make(style)
-    built = style.built()
+    built = style.built(voices)
     built.about = (make.__doc__ or "").strip()
     return built
 

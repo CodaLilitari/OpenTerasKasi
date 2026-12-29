@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from import_jk_roster import format_roster_tsv  # noqa: E402
+from jk_roster import bmd  # noqa: E402
 from jk_roster.bmd import (  # noqa: E402
     BODY_TREE_CHILDREN,
     build_fighter_bmds,
@@ -387,6 +388,21 @@ class TestJkBmd(unittest.TestCase):
         self.assertEqual(lines[0], "# OTK-ROSTER v1")
         self.assertEqual(lines[1], "id\tname\tgroup\ttemplate\tambient_rgb\tsaber_rgb\tflags")
         self.assertEqual(lines[2], "test_jedi\tTEST JEDI\tJKDF2\tls\t181820\tFFE028\t0x05")
+
+    def test_a_long_shadow_is_made_of_short_boxes(self) -> None:
+        for size, halved in (((400, 900, 300), ()), ((1200, 300, 400), (0,)), ((1300, 380, 1200), (0, 2)), ((1500, 2400, 1600), (1, 2))):
+            boxes = 2 ** len(halved)
+            points = [(x, y, z) for x in (0, size[0]) for y in (-size[1], 0) for z in (50, 50 + size[2])]
+            verts, normals, (group,) = bmd._build_shadow_box_mesh(points)
+            self.assertEqual((len(verts) % 3, len(normals)), (0, len(verts)))
+            self.assertEqual((group.num_polys, group.num_indices, len(group.corners)), (6 * boxes, 24 * boxes, 24 * boxes))
+            used = [verts[i] for i, _, _ in group.corners]
+            for axis in range(3):
+                self.assertEqual((min(v[axis] for v in used), max(v[axis] for v in used)),
+                                 (min(p[axis] for p in points), max(p[axis] for p in points)))
+            longest = max(max(v[axis] for v in used[i:i + 4]) - min(v[axis] for v in used[i:i + 4])
+                          for i in range(0, len(used), 4) for axis in range(3))
+            self.assertEqual(longest, max(size[axis] / 2 if axis in halved else size[axis] for axis in range(3)))
 
     def test_validate_bmd_rejects_oversize_and_tpage1_v_overflow(self) -> None:
         # Oversized payload rejected

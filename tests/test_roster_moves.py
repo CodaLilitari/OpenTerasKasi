@@ -88,6 +88,23 @@ class TestAnimations(unittest.TestCase):
         self.assertEqual((up[0], up[5], up[10]), (0, 1000, 0))
         self.assertEqual(up, up[::-1])
 
+    def test_a_fighter_faces_another_way(self) -> None:
+        moving = [Frame((0, 1000, 50), [(0, 0, 0)] * 20, [STAY] * 20) for _ in range(3)]
+        turned = anim.face(moving, 90)                  # to his left, which is +x
+        self.assertEqual([f.root for f in turned], [(1000, 0, 50)] * 3)
+        ahead = anim._apply(anim.turn_matrix(turned[2].turns[0]), (0.0, 0.0, 1.0))
+        for value, wanted in zip(ahead, (1, 0, 0)):
+            self.assertAlmostEqual(value, wanted, places=2)
+
+    def test_a_lightsaber_turns_in_the_hand(self) -> None:
+        text = "\n".join(("SECTION: HEADER", "FRAMES 2", "FPS 15.0", "SECTION: KEYFRAME NODES", "NODES 1", "NODE 0", "MESH NAME saber",
+                          "ENTRIES 1", "0: 0 0x3 0.0 0.0 0.0 0.0 180.0 0.0", " 0.0 0.0 0.0 0.0 0.0 0.0", "END"))
+        key = anim.parse_key(text.encode())
+        for saber, blade in ((None, 1), (("saber", "k_rhand"), -1), (("saber", "k_lhand"), -1), (("other", "k_rhand"), 1)):
+            frame = anim.key_movement(key, 1000.0, saber=saber)[0]
+            ahead = anim._apply(anim.turn_matrix(frame.turns[anim.WEAPON]), (0.0, 0.0, 1.0))
+            self.assertAlmostEqual(ahead[2], blade, places=2)
+
     def test_jedi_knights_key_file(self) -> None:
         text = """SECTION: HEADER
 FLAGS 0x0

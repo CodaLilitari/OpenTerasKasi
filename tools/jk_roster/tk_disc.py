@@ -109,7 +109,7 @@ class TemplateRig:
     wsf_id: int
     bone_pos: dict[int, tuple[int, int, int]]
     bone_world: dict[int, tuple[int, int, int]]
-    bone_bboxes: dict[int, tuple[int, int, int, int, int, int]]
+    bone_bboxes: dict[int, tuple[int, int, int, int, int, int]]     # x from and to, y, z
     attachments: dict[int, list[ParsedBmdNode]]
     weapon_tiles: dict[tuple[int, int], TemplateWeaponTile]
     wsf_voice_budget: int

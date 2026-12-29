@@ -5,18 +5,21 @@ import io
 import struct
 import unittest
 import wave
+from types import SimpleNamespace
 
 import numpy as np
 
-import made_up_fighter  # noqa: F401  (puts the importer on the path)
+import made_up_fighter  # it also puts the importer on the path
 
+from jk_roster import anim
 from jk_roster.arms import _ORDER, PAGE, SHEET, WAYS, Pictures, Shot, bolt_picture, glow_picture, spark_picture, write_arms
 from jk_roster.fighters import STYLES
 from jk_roster.manifest import ROSTER_SPECS, select_roster
 from jk_roster.movelist import as_page, as_text, spelled
 from jk_roster.sabers import SABERS
 from jk_roster.sounds import OWN, Sounds
-from jk_roster.styles import Built
+from jk_roster.styles import Built, Style
+from jk_roster.tk_disc import ParsedBmdNode, _merge_bbox
 from jk_roster.weapons import CHARGE, FLASH, THERMAL, WEAPONS
 
 
@@ -133,6 +136,40 @@ class TestSounds(unittest.TestCase):
         self.assertEqual(rows[1][4] + rows[1][2] * 2, size)
         samples = np.frombuffer(data, "<i2", rows[0][2], rows[0][4])
         self.assertAlmostEqual(int(np.abs(samples).max()) / 32767, 0.89, places=2)
+
+
+def legs(hips: int, thigh: int, shin: int, sole: int) -> ParsedBmdNode:
+    """A model that has nothing but hips and legs."""
+    foot = [(x, y, z) for x in (-90, 110) for y in (-sole, 80) for z in (-120, 360)]
+
+    def node(number: int, place: tuple[int, int, int], verts: list, *children: ParsedBmdNode) -> ParsedBmdNode:
+        return ParsedBmdNode(0x1000 + number, place, 0, 0, 0, 0, verts, [], [], list(children))
+
+    return node(0, (0, hips, 0), [], *(
+        node(first, (side, 0, 0), [], node(first + 1, (0, -thigh, 30), [], node(first + 2, (0, -shin, -100), foot)))
+        for first, side in ((1, -140), (4, 140))))
+
+
+class TestBodies(unittest.TestCase):
+    def test_a_boss_stands_as_high_as_the_one_he_is_built_on(self) -> None:
+        his, games = legs(1055, 400, 435, 220), legs(1720, 730, 720, 270)
+        rig = SimpleNamespace(bone_pos={}, bone_bboxes={0x1003: _merge_bbox(None, games.children[0].children[0].children[0].verts)})
+
+        def note(node: ParsedBmdNode) -> None:
+            rig.bone_pos[node.id] = node.pos
+            for child in node.children:
+                note(child)
+
+        note(games)
+        style = object.__new__(Style)
+        style.spec, style.left = SimpleNamespace(template="dv", own_body=True), False
+        style.body, style.m = anim.Body.of(his), SimpleNamespace(library=made_up_fighter.library(), fit=None)
+        game = anim.Body.of(games)
+        before = [[game.lowest(frame) + frame.root[2] for frame in style.m.library.movement(i)] for i in range(3)]
+        style._refit(rig)
+        for i, heights in enumerate(before):
+            for frame, height in zip(style.m.library.movement(i), heights):
+                self.assertAlmostEqual(style.body.lowest(frame) + frame.root[2], height * 1055 / 1720, delta=8)
 
 
 class TestMoveList(unittest.TestCase):

@@ -1130,13 +1130,17 @@ def _split_part_into_mesh_chunks(
     return chunks
 
 
+SHADOW_BOX_MAX = 1000              # the game sorts a shadow's quad by its farthest corner: a longer one ends up under the floor
+
+
 def _build_shadow_box_mesh(
     pts: Sequence[tuple[int, int, int]],
     axes: tuple[tuple[float, float, float], ...] | None = None,
 ) -> tuple[list[tuple[int, int, int]], list[int], list[ParsedPolyGroup]]:
-    """Build a 9-vertex (8 AABB corners + 1 pad), 6-quad shadow prism (flags=0x1C00).
+    """Build a shadow prism from the points' extents: 8 corners and 6 quads (flags=0x1C00).
 
     With `axes` (a turn, its columns the box's own directions) the box lies along them and not along the bone's.
+    One that is too long is made of two or four, side by side.
     """
     if axes is not None and pts:
         own = [tuple(round(sum(axes[k][i] * p[k] for k in range(3))) for i in range(3)) for p in pts]
@@ -1145,37 +1149,16 @@ def _build_shadow_box_mesh(
                 norms, groups)
     if not pts:
         return [], [], []
-    xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
-    zs = [p[2] for p in pts]
-    x0, x1 = min(xs), max(xs)
-    y0, y1 = min(ys), max(ys)
-    z0, z1 = min(zs), max(zs)
-    # Prevent degenerate 0-thickness box
-    if x0 == x1:
-        x0 -= 8
-        x1 += 8
-    if y0 == y1:
-        y0 -= 8
-        y1 += 8
-    if z0 == z1:
-        z0 -= 8
-        z1 += 8
-
-    # 8 AABB corners + 1 pad vertex (nv = 9, multiple of 3)
-    verts = [
-        (x0, y0, z0),  # 0: -X -Y -Z
-        (x1, y0, z0),  # 1: +X -Y -Z
-        (x0, y1, z0),  # 2: -X +Y -Z
-        (x1, y1, z0),  # 3: +X +Y -Z
-        (x0, y0, z1),  # 4: -X -Y +Z
-        (x1, y0, z1),  # 5: +X -Y +Z
-        (x0, y1, z1),  # 6: -X +Y +Z
-        (x1, y1, z1),  # 7: +X +Y +Z
-        (0, 0, 0),     # 8: pad
-    ]
-    dummy_n = pack_bmd_normal(0.0, 1.0, 0.0)
-    norms = [dummy_n] * 9
+    ends = []
+    for i in range(3):
+        low, high = min(p[i] for p in pts), max(p[i] for p in pts)
+        ends.append((low, high) if low != high else (low - 8, high + 8))    # no box without thickness
+    halved = [i for i in sorted(range(3), key=lambda i: ends[i][0] - ends[i][1]) if ends[i][1] - ends[i][0] > SHADOW_BOX_MAX][:2]
+    boxes = [ends]
+    for i in halved:
+        middle = (ends[i][0] + ends[i][1]) // 2
+        boxes = [[half if k == i else box[k] for k in range(3)] for box in boxes
+                 for half in ((ends[i][0], middle), (middle, ends[i][1]))]
 
     # 6 quads in PSX Z-strip order (TL, TR, BL, BR) with outward facing (v1-v0)x(v2-v0) . n < 0
     quads = (
@@ -1186,12 +1169,14 @@ def _build_shadow_box_mesh(
         (2, 3, 6, 7),  # +Y top:    (3-2)=(+X), (6-2)=(+Z) -> (+X)x(+Z) = -Y (opposite +Y)
         (4, 5, 0, 1),  # -Y bottom: (5-4)=(+X), (0-4)=(-Z) -> (+X)x(-Z) = +Y (opposite -Y)
     )
-    corners: list[tuple[int, int, int]] = []
-    for q in quads:
-        for vi in q:
-            corners.append((vi, 0, 0))
-    group = ParsedPolyGroup(flags=0x1C00, num_polys=6, num_indices=24, corners=corners)
-    return verts, norms, [group]
+    verts, corners = [], []
+    for x, y, z in boxes:
+        first = len(verts)
+        verts += [(x[k & 1], y[k >> 1 & 1], z[k >> 2]) for k in range(8)]
+        corners += [(first + k, 0, 0) for quad in quads for k in quad]
+    verts += [(0, 0, 0)] * (-len(verts) % 3)                                # the game takes them by threes
+    group = ParsedPolyGroup(flags=0x1C00, num_polys=len(corners) // 4, num_indices=len(corners), corners=corners)
+    return verts, [pack_bmd_normal(0.0, 1.0, 0.0)] * len(verts), [group]
 
 
 def serialize_bmd(

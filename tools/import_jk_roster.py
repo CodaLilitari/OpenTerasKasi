@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Import stock Jedi Knight: Dark Forces II and Mysteries of the Sith multiplayer
-models into an external OpenTerasKasi optional fighter roster pack (`OTK-ROSTER v1`).
+"""Turn characters of Jedi Knight: Dark Forces II and Mysteries of the Sith into an
+external OpenTerasKasi optional fighter roster pack (`OTK-ROSTER v1`).
 
 Clean-room converter: reads the user's own local retail Teras Kasi Track 01 disc
-image (for template skeletons, transplantable weapon subtrees, and WSF voice
-budgets) plus the user's own JKDF2 and/or MotS game archives, and writes an
-external pack directory suitable for:
+image (for template skeletons, weapon subtrees, WSF voice budgets and the nine
+fighters' moves and animations) plus the user's own JKDF2 and/or MotS game
+archives, and writes an external pack directory suitable for:
 
     build/motk-play --disc <tk.cue> --option roster=<out-dir> --texture-pack <out-dir>/textures
 
@@ -122,7 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-voices",
         action="store_true",
-        help="Skip encoding voice.bin (fighters inherit retail template voices)",
+        help="Leave Jedi Knight's voices out (fighters keep the voice of the one they are built on)",
     )
     parser.add_argument(
         "--no-texture-pack",
@@ -229,7 +229,7 @@ def run_import(args: argparse.Namespace) -> int:
                 voice_bytes = build_owsf_voice_bin(assets, spec, rig.wsf_voice_budget)
             has_voice = len(voice_bytes) > 0
 
-            style = build_style(spec, assets, fighters, weapon, built.model_bmd, rig)
+            style = build_style(spec, assets, fighters, weapon, built.model_bmd, rig, not args.no_voices)
             if style is not None:
                 move_list.append((spec, style, weapon.id if weapon else ""))
 
