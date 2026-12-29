@@ -278,6 +278,23 @@ def matrix_turn(m: Mat3, near: Angles | None = None) -> Angles:
     return min(steps, key=lambda s: sum(abs(_signed(s[i] - near[i], 12)) for i in range(3)))  # type: ignore
 
 
+def turn_onto(a: Vec3, b: Vec3) -> Mat3:
+    """The shortest turn that brings direction `a` to `b`."""
+    def unit(v: Vec3) -> Vec3:
+        length = math.sqrt(sum(c * c for c in v)) or 1.0
+        return (v[0] / length, v[1] / length, v[2] / length)
+
+    a, b = unit(a), unit(b)
+    c = sum(p * q for p, q in zip(a, b))
+    if c < -0.9999:
+        return _IDENTITY                                # straight back: nothing to choose from
+    v = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    k = 1.0 / (1.0 + c)
+    return ((c + k * v[0] * v[0], k * v[0] * v[1] - v[2], k * v[0] * v[2] + v[1]),
+            (k * v[0] * v[1] + v[2], c + k * v[1] * v[1], k * v[1] * v[2] - v[0]),
+            (k * v[0] * v[2] - v[1], k * v[1] * v[2] + v[0], c + k * v[2] * v[2]))
+
+
 # ---- Jedi Knight's .key files --------------------------------------------------------------------
 @dataclass(frozen=True)
 class KeyEntry:
@@ -403,6 +420,7 @@ class Pose:
 
     world: dict[int, Mat3]
     pelvis: Vec3                    # metres
+    gun: Vec3 = (0.0, 0.0, 1.0)     # where a gun in Jedi Knight's hand points
 
 
 REST_HIP: Vec3 = (0.0, 0.0013, -0.0178)              # k_hip in all of the stock player models
@@ -429,7 +447,7 @@ def key_pose(key: Key, frame: float, rest_hip: Vec3 = REST_HIP) -> Pose:
     world[7] = world[0]
     rest = jk_to_tk(*rest_hip)
     pelvis = tuple(places["k_hip"][i] - rest[i] * JKU_TO_METERS for i in range(3))
-    return Pose(world, pelvis)  # type: ignore[arg-type]
+    return Pose(world, pelvis, _apply(turns["k_rhand"], (0.0, -1.0, 0.0)))  # type: ignore[arg-type]
 
 
 def movement_pose(frame: Frame, scale: float) -> Pose:
@@ -457,15 +475,18 @@ def pose_frame(pose: Pose, scale: float, before: Frame | None = None, joints: in
 
 
 def key_movement(key: Key, scale: float, fps: float = 30.0, start: float = 0.0, end: float | None = None,
-                 joints: int = 20, rest_hip: Vec3 = REST_HIP) -> Movement:
+                 joints: int = 20, rest_hip: Vec3 = REST_HIP, barrel: Vec3 | None = None) -> Movement:
     """A whole .key file at the game's speed. `scale`: the game's units in a metre; `rest_hip`: where the hip of the
-    model it was made for is."""
+    model it was made for is; `barrel`: how a gun lies in the hand (joint 0x0D), to point it where Jedi Knight does."""
     last = key.frames - 1 if end is None else end
     count = max(1, round((last - start) * fps / key.fps)) + 1
     out: Movement = []
     for i in range(count):
         frame = start + (last - start) * i / max(1, count - 1)
-        out.append(pose_frame(key_pose(key, frame, rest_hip), scale, out[-1] if out else None, joints))
+        pose = key_pose(key, frame, rest_hip)
+        if barrel is not None:
+            pose.world[0x0D] = _mul(turn_onto(_apply(pose.world[0x0D], barrel), pose.gun), pose.world[0x0D])
+        out.append(pose_frame(pose, scale, out[-1] if out else None, joints))
     return out
 
 
@@ -473,6 +494,8 @@ def mark(movement: Movement, joints: Iterable[int], first: int, last: int, bits:
     """Set marks on joints from frame `first` to `last`: 2 strikes, 4 draws the blade's trail, 8 is "now"."""
     count = len(movement)
     for joint in joints:
+        if joint >= len(movement[0].marks):             # Han's animations have none for the end of a blade
+            continue
         running = 0
         values = []
         for frame in movement:                          # what each frame has, spelled out
@@ -529,38 +552,40 @@ def join(*movements: Movement, ease: int = 0) -> Movement:
 
 
 @dataclass
-class Legs:
-    """The legs of a finished model, to put the feet of a movement on the ground."""
+class Body:
+    """The joints of a finished model, to put a movement's feet on the ground and to see how far a blow goes."""
 
-    places: dict[int, Vec3]             # joints 1 to 6 on their parents, 0 the hips over the ground
+    parents: dict[int, int]
+    places: dict[int, Vec3]             # on their parents; the hips' own is their height over the ground
     soles: dict[int, list[Vec3]]        # what is lowest of the feet, joints 3 and 6
     stretch: float = 1.0                # the game multiplies a frame's height by this
 
     @classmethod
-    def of(cls, root, stretch: float = 1.0) -> "Legs":
+    def of(cls, root, stretch: float = 1.0) -> "Body":
         """From a model as tk_disc.parse_bmd_bytes reads it."""
+        parents: dict[int, int] = {}
         places: dict[int, Vec3] = {}
         soles: dict[int, list[Vec3]] = {3: [], 6: []}
 
-        def walk(node, foot: int, at: Vec3) -> None:
+        def walk(node, above: int, at: Vec3) -> None:
             if node.id & 0x1000 and not node.id & 0x2000:
                 joint = node.id & 0xFFF
-                places[joint] = tuple(float(c) for c in node.pos)  # type: ignore[assignment]
-                foot, at = (joint, (0.0, 0.0, 0.0)) if joint in soles else (0, at)
-            elif foot:
+                parents[joint], places[joint] = above, tuple(float(c) for c in node.pos)  # type: ignore[assignment]
+                above, at = joint, (0.0, 0.0, 0.0)
+            else:
                 at = tuple(a + b for a, b in zip(at, node.pos))  # type: ignore[assignment]
-            if foot:
-                soles[foot] += [tuple(a + b for a, b in zip(at, v)) for v in node.verts]  # type: ignore[misc]
+            if above in soles:
+                soles[above] += [tuple(a + b for a, b in zip(at, v)) for v in node.verts]  # type: ignore[misc]
             for child in node.children:
-                walk(child, foot, at)
+                walk(child, above, at)
 
-        walk(root, 0, (0.0, 0.0, 0.0))
+        walk(root, -1, (0.0, 0.0, 0.0))
         for foot, points in soles.items():
             if not points:
-                points.append((0.0, -places[0][1] - places[foot - 2][1] - places[foot - 1][1] - places[foot][1], 0.0))
+                points.append((0.0, -places[0][1] - sum(places[foot - i][1] for i in range(3)), 0.0))
             bottom = min(p[1] for p in points)
             soles[foot] = [p for p in points if p[1] < bottom + 90.0]
-        return cls({j: places[j] for j in range(7)}, soles, stretch)
+        return cls(parents, places, soles, stretch)
 
     def lowest(self, frame: Frame) -> float:
         """How high the lower sole is with the hips at their rest height."""
@@ -579,6 +604,19 @@ class Legs:
         for frame in movement:
             frame.root = (frame.root[0], frame.root[1], round(-self.lowest(frame) / self.stretch))
         return movement
+
+    def ahead(self, frame: Frame, joint: int) -> float:
+        """How far a joint is in front of the place where the fighter stands."""
+        pose = movement_pose(frame, 1.0)
+        out = float(frame.root[1])
+        while self.parents[joint] >= 0:
+            parent = self.parents[joint]
+            turned = parent
+            while turned not in pose.world:             # what hangs on the hand turns with it
+                turned = self.parents[turned]
+            out += _apply(pose.world[turned], self.places[joint])[2]
+            joint = parent
+        return out
 
 
 def leap(movement: Movement, first: int, last: int, height: float) -> Movement:

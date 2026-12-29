@@ -1,9 +1,9 @@
-"""How the roster's fighters fight.
+"""Putting a roster fighter's moveset together: the machinery. The thirty fighters are in fighters.py.
 
-Each starts from one of the nine programs of Teräs Käsi and gets a moveset of his own: moves of the other eight,
-animations of Jedi Knight's, and the weapons and Force powers that he has in the two games. Who carries what
-follows the computer's characters there (the `weapon=` of their templates, the bosses' scripts) and MotS's
-multiplayer personalities.
+Each starts from one of the nine programs of Teräs Käsi and gets moves of his own: animations of Jedi Knight's and
+Mysteries of the Sith's, moves of the other eight fighters, and the weapons and Force powers that he has there.
+Moves are mostly changed in place: the number stays, and with it the buttons, the commands and what the computer
+does with it.
 """
 from __future__ import annotations
 
@@ -11,15 +11,41 @@ from dataclasses import dataclass
 from typing import Callable
 
 from . import anim
-from .arms import AGAIN, BOTH_HANDS, HAND, NO_FLASH, OTHER_HAND, Pictures, Shot, doubled, light, write_arms
-from .moves import Fighter, MoveSet, Step
+from .arms import HAND, Pictures, Shot, write_arms
+from .moves import AFTER_MOVE, ARMED, START, Command, Fighter, MoveSet, Step, get_field
 from .sith import SithAssets
 from .sounds import Sounds
+from .tk_disc import parse_bmd_bytes
 from .types import FighterSpec
-from .weapons import Weapon
+from .weapons import HOLDS, Weapon
 
 UNITS = 1720.0 / 1.022              # a metre of Jedi Knight's on the skeletons (bmd.py scales the bodies to it)
-WEAPON_JOINTS, HAND_JOINTS, FOOT_JOINTS = (0x11, 0x12, 0x13, 0x14), (0x0C, 0x0D), (0x02, 0x03)
+BLADE, RIGHT_HAND, LEFT_HAND = (0x11, 0x12, 0x13, 0x14), (0x0C, 0x0D), (0x0F, 0x10)
+RIGHT_FOOT, LEFT_FOOT = (0x02, 0x03), (0x05, 0x06)
+
+# What a template's program does with a body, read from the running game: its size (4096 is 1) and what a
+# movement's height is multiplied by.
+SIZE = {"hs": 2748, "al": 2610, "ch": 3160, "ls": 2610, "bf": 2748, "dv": 2995}
+STRETCH = {"ls": 1 + 800 / 4096, "ch": 1 + 800 / 4096}
+# The places of a template's own sounds: a swing or shot, a hit, drawing the weapon, putting it away.
+SOUND_SWING, SOUND_HIT = 8, 9
+SOUND_DRAW = {"hs": 11, "ch": 11, "ls": 11, "dv": 11, "bf": 15}
+SOUND_AWAY = {"hs": 10, "ch": 10, "ls": 10, "dv": 10, "bf": 14}
+# The template's move for: a shot ahead, up, at an angle, crouching, and something thrown.
+SHOTS = {"hs": (115, 114, 113, 121, 118), "ch": (158, 104, 103, 117, 111), "bf": (156, 155, 154, 114, 120)}
+
+# How a computer player picks a move: by the distance.
+NEAR, MIDDLE, FAR, VERY_FAR, ANY = 0x80000, 0x100000, 0x180000, 0x200000, 0
+
+
+@dataclass
+class Act:
+    """An animation of Jedi Knight's on this skeleton, with what its markers say."""
+
+    frames: anim.Movement
+    cuts: list[tuple[int, int]]     # when a blow strikes
+    now: int | None                 # when a weapon fires
+    halves: list[int]               # where an animation with several blows can be taken apart
 
 
 @dataclass
@@ -36,44 +62,270 @@ class Style:
     """One fighter's moves, shots and sounds while they are put together."""
 
     def __init__(self, spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter],
-                 weapon: Weapon | None) -> None:
-        self.spec, self.assets = spec, assets
+                 weapon: Weapon | None, model: bytes) -> None:
+        self.spec, self.assets, self.weapon = spec, assets, weapon
         self.m = MoveSet(fighters(spec.template), fighters)
+        self.body = anim.Body.of(parse_bmd_bytes(model)[4], STRETCH.get(spec.template, 1.0))
+        self.barrel = HOLDS[spec.template][0] if weapon else None
         self.pictures = Pictures(assets)
         self.sounds = Sounds(assets, spec.snd_game)
         self.shots: dict[str, Shot] = {}
         self.list: list[tuple[str, str]] = []
-        self.weapon = weapon
+        self.guard: anim.Movement | None = None         # his stance, one picture
         for name, shot in (weapon.shots if weapon else {}).items():
             self.shot(name, shot)
 
+    # -- Jedi Knight's animations -------------------------------------------------------------------
+    def read(self, names: str, pace: float = 1.0, start: float = 0.0, end: float | None = None, legs: str = "") -> Act:
+        """A .key on this skeleton, its feet on the ground; `a|b` takes the first that the archives have.
+
+        `legs` takes the hips and legs from a move of the game's, for the bosses whose animations have none.
+        """
+        for name in names.split("|"):
+            try:
+                key = anim.parse_key(self.assets.read_key(name, self.spec.snd_game))
+                break
+            except (FileNotFoundError, KeyError):
+                continue
+        else:
+            raise KeyError(f"{self.spec.id}: no animation {names}")
+        last = key.frames - 1 if end is None else end
+        frames = self.body.ground(anim.key_movement(key, UNITS, 30.0 / pace, start, last, self.m.library.joints,
+                                                    barrel=self.barrel))
+        if legs:
+            fighter, index = self.m._donor(legs)
+            frames = anim.layer(frames, fighter.library.movement(get_field(fighter.moves[index], "sequence")), 0.2)
+
+        def at(frame: float) -> int:
+            return max(0, min(len(frames) - 1, round((frame - start) * 30.0 / pace / key.fps)))
+
+        cuts, halves, opened, now = [], [], None, None
+        for frame, kind in sorted(key.markers):
+            if kind == 4:
+                if cuts and len(halves) < len(cuts):
+                    halves.append((cuts[-1][1] + at(frame)) // 2)
+                opened = at(frame)
+            elif kind == 5 and opened is not None:
+                cuts.append((opened, max(opened + 1, at(frame))))
+                opened = None
+            elif kind == 14 and cuts:
+                halves.append(at(frame))
+            elif kind == 3 and now is None:
+                now = at(frame)
+        return Act(frames, cuts, now, halves)
+
+    def _place(self, slot: int | str | None, name: str, movement: anim.Movement, like: str, shot: str,
+               values: dict[str, int]) -> int:
+        """A movement in place of a move of the template's, or behind the others."""
+        if slot is None:
+            return self.m.add_movement(name, movement, like, shot, **values)
+        index = self.m.base.find(slot)
+        move = self.m.moves[index]
+        self.m.put(move, sequence=self.m.library.add(movement), **values)
+        if shot:
+            move.shot = shot
+        return index
+
+    def _reach(self, movement: anim.Movement, joints: tuple[int, ...], hit: tuple[int, int], push: int) -> int:
+        """What the game notes as a blow's reach: the farthest that it strikes, half a body, and the way there."""
+        there = [j for j in joints if j in self.body.parents]
+        far = max(self.body.ahead(movement[i], j) for i in range(hit[0], hit[1] + 1) for j in there)
+        return max(900, min(4200, round(far * SIZE[self.spec.template] / 4096 + 370 + push * hit[0] / 8)))
+
+    def blow(self, slot: int | str | None, names: str, damage: int, level: int = 2, reaction: int = -1, part: int | None = None,
+             pace: float = 1.0, push: int = 48, hit: tuple[int, int] | None = None, free: int | None = None, start: float = 0.0,
+             end: float | None = None, joints: tuple[int, ...] = BLADE, like: str = "ls:overhead_saber", trail: bool | None = None,
+             air: tuple[int, int, int] | None = None, legs: str = "", **values: int) -> int:
+        """A blow with an animation of Jedi Knight's. The .key says when it strikes; `part` takes one blow out of several.
+
+        level 1 low, 2 mid, 3 high, 4 from above; `air` leaves the ground from one frame to another, so high.
+        """
+        act = self.read(names, pace, start, end, legs)
+        movement, cuts = act.frames, act.cuts
+        if part is not None and len(cuts) > 1:
+            first = 0 if part == 0 else act.halves[part - 1]
+            last = len(movement) - 1 if part >= len(cuts) - 1 else act.halves[part]
+            cut = cuts[part]
+            movement = anim.part(movement, first, last)
+            hit = hit or (cut[0] - first, cut[1] - first)
+            if last < len(act.frames) - 1 and self.guard:   # back to the stance if nothing follows
+                movement = anim.join(movement, self.guard, ease=9)
+        hit = hit or (cuts[0] if cuts else (len(movement) // 3, len(movement) // 2))
+        if air:
+            anim.leap(movement, *air)
+        free = max(1, min(len(movement) - 4, hit[1] + 2 if free is None else free))
+        if trail if trail is not None else joints == BLADE and self.weapon is None:
+            anim.mark(movement, (0x0D, 0x13), max(0, hit[0] - 2), hit[1] + 2, 4)
+        anim.mark(movement, joints, hit[0], hit[1], 2)
+        anim.bound_until(movement, free)
+        given = dict(damage=damage, level=level, reaction=reaction, startup=hit[0], recovery=len(movement) - 1 - hit[1],
+                     push=push, speed=-1, slowing=0, reach=self._reach(movement, joints, hit, push), blend=5, routine=0,
+                     cancel=max(1, len(movement) - 1 - free))
+        if slot is not None:
+            like = str(self.m.base.find(slot))
+        return self._place(slot, names.split("|")[0], movement, like, "", {**given, **values})
+
+    # -- the stance ---------------------------------------------------------------------------------
+    def stand(self, names: str, block: str = "", armed: bool = True, longest: int = 90, legs: str = "") -> None:
+        """His own stance, and the game's steps, hops and crouch with his arms held that way."""
+        act = self.read(names, legs=legs)
+        frames = act.frames if len(act.frames) <= longest else anim.resample(act.frames, longest)
+        if len(frames) < 12:
+            frames = anim.still(frames, 0, 30)
+        self.guard = anim.still(frames, 0, 1)
+        rows = self.m.base.rows[16:] if armed else self.m.base.rows[:16]
+        for row in range(8):
+            donor = rows[row]
+            movement = frames
+            if row:
+                steps = self.m.library.movement(get_field(self.m.moves[donor].entry, "sequence"))
+                movement = anim.layer(anim.still(frames, 0, len(steps)), steps, 0.35)
+            self._own_row(armed, row, donor, movement)
+        if block:
+            guard = self.read(block, legs=legs).frames
+            for row in (8, 9):
+                donor = rows[row]
+                count = self.m.library.frames(get_field(self.m.moves[donor].entry, "sequence"))
+                guarding = anim.resample(guard, count)
+                self._own_row(armed, row, donor, guarding if legs else self.body.ground(guarding))
+
+    def _own_row(self, armed: bool, row: int, donor: int, movement: anim.Movement) -> None:
+        index = self.m.add(str(donor))
+        old = self.m.library.movement(get_field(self.m.moves[donor].entry, "sequence"))
+        movement[0].root_marks = old[0].root_marks          # when another move may follow is the game's
+        if len(old) == len(movement):
+            for frame, there in zip(movement, old):
+                frame.root_marks = there.root_marks
+        self.m.change(index, sequence=self.m.library.add(movement))
+        self.m.rows[(16 if armed else 0) + row] = index
+
+    def pose(self, slot: int, names: str, longest: int = 100, pace: float = 1.0) -> None:
+        """One of the shared moves with his own animation: 74 the salute, 75 and 76 when he has won."""
+        frames = self.read(names, pace).frames
+        old = self.m.library.movement(get_field(self.m.moves[slot].entry, "sequence"))
+        if len(frames) > longest:
+            frames = anim.resample(frames, longest)
+        frames[0].root_marks = old[0].root_marks
+        self.m.change(slot, sequence=self.m.library.add(frames))
+
+    # -- keys -----------------------------------------------------------------------------------------
+    def tell(self, keys: str, what: str) -> None:
+        if what:
+            self.list.append((keys, what))
+
+    def on(self, keys: str, move: int | str, what: str = "", armed: bool | None = True, kind: int = 1, power: int = 0) -> None:
+        """A command leads to a move; `armed` None: with the weapon and without."""
+        index = self.m.base.find(move)
+        for way in (True, False) if armed is None else (armed,):
+            self.m.command(keys, index, armed=way, kind=kind, power=power)
+        self.tell(keys, what)
+
+    def press(self, keys: str, move: int | str, what: str = "", table: str = "armed") -> None:
+        """A button, with a direction or without, leads to a move."""
+        self.m.button(table, keys, move)
+        self.tell(keys if table in ("armed", "stand") else f"{table}: {keys}", what)
+
+    def string(self, keys: str, *moves: int | str, what: str = "", odds: int = 30, where: int = NEAR, armed: bool = True) -> None:
+        """Blows that follow one another, a button each: the first is what that button does already."""
+        found = [self.m.base.find(move) for move in moves]
+        for i, then in enumerate(found[1:]):
+            self.m.strings.append((found[i], keys[i + 1], then))
+        self.tell(" ".join(keys), what)
+        side = 0x80 if armed else 0
+        self.m.combination(Step(found[0], odds | side | where, False), *(Step(move, 90 | side, False) for move in found[1:]))
+
+    def plays(self, move: int | str, odds: int, where: int = ANY, armed: bool = True, kind: int | None = None,
+              after: tuple[int | str, int] | None = None) -> None:
+        """Let the computer use a move: `kind` as in its command, None for one that a button does."""
+        side = 0x80 if armed else 0
+        steps = [Step(self.m.base.find(move), min(odds, 127) | side | (kind or 0) << 8 | where, kind is not None)]
+        if after:
+            steps.append(Step(self.m.base.find(after[0]), min(after[1], 127) | side, True))
+        self.m.combination(*steps)
+
+    # -- weapons and Force powers -----------------------------------------------------------------------
     def shot(self, name: str, shot: Shot) -> str:
         self.shots[name] = shot
         self.m.shots = list(self.shots)
         return name
 
-    # -- Jedi Knight's animations -------------------------------------------------------------------
-    def key(self, name: str, start: float = 0.0, end: float | None = None, legs: str = "", lean: float = 0.0) -> anim.Movement:
-        """A .key on this skeleton; `legs` takes the hips and legs from a move of the game's."""
-        movement = anim.key_movement(anim.parse_key(self.assets.read_key(name, self.spec.snd_game)), UNITS, start=start, end=end,
-                                     joints=self.m.library.joints)
-        if legs:
-            fighter, index = self.m._donor(legs)
-            movement = anim.layer(movement, fighter.library.movement(fighter.moves[index][4]), lean)
-        return movement
-
-    def strike(self, name: str, movement: anim.Movement, hit: tuple[int, int], free: int, like: str,
-               joints: tuple[int, ...] = WEAPON_JOINTS, trail: bool = False, **values: int) -> int:
-        """A blow with an animation of our own: `hit` its first and last frame, `free` when another move may follow."""
-        if trail:
-            anim.mark(movement, (0x0D, 0x13), max(0, hit[0] - 2), hit[1] + 2, 4)
-        anim.mark(movement, joints, hit[0], hit[1], 2)
+    def act(self, slot: int | str | None, names: str, shot: str, pace: float = 1.0, at: int | None = None, aim: int = 0,
+            free: int | None = None, start: float = 0.0, end: float | None = None, joint: int | None = None,
+            like: str = "hs:shoot_gun_straight", legs: str = "", **values: int) -> int:
+        """An animation that sends something out: when its marker says so, or at frame `at`, after `aim` still ones."""
+        act = self.read(names, pace, start, end, legs)
+        now = at if at is not None else act.now if act.now is not None else len(act.frames) // 3
+        movement = act.frames
+        if aim:
+            movement = anim.join(anim.still(movement, 0, aim), movement)
+            now += aim
+        now = max(1, min(now, len(movement) - 2))
+        anim.mark(movement, (HAND if joint is None else joint,), now, now, 8)
+        free = max(1, min(len(movement) - 3, now + 9 if free is None else free))
         anim.bound_until(movement, free)
-        return self.m.add_movement(name, movement, like, startup=hit[0], recovery=len(movement) - hit[1], **values)
+        given = dict(speed=-1, slowing=0, blend=4, push=0, cancel=len(movement) - 1 - free)
+        return self._place(slot, names.split("|")[0], movement, like, shot, {**given, **values})
 
-    def tell(self, keys: str, what: str) -> None:
-        self.list.append((keys, what))
+    def power(self, keys: str, what: str, names: str, name: str, shot: Shot, odds: int = 35, where: int = ANY, **values) -> int:
+        """A Force power: a command with the weapon and without."""
+        self.shot(name, shot)
+        index = self.act(None, names, name, like=values.pop("like", "ls:jedi_blade_throw01"), damage=0, reaction=-1, **values)
+        self.on(keys, index, what, armed=None)
+        for armed in (True, False):
+            self.plays(index, odds, where, armed, 1)
+        return index
 
+    # -- other fighters' moves ----------------------------------------------------------------------------
+    def take(self, **moves: str) -> None:
+        """Moves of the template's (by name) replaced with other fighters': name="al:crescent_kick"."""
+        for slot, reference in moves.items():
+            self.m.replace(slot, reference)
+
+    def swap(self, slot: int | str, reference: str, **values: int) -> int:
+        return self.m.replace(slot, reference, **values)
+
+    def chain(self, donor: str, after: int | str | None = None, armed: bool | None = None) -> None:
+        """Another fighter's long chain of blows, with its commands and what the computer does with it.
+
+        `after`: this fighter's own move that it follows, for the ones that begin with a single button. With the
+        weapon in hand, without, or both (None; the computer then does it with the weapon).
+        """
+        m = self.m
+        fighter = m._fighters(donor)
+        lists = fighter.combinations[1:4]
+        wanted = [c for c in fighter.commands if any(c.move == s.move and s.needs_command for steps in lists for s in steps)]
+        begins = [c for c in fighter.commands if c.flags & START
+                  and any(w.keys == c.keys or w.keys.startswith(c.keys + ".") for w in wanted)]
+        prefix = max(begins, key=lambda c: sum(w.keys.startswith(c.keys) for w in wanted)).keys
+        commands = [c for c in fighter.commands if c.keys == prefix or c.keys.startswith(prefix + ".")]
+        first = m.base.find(after) if after is not None else None
+        for own in {step.move for steps in m.base.combinations[1:4] for step in steps if step.needs_command}:
+            m.commands = [c for c in m.commands if c.move != own]
+        ways = (True, False) if armed is None else (armed,)
+        for way in ways:
+            m.drop_keys(prefix, way)
+        number: dict[int, int] = {}
+
+        def ours(move: int, needs_command: bool = True) -> int:
+            if move not in number:
+                number[move] = first if not needs_command and first is not None else m.add(f"{donor}:{move}")
+            return number[move]
+
+        for steps in lists:
+            for step in steps:
+                ours(step.move, step.needs_command)
+        for c in commands:
+            for way in ways:
+                kind = c.kind
+                if c.flags & AFTER_MOVE:
+                    kind = first if first is not None else ours(c.kind)
+                m.commands.append(Command(c.keys, ours(c.move), c.flags & ~ARMED | (ARMED if way else 0), c.timing, c.window,
+                                          c.power, kind, c.odd))
+        side = 0x80 if ways[0] else 0
+        m.combinations[1:4] = [[Step(ours(s.move, s.needs_command), s.flags & ~0x80 | side, s.needs_command) for s in steps]
+                               for steps in lists]
+
+    # -- done -----------------------------------------------------------------------------------------------
     def built(self) -> Built:
         self.m.shots = list(self.shots)
         arms = write_arms(self.shots, self.pictures, self.sounds.number)
@@ -82,28 +334,16 @@ class Style:
         return Built(self.m.write(), arms, self.sounds.write(), self.list)
 
 
-# ---- the fighters --------------------------------------------------------------------------------
-def rifleman(s: Style) -> None:
-    """A long gun in Chewbacca's hands: the triggers in the place of his bowcaster."""
-    m = s.m
-    m.fires("chew_shoot_rifle_straight", "fire")
-    m.fires("chew_shoot_rifle_45", "fire")
-    m.fires("shoot_rifle_90", "fire")
-    m.fires("chew_crouch_shoot_rifle_straigh", "fire")
+def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter], weapon: Weapon | None,
+                model: bytes) -> Built | None:
+    from .fighters import STYLES
 
-
-def bossk(s: Style) -> None:
-    rifleman(s)
-
-
-STYLES: dict[str, Callable[[Style], None]] = {"bossk": bossk}
-
-
-def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter],
-                weapon: Weapon | None) -> Built | None:
     make = STYLES.get(spec.id)
     if make is None:
         return None
-    style = Style(spec, assets, fighters, weapon)
+    style = Style(spec, assets, fighters, weapon, model)
     make(style)
     return style.built()
+
+
+__all__ = ["Act", "Built", "Style", "build_style"]

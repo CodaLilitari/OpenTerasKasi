@@ -7,7 +7,8 @@ pack as moves.bin, which src/roster_moves.c puts in place when a match is loaded
 
   move, 76 bytes      +4 sequence, +5 damage, +8 push level, +0xA reach, +0x10 routine, +0x16 the victim's
                       reaction, +0x18 recovery, +0x19 start-up, +0x1A level (1 low, 2 mid, 3 high, 4 overhead),
-                      +0x1B blend, +0x26 slowing, +0x28 cancel window, +0x2C the developers' name
+                      +0x1B blend, +0x26 slowing, +0x28 how many frames before the end another may follow, +0x2C the
+                      developers' name
   command, 60 bytes   s16 length, s16 move, u32 flags, +0xC the keys, +0x2C/+0x2E the time between the last two
                       presses in frames, +0x34 power gained, +0x38 the kind handed to the routine, or the move
                       that has to be running. The list is sorted by length, then as strcmp does; the game exits
@@ -201,6 +202,7 @@ class MoveSet:
         self.combinations = [[Step(s.move, s.flags, s.needs_command) for s in steps] for steps in base.combinations]
         self.nears: tuple[int, int] | None = None       # how close the computer comes and how far it stays
         self.shots: list[str] = []                      # in the order of arms.bin
+        self.strings: list[tuple[int, str, int]] = []   # after this move, this button, that move
         self._taken: dict[tuple[str, int, float], int] = {}
 
     # -- movements ------------------------------------------------------------------------------
@@ -383,6 +385,8 @@ class MoveSet:
             at += len(combination)
         parts.append(bytes(lists))
         parts.append(bytes(steps))
+        pads = {"D": 0x10, "B": 0x20, "A": 0x40, "C": 0x80}
+        parts.append(b"".join(struct.pack("<4H", first, pads[button], then, 0) for first, button, then in self.strings))
         near, far = self.nears or (0, 0)
         size = 12 + 4 * 4 + 8 + 8 * len(parts)
         out = bytearray()
@@ -391,7 +395,7 @@ class MoveSet:
             out += b"\0" * (-(size + len(out)) & 3)
             table += struct.pack("<II", size + len(out), len(part))
             out += part
-        head = struct.pack("<4sII4I2I", b"OMOV", 1, size + len(out), *header, near, far) + bytes(table)
+        head = struct.pack("<4sII4I2I", b"OMOV", 2, size + len(out), *header, near, far) + bytes(table)
         assert len(head) == size
         return head + bytes(out)
 

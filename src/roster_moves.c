@@ -7,6 +7,9 @@
  *                           moves, +0x140... the buttons; the routine writes its code's addresses into the moves
  *   f_8002F8E8, f_8002F9DC  take a move table and a command list into use
  *   f_8004F484              looks up the commands behind the computer's combinations (+0x1D0, +0x1D4)
+ *   f_80036A1C              a0 the pad (new presses, held), a1 player: every frame, notes the keys at +0x38
+ *   f_80029014              a0 player, a1 a move, a2 1 to put it behind the running one, which then ends in its last
+ *                           frames (their number is at +0x28 of its entry); -1 if it did
  *
  * The entry routine runs as ever. What it registered is then exchanged, and moves that stay are copied with
  * all that it wrote into them. The button tables stay where they are: drawing a weapon switches between two
@@ -28,10 +31,19 @@ enum {
     LIBRARY_P2        = 0x801AF800u,
 
     ADDR_JOINTS       = 0x8008A200u,    /* a node for each joint, 128 bytes a side */
+    ADDR_ACTORS       = 0x8007610Cu,    /* -> 0x6C bytes for each body, +0x34 the frame it shows */
+    ACTOR_BYTES       = 0x6Cu,
+    ACTOR_FRAME       = 0x34u,
+    FRAME_MARKS       = 6u,
+    MARK_FREE         = 0x200u,         /* another move may follow */
 
     FN_TAKE_MOVES     = 0x8002F8E8u,
     FN_TAKE_COMMANDS  = 0x8002F9DCu,
+    FN_START_MOVE     = 0x80029014u,
 
+    PLAYER_KEYS       = 0x38u,
+    PLAYER_SIDE       = 0x78u,
+    PLAYER_MOVE       = 0x10Cu,         /* -> the entry of the running one */
     PLAYER_MOVES      = 0x130u,
     PLAYER_MOVE_TABLE = 0x134u,
     PLAYER_COMMANDS   = 0x138u,
@@ -51,16 +63,17 @@ enum {
     STEP_BYTES        = 12u,
     ROWS_BYTES        = 32u,
     BUTTONS_BYTES     = 0x120u,
+    STRING_BYTES      = 8u,
 
     FILE_MAGIC        = 0x564F4D4Fu,    /* "OMOV" */
-    FILE_VERSION      = 1u,
-    PARTS             = 7u,
+    FILE_VERSION      = 2u,
+    PARTS             = 8u,
     HEADER_BYTES      = 12u + 16u + 8u + PARTS * 8u,
 
     NATIVE_ENTRY      = 0x803F0000u,    /* no memory of the game's: names for native functions */
 };
 
-enum { PART_LIBRARY, PART_MOVES, PART_COMMANDS, PART_ROWS, PART_BUTTONS, PART_COMBOS, PART_STEPS };
+enum { PART_LIBRARY, PART_MOVES, PART_COMMANDS, PART_ROWS, PART_BUTTONS, PART_COMBOS, PART_STEPS, PART_STRINGS };
 
 typedef struct side_moves {
     uint8_t *file;
@@ -70,6 +83,7 @@ typedef struct side_moves {
     uint32_t offset[PARTS], length[PARTS];
     uint32_t library, move_table, command_list, combo_list;     /* in the game's memory */
     uint32_t entry;                                             /* the fighter's own routine */
+    uint32_t running, begun, next, later;                       /* strings: the move that runs and the two after it */
 } side_moves;
 
 static side_moves sides[2];
@@ -113,7 +127,7 @@ static int sound(side_moves *s) {
     if (s->length[PART_LIBRARY] < 20u || s->length[PART_MOVES] != s->moves * MOVE_RECORD ||
         s->length[PART_COMMANDS] != (s->commands + 1u) * COMMAND_BYTES || s->length[PART_ROWS] != ROWS_BYTES ||
         s->length[PART_BUTTONS] != BUTTONS_BYTES || s->length[PART_COMBOS] != s->combos * 8u ||
-        s->length[PART_STEPS] != s->steps * STEP_BYTES) return 0;
+        s->length[PART_STEPS] != s->steps * STEP_BYTES || s->length[PART_STRINGS] % STRING_BYTES) return 0;
     for (uint32_t i = 0; i < s->combos; i++) {
         const uint8_t *p = f + s->offset[PART_COMBOS] + 8u * i;
         if (le32(p) > s->steps || le32(p + 4) > s->steps - le32(p)) return 0;
@@ -217,6 +231,37 @@ void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc) {
         }
     }
     original(c);
+}
+
+/* Blows that follow one another, a button each. In the game's own strings the second press comes within a few frames
+ * and exchanges the blow for one that holds both; in the roster's every blow lands, and a press counts for as long as
+ * the one before it lasts. */
+void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    uint32_t pressed = guest_u32(c->r[4]) & 0xF0u, player = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
+    side_moves *s = &sides[side];
+    original(c);
+    if (!s->file || !s->length[PART_STRINGS] || guest_u32(player + PLAYER_MOVE_TABLE) != s->move_table) return;
+    uint32_t record = guest_u32(player + PLAYER_MOVE), entry = record ? guest_u32(record) : 0u;
+    uint32_t move = entry >= s->move_table ? (entry - s->move_table) / MOVE_BYTES : s->moves;
+    if (move != s->running) {                               /* one of ours takes a frame to begin */
+        if (move != s->begun) s->next = s->later = 0;
+        s->running = move;
+    }
+    if (pressed) {
+        const uint8_t *p = s->file + s->offset[PART_STRINGS];
+        uint32_t from = s->next ? s->next : move, *to = s->next ? &s->later : &s->next;
+        for (uint32_t i = 0; i < s->length[PART_STRINGS] / STRING_BYTES; i++, p += STRING_BYTES)
+            if ((uint32_t)(p[0] | p[1] << 8) == from && (pressed & p[2])) *to = (uint32_t)(p[4] | p[5] << 8);
+    }
+    uint32_t frame = s->next && s->next < s->moves && move != s->moves ? guest_u32(guest_u32(ADDR_ACTORS) + side * ACTOR_BYTES + ACTOR_FRAME) : 0u;
+    if (frame && (guest_u16(frame + FRAME_MARKS) & MARK_FREE) &&
+        call_guest(c, FN_START_MOVE, player, s->move_table + s->next * MOVE_BYTES, 1, 0, NULL, 0) == 0xFFFFFFFFu) {
+        s->begun = s->next;
+        s->next = s->later;
+        s->later = 0;
+        put_u8(player + PLAYER_KEYS, 0);
+    }
 }
 
 /* a0 side, a1 joint. The gun on a fighter's back is joint 0x2000; the parts it has besides go by joint 0x1F

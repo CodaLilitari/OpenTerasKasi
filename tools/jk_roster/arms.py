@@ -123,6 +123,7 @@ class Pictures:
     "turn:NAME"     the model NAME.3do, tumbling
     "along:NAME"    the texture NAME.mat laid along a strip, as light
     "NAME"          the texture NAME.mat, all its pictures; "NAME+" adds its light to what is behind
+    "a/b"           b if the archives have no a
     """
 
     def __init__(self, assets: SithAssets) -> None:
@@ -139,7 +140,14 @@ class Pictures:
         if not name:
             return -1
         if name not in self.names:
-            frames, ticks, blend = self._make(name)
+            for other in name.split("/"):
+                try:
+                    frames, ticks, blend = self._make(other)
+                    break
+                except (FileNotFoundError, KeyError):
+                    continue
+            else:
+                raise KeyError(f"no picture {name}")
             self._add(name, frames, ticks, blend)
         return self.names.index(name)
 
@@ -181,7 +189,8 @@ class Pictures:
             tumble = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
             tilt = np.array([[0.89, 0.45, 0], [-0.45, 0.89, 0], [0, 0, 1]])
             turn = tilt @ tumble
-            part = SimpleNamespace(verts=verts @ turn.T / reach, normals=np.array(mesh.part.normals) @ turn.T, tris=mesh.part.tris)
+            part = SimpleNamespace(verts=(verts @ turn.T / reach).tolist(), normals=(np.array(mesh.part.normals) @ turn.T).tolist(),
+                                   tris=mesh.part.tris)
             model = SimpleNamespace(parts={0: part}, materials=mesh.materials)
             rgb, alpha = _render_scene_rgba(model, size, size, yaw_deg=0, cam_dist=8.0, cam_y=0, target_y=0, fov_y_deg=14.6)
             out.append(np.dstack([rgb, np.where(alpha > 100, 255, 0).astype(np.uint8)]))

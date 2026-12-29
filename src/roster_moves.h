@@ -28,6 +28,7 @@ int motk_moves_mark(unsigned side);
 /* Wrappers registered in config/slus_00562.json. */
 void motk_moves_fighter(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x8002a36c: a fighter's record set up */
 void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc);   /* 0x8004f484: the computer's repertoire */
+void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x80036a1c: a frame's keys */
 void motk_moves_part(psx_cpu *c, psx_func original, uint32_t pc);       /* 0x80040e14, 0x80040e80: hide, show a part */
 
 #endif

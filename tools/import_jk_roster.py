@@ -217,7 +217,7 @@ def run_import(args: argparse.Namespace) -> int:
                 voice_bytes = build_owsf_voice_bin(assets, spec, rig.wsf_voice_budget)
             has_voice = len(voice_bytes) > 0
 
-            style = build_style(spec, assets, fighters, weapon)
+            style = build_style(spec, assets, fighters, weapon, built.model_bmd)
 
             png_count = 0
             if not args.dry_run and out_dir is not None:
