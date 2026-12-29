@@ -1,4 +1,4 @@
-/* OpenTerasKasi: movesets of the roster's fighters (moves.bin of the pack, "OMOV" version 1).
+/* OpenTerasKasi: movesets of the roster's fighters (moves.bin of the pack, "OMOV" version 2).
  *
  * A console has 2 MB, and both fighters' files fill what the game sets aside for them. The port has room for
  * more, so a roster fighter's animations and tables live in a second pair of megabytes, where nothing of the
@@ -13,6 +13,7 @@ enum {
     MOVES_MEMORY      = 0x80200000u,    /* two sides, MOVES_SIDE_SIZE each */
     MOVES_SIDE_SIZE   = 0x00080000u,
     MOVES_SHOTS       = 0x80300000u,    /* what the native routines keep: src/roster_shots.c */
+    MOVES_SHOTS_SIDE  = 0x00008000u,
 };
 
 void motk_moves_init(void);
@@ -29,6 +30,8 @@ int motk_moves_mark(unsigned side);
 void motk_moves_fighter(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x8002a36c: a fighter's record set up */
 void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc);   /* 0x8004f484: the computer's repertoire */
 void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x80036a1c: a frame's keys */
+void motk_moves_strikes(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x80041f50: does a blow land? */
+void motk_moves_struck(psx_cpu *c, psx_func original, uint32_t pc);     /* 0x80042160: it has */
 void motk_moves_part(psx_cpu *c, psx_func original, uint32_t pc);       /* 0x80040e14, 0x80040e80: hide, show a part */
 
 #endif

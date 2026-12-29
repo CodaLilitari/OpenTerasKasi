@@ -126,7 +126,7 @@ typedef struct custom_fighter {
     uint8_t  has_ambient;
     uint8_t  ambient_rgb[3];
     uint8_t  has_saber;
-    uint8_t  saber_rgb[3];
+    uint8_t  saber_rgb[2][3];           /* a color for each costume */
     uint32_t flags;
 
     /* Required UI assets cached in host memory (small: ~33 KB per fighter). */
@@ -462,6 +462,16 @@ static int parse_hex_rgb(const char *s, uint8_t out[3], uint8_t *has_val) {
     return 1;
 }
 
+/* `RRGGBB`, or `RRGGBB/RRGGBB` for a blade that has another color in the second costume. */
+static int parse_blade(char *s, uint8_t out[2][3], uint8_t *has_val) {
+    char *second = strchr(s, '/');
+    if (second) *second++ = '\0';
+    if (!parse_hex_rgb(s, out[0], has_val)) return 0;
+    memcpy(out[1], out[0], 3u);
+    uint8_t has_second = 0;
+    return !second || (*has_val && parse_hex_rgb(second, out[1], &has_second) && has_second);
+}
+
 static int valid_slug(const char *s) {
     size_t n = strlen(s);
     if (n == 0u || n > 31u) return 0;
@@ -597,7 +607,7 @@ static int load_roster_pack(roster_state *r, const char *dir) {
             return 0;
         }
         if (!parse_hex_rgb(cols[4], f->ambient_rgb, &f->has_ambient) ||
-            !parse_hex_rgb(cols[5], f->saber_rgb, &f->has_saber)) {
+            !parse_blade(cols[5], f->saber_rgb, &f->has_saber)) {
             fprintf(stderr, "roster: %s:%u invalid RGB hex\n", tsv_path, lineno);
             fclose(fp);
             return 0;
@@ -1027,6 +1037,13 @@ void motk_roster_before_print(psx_cpu *c) {
     }
 }
 
+uint32_t motk_roster_blade(unsigned side) {
+    int16_t cid = roster ? roster->active_custom[side & 1u] : -1;
+    if (cid < 0 || (uint32_t)cid >= roster->count || !roster->fighters[cid].has_saber) return 0xFFFFFFu;
+    const uint8_t *rgb = roster->fighters[cid].saber_rgb[roster->active_costume2[side & 1u] & 1u];
+    return rgb[0] | (uint32_t)rgb[1] << 8 | (uint32_t)rgb[2] << 16;
+}
+
 /* Called at the end of motk_trail (0x80020738) in src/picture.c with saved a0 (`it`). */
 void motk_roster_after_trail(uint32_t it) {
     if (!roster) return;
@@ -1039,6 +1056,7 @@ void motk_roster_after_trail(uint32_t it) {
     if (cid < 0 || (uint32_t)cid >= roster->count) return;
     const custom_fighter *f = &roster->fighters[cid];
     if (!f->has_saber) return;
+    const uint8_t *blade = f->saber_rgb[roster->active_costume2[side] & 1u];
 
     int16_t start = (int16_t)guest_u16(it + 144u);
     int16_t end   = (int16_t)guest_u16(it + 146u);
@@ -1059,9 +1077,9 @@ void motk_roster_after_trail(uint32_t it) {
             uint8_t r0 = guest_u8(a + 0u), g0 = guest_u8(a + 1u), b0 = guest_u8(a + 2u);
             if (r0 != g0 || g0 != b0 || r0 == 0u) continue; /* untouched or already tinted */
             uint32_t inten = r0;
-            uint32_t nr = (inten * f->saber_rgb[0]) / 255u;
-            uint32_t ng = (inten * f->saber_rgb[1]) / 255u;
-            uint32_t nb = (inten * f->saber_rgb[2]) / 255u;
+            uint32_t nr = (inten * blade[0]) / 255u;
+            uint32_t ng = (inten * blade[1]) / 255u;
+            uint32_t nb = (inten * blade[2]) / 255u;
             put_u8(a + 0u, (uint8_t)(nr > 255u ? 255u : nr));
             put_u8(a + 1u, (uint8_t)(ng > 255u ? 255u : ng));
             put_u8(a + 2u, (uint8_t)(nb > 255u ? 255u : nb));
@@ -1564,7 +1582,7 @@ void motk_roster_saber_trail(psx_cpu *c, psx_func original, uint32_t pc) {
                         psx_gpu_finish_list();
                         for (uint32_t i = 0; i < 16u; i++) {
                             uint16_t src = psx_gpu_peek_vram(orig_cx + i, orig_cy);
-                            pal[i] = recolor_saber_clut_entry(src, roster->fighters[cid].saber_rgb);
+                            pal[i] = recolor_saber_clut_entry(src, roster->fighters[cid].saber_rgb[roster->active_costume2[side] & 1u]);
                         }
                         vram_upload_rect(dst_cx, dst_cy, 16u, 1u, pal);
                         roster->saber_clut_src[side] = cur_clut;

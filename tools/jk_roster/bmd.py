@@ -9,7 +9,7 @@ Converts a clean-room `LoadedJkModel` + `FighterSpec` + extracted retail
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import struct
 from typing import Sequence
@@ -37,6 +37,8 @@ from .types import (
     MeshPart,
     TriFace,
 )
+from .sabers import SaberMesh
+from .sith import JKU_TO_METERS
 from .weapons import HOLDS, WeaponMesh, gun_axes, hang_mesh, held, stowed_place, turned
 
 # Canonical 17-bone body hierarchy (parent -> ordered children).
@@ -517,12 +519,18 @@ def _pack_fighter_atlas(
             raise KeyError(f"Face references missing material {name!r}")
         active_mats[name] = _shrink_solid_mat(materials[name])
 
-    rects = [(name, m.width, m.height) for name, m in active_mats.items()]
-    pad = 1
-    packed = _pack_shelves(rects, 256, 256, pad=1)
-    if packed is None:
-        pad = 0
-        packed = _pack_shelves(rects, 256, 256, pad=0)
+    for _ in range(8):
+        rects = [(name, m.width, m.height) for name, m in active_mats.items()]
+        pad = 1
+        packed = _pack_shelves(rects, 256, 256, pad=1)
+        if packed is None:
+            pad = 0
+            packed = _pack_shelves(rects, 256, 256, pad=0)
+        if packed is not None:
+            break
+        # The campaign's bosses have larger textures than the player skins.
+        largest = max(active_mats, key=lambda name: active_mats[name].width * active_mats[name].height)
+        active_mats[largest] = _halve_mat(active_mats[largest])
     if packed is None:
         raise ValueError(f"Fighter MATs ({len(rects)} textures) exceed 256x256 tpage 0 budget")
 
@@ -1329,6 +1337,111 @@ def validate_bmd(data: bytes, is_shadow: bool = False) -> dict[str, int]:
     return stats
 
 
+def own_rig(model: LoadedJkModel, rig: TemplateRig, units: float) -> TemplateRig:
+    """The template's rig with the proportions of this body: Gorc's shoulders, Pic's legs."""
+    def world(bone_id: int) -> tuple[int, int, int]:
+        x, y, z = model.parts[0x1008 if bone_id == 0x1007 else bone_id].jk_joint_world_m
+        hip = model.parts[0x1000].jk_joint_world_m
+        return (round((x - hip[0]) * units), round(y * units), round((z - hip[2]) * units))
+
+    places = {bone_id: world(bone_id) for bone_id in rig.bone_world if bone_id in BODY_BONE_IDS}
+    pos = dict(rig.bone_pos)
+    pos[0x1000] = places[0x1000]
+    for bone_id, children in BODY_TREE_CHILDREN.items():
+        for child in children:
+            pos[child] = tuple(places[child][i] - places[bone_id][i] for i in range(3))  # type: ignore[assignment]
+    return replace(rig, bone_pos=pos, bone_world={**rig.bone_world, **places})
+
+
+def _saber_nodes(
+    saber: SaberMesh,
+    rig: TemplateRig,
+    units: float,
+) -> tuple[bytes, list[tuple[int, ...]], list[tuple[int, ...]], dict[int, list[ParsedBmdNode]]]:
+    """Jedi Knight's lightsaber in the place of the template's: page 1, its palettes for both costumes, bone -> nodes.
+
+    The template's program draws the blade, hides it and strikes with it by the joints 0x1011 to 0x1014, so those
+    stay. Its blade is stretched to the length and width in Jedi Knight's scripts and has the colors of the textures there.
+    """
+    key = _find_blade_orig_key(rig)
+    if key is None:
+        raise ValueError(f"template {rig.template!r} has no blade")
+    tile = rig.weapon_tiles[key]
+    blade_mat = MatTexture("#blade", tile.width, tile.height, bytes((255, 0, 255, 255)) * (tile.width * tile.height))
+    page_bytes, cluts, placements = _pack_jk_weapon_atlas({**saber.materials, "#blade": blade_mat})
+    page = bytearray(page_bytes)
+    spot = placements["#blade"]
+    if (spot.width, spot.height) != (tile.width, tile.height):
+        raise ValueError("the hilt's textures leave no room for the blade's")
+    _blit_4bpp_tile(page, tile.indices_4bpp, tile.width, tile.height, spot.u0, spot.v0, 0)
+    alt = list(cluts)
+    cluts[spot.clut_index - 24], alt[spot.clut_index - 24] = saber.palettes
+    remap = {key: (1, spot.clut_index, spot.u0 - tile.u0, spot.v0 - tile.v0)}
+
+    found: dict[int, tuple[int, ParsedBmdNode]] = {}
+
+    def search(node: ParsedBmdNode, bone_id: int) -> None:
+        if node.id in (0x1011, 0x1014, 0x3000):
+            found[node.id] = (bone_id, node)
+        for child in node.children:
+            search(child, bone_id)
+
+    for bone_id, attachments in rig.attachments.items():
+        for attachment in attachments:
+            search(attachment, bone_id)
+    hand = found[0x1011][1]
+    blade = _remap_attachment_subtree(found[0x1014][1], remap)
+    units *= saber.saber.size
+    start, end = min(v[2] for v in blade.verts), max(v[2] for v in blade.verts)
+    front = max(v[2] for v in saber.hilt.verts) * units - 40.0
+    tip = (saber.root + saber.saber.length * JKU_TO_METERS) * units
+    stretch, wide = (tip - front) / (end - start), 1.0 + 0.6 * (saber.saber.base / 0.003 - 1.0)
+
+    def along(v: tuple[int, int, int]) -> tuple[int, int, int]:
+        return (round(v[0] * wide), round(v[1] * wide), round(front + (v[2] - start) * stretch))
+
+    blade.verts = [along(v) for v in blade.verts]
+    for child in blade.children:
+        child.pos = along(child.pos)
+
+    def hilt(part: MeshPart, node_id: int) -> list[tuple]:
+        verts = [(round(x * units), round(y * units), round(z * units)) for x, y, z in part.verts]
+        return _split_part_into_mesh_chunks(node_id, verts, part.normals, part.tris, placements)
+
+    held = ParsedBmdNode(0x1011, hand.pos, 0, 0, 0, 0, [], [], [], [])
+    hang_mesh(held, hilt(saber.hilt, 0x1011), 0x0011)
+    held.children.append(blade)
+    belt_bone, belt = found[0x3000]
+    stowed = ParsedBmdNode(0x3000, belt.pos, 0, 0, 0, 0, [], [], [], [])
+    middle = [(round(z * units), round(x * units), round(y * units)) for x, y, z in saber.hilt.verts]
+    low = min(v[0] for v in middle)
+    normals = [(z, x, y) for x, y, z in saber.hilt.normals]
+    hang_mesh(stowed, _split_part_into_mesh_chunks(0x3000, [(x - low, y - 200, z + 10) for x, y, z in middle], normals,
+                                                   saber.hilt.tris, placements), 0x2000)
+    palm = 0x1010 if saber.saber.left else 0x100D
+    if saber.saber.left:
+        held.pos = (-hand.pos[0], hand.pos[1], hand.pos[2])
+    nodes = {palm: [held], belt_bone: [stowed]}
+    if saber.second is not None:
+        # The other blade is not the program's: its pictures come and go with joints 0x11 and 0x14, and 0x1016 and
+        # 0x1017 are there for src/roster_moves.c to strike with.
+        other = ParsedBmdNode(0x1015, (-hand.pos[0], hand.pos[1], hand.pos[2]), 0, 0, 0, 0, [], [], [], [])
+        hang_mesh(other, hilt(saber.second, 0x1015), 0x0011)
+        for child in other.children:
+            child.id = 0x0011
+        if other.verts:
+            other.children.insert(0, ParsedBmdNode(0x0011, (0, 0, 0), other.pad, other.tpage, other.abr, other.clut, other.verts,
+                                                   other.normals, other.groups, []))
+            other.verts, other.normals, other.groups, other.tpage, other.clut = [], [], [], 0, 0
+        other.children.append(ParsedBmdNode(0x0014, (0, 0, 0), blade.pad, blade.tpage, blade.abr, blade.clut, list(blade.verts),
+                                            list(blade.normals), copy.deepcopy(blade.groups), []))
+        marks = {child.id: child.pos for child in blade.children}
+        other.children += [ParsedBmdNode(0x1016, marks[0x1012], 0, 0, 0, 0, [], [], [], []),
+                           ParsedBmdNode(0x1017, marks[0x1013], 0, 0, 0, 0, [], [], [], [])]
+        nodes.setdefault(0x1010, []).append(other)
+    return bytes(page), cluts, alt, nodes
+
+
 def _jk_weapon_nodes(
     weapon: WeaponMesh,
     hold: str,
@@ -1357,6 +1470,7 @@ def build_fighter_bmds(
     rig: TemplateRig,
     weapon: WeaponMesh | None = None,
     hold: str = "rifle",
+    saber: SaberMesh | None = None,
 ) -> BuiltFighterBmd:
     """Build validated model.bmd, model2.bmd, and shadow.bmd for one fighter.
 
@@ -1375,21 +1489,31 @@ def build_fighter_bmds(
         model.materials, used_mats, spec.alt_tint_rgb
     )
 
+    # The skin packs' bodies are scaled to the template's hips; the campaign's characters keep their size.
+    jk_pelvis_y = model.pelvis_y_m if model.pelvis_y_m > 0.1 and not spec.own_body else 1.022
+    base_scale = (1720.0 / jk_pelvis_y) * spec.scale_mul
+    if spec.own_body:
+        rig = own_rig(model, rig, base_scale)
+
     # 2. Pack the weapons onto tpage 1 (v <= 127, CLUTs 24..31)
-    if weapon is None:
-        page1, cluts_wep, wep_remap = _pack_weapon_atlas(rig, spec.saber_rgb)
+    saber_nodes: dict[int, list[ParsedBmdNode]] = {}
+    cluts_wep_alt: list[tuple[int, ...]] = []
+    if saber is not None:
+        page1, cluts_wep, cluts_wep_alt, saber_nodes = _saber_nodes(saber, rig, 1720.0 / 1.022 * spec.scale_mul)
         weapon_placements: dict[str, AtlasPlacement] = {}
+        wep_remap = {}
+    elif weapon is None:
+        page1, cluts_wep, wep_remap = _pack_weapon_atlas(rig, spec.saber_rgb)
+        weapon_placements = {}
     else:
         page1, cluts_wep, weapon_placements = _pack_jk_weapon_atlas(
             {**(weapon.stowed.materials if weapon.stowed else {}), **weapon.materials})
         wep_remap = {}
 
     cluts_full = cluts_body + cluts_wep
-    cluts_full_alt = cluts_body_alt + cluts_wep  # Weapons & lightsaber blade unchanged on Costume 2!
+    cluts_full_alt = cluts_body_alt + (cluts_wep_alt or cluts_wep)
 
     # 3. Retarget every JK body part onto the template skeleton
-    jk_pelvis_y = model.pelvis_y_m if model.pelvis_y_m > 0.1 else 1.022
-    base_scale = (1720.0 / jk_pelvis_y) * spec.scale_mul
     skeleton = fit_skeleton(model, rig, base_scale)
 
     fitted_verts: dict[int, list[tuple[int, int, int]]] = {}
@@ -1417,8 +1541,10 @@ def build_fighter_bmds(
     # Jedi Knight's shows none of them.
     attachments = rig.attachments
     weapon_axes: dict[int, tuple[tuple[float, float, float], ...]] = {}
-    if weapon is not None:
-        nodes, weapon_axes = _jk_weapon_nodes(weapon, hold, spec.template, base_scale, weapon_placements)
+    if weapon is not None or saber_nodes:
+        nodes = saber_nodes
+        if weapon is not None:
+            nodes, weapon_axes = _jk_weapon_nodes(weapon, hold, spec.template, base_scale, weapon_placements)
         attachments = {}
         for bone_id, atts in rig.attachments.items():
             kept = [_strip_node_mesh(att) if att.id not in COSMETIC_STUB_IDS else att
@@ -1480,7 +1606,7 @@ def build_fighter_bmds(
 
     def build_shadow_att(nd: ParsedBmdNode) -> ParsedBmdNode:
         # Omit glowing lightsaber blade & invisible cosmetic cloth stubs from cast shadow
-        if (nd.id == 0x1014 and rig.template in ("ls", "dv")) or nd.id in COSMETIC_STUB_IDS:
+        if (nd.id in (0x1014, 0x0014) and rig.template in ("ls", "dv")) or nd.id in COSMETIC_STUB_IDS:
             sv, sn, sg = [], [], []
         elif nd.id in weapon_axes:
             own = [v for part in (nd, *(ch for ch in nd.children if ch.id < 0x1000)) for v in part.verts]

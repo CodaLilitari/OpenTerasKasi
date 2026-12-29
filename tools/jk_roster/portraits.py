@@ -379,6 +379,14 @@ def _composite_over_backdrop(rgb_u8: np.ndarray, alpha_u8: np.ndarray, backdrop:
 def render_fighter_tims(world_model: LoadedJkModel, spec: FighterSpec) -> dict[str, bytes]:
     """Render all 5 OpenTerasKasi UI TIM files for one fighter from its upright world pose."""
     h = max(1.2, world_model.height_m)
+    near, face = 1.0, h * 0.855                         # how far the camera is, and where it looks for the head
+    if spec.own_body:                                   # Gorc does not fit where the others do, and Pic is lost there
+        points = [v for part in world_model.parts.values() for v in part.verts]
+        head = [v for v in world_model.parts[0x100A].verts]
+        wide = max(v[0] for v in points) - min(v[0] for v in points)
+        h = max(v[1] for v in points)
+        near = min(1.7, max(0.62, h / 1.86, wide / 1.05))
+        face = (min(v[1] for v in head) + max(v[1] for v in head)) / 2
 
     # Choose subtle accent rim/glow color from saber color or faction ambient.
     if spec.saber_rgb is not None:
@@ -395,15 +403,15 @@ def render_fighter_tims(world_model: LoadedJkModel, spec: FighterSpec) -> dict[s
     port_bg_2 = _make_backdrop(80, 128, top_rgb=(0.14, 0.07, 0.15), bot_rgb=(0.03, 0.02, 0.05), glow_rgb=glow_col)
 
     # 1. Strip icons (32x32 tight bust/headshot, 16 deg 3/4 turn).
-    strip_target_y = h * 0.855
+    strip_target_y = face
     s1_rgb, s1_a = _render_scene_rgba(
         world_model, 32, 32,
-        yaw_deg=16.0, cam_dist=0.88, cam_y=strip_target_y + 0.03, target_y=strip_target_y,
+        yaw_deg=16.0, cam_dist=0.88 * near, cam_y=strip_target_y + 0.03, target_y=strip_target_y,
         fov_y_deg=34.0, tint_rgb=None, rim_rgb=rim_col, mode="color", supersample=2,
     )
     s2_rgb, s2_a = _render_scene_rgba(
         world_model, 32, 32,
-        yaw_deg=16.0, cam_dist=0.88, cam_y=strip_target_y + 0.03, target_y=strip_target_y,
+        yaw_deg=16.0, cam_dist=0.88 * near, cam_y=strip_target_y + 0.03, target_y=strip_target_y,
         fov_y_deg=34.0, tint_rgb=spec.alt_tint_rgb, rim_rgb=rim_col, mode="color", supersample=2,
     )
     strip1_tim = encode_strip_tim(_composite_over_backdrop(s1_rgb, s1_a, strip_bg_1))
@@ -413,12 +421,12 @@ def render_fighter_tims(world_model: LoadedJkModel, spec: FighterSpec) -> dict[s
     port_target_y = h * 0.72
     p1_rgb, p1_a = _render_scene_rgba(
         world_model, 80, 128,
-        yaw_deg=22.0, cam_dist=1.82, cam_y=port_target_y + 0.08, target_y=port_target_y,
+        yaw_deg=22.0, cam_dist=1.82 * near, cam_y=port_target_y + 0.08, target_y=port_target_y,
         fov_y_deg=34.0, tint_rgb=None, rim_rgb=rim_col, mode="color", supersample=2,
     )
     p2_rgb, p2_a = _render_scene_rgba(
         world_model, 80, 128,
-        yaw_deg=22.0, cam_dist=1.82, cam_y=port_target_y + 0.08, target_y=port_target_y,
+        yaw_deg=22.0, cam_dist=1.82 * near, cam_y=port_target_y + 0.08, target_y=port_target_y,
         fov_y_deg=34.0, tint_rgb=spec.alt_tint_rgb, rim_rgb=rim_col, mode="color", supersample=2,
     )
     portrait1_tim = encode_portrait_tim(_composite_over_backdrop(p1_rgb, p1_a, port_bg_1))
@@ -431,7 +439,7 @@ def render_fighter_tims(world_model: LoadedJkModel, spec: FighterSpec) -> dict[s
         yaw = frame_idx * 36.0
         h_rgb, h_a = _render_scene_rgba(
             world_model, 40, 100,
-            yaw_deg=yaw, cam_dist=3.35, cam_y=holo_target_y + 0.12, target_y=holo_target_y,
+            yaw_deg=yaw, cam_dist=3.35 * near, cam_y=holo_target_y + 0.12, target_y=holo_target_y,
             fov_y_deg=36.0, tint_rgb=None, rim_rgb=(1.0, 1.0, 1.0), mode="holo", supersample=2,
         )
         holo_frames.extend(encode_holo_frame_tim(h_rgb[:, :, 0], h_a))

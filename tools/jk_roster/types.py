@@ -135,3 +135,7 @@ class FighterSpec:
     snd_game: str
     voice_clips: dict[int, list[str]]
     weapon: str = ""                # one of weapons.WEAPONS; empty for the template's own or none
+    saber: str = ""                 # one of sabers.SABERS
+    saber_rgb2: tuple[int, int, int] | None = None      # the second costume's blade
+    palette: str = ""               # the colormap of the level he is from, misc/cmp/*.cmp
+    own_body: bool = False          # keeps his own proportions: a character of the campaign, not a player skin

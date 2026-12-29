@@ -430,6 +430,13 @@ class SithAssets:
                     return arch.read(member)
         raise KeyError(f"Missing MAT {filename!r} (prefer={prefer})")
 
+    def palette(self, name: str) -> bytes:
+        """The colors of a level's colormap; the player skins' without a name, or if the archives do not have it."""
+        for arch in self._ordered_res("jkdf2") if name else ():
+            if arch.has(f"misc/cmp/{name}.cmp"):
+                return parse_cmp(arch.read(f"misc/cmp/{name}.cmp"))
+        return self.cmp_rgb
+
     def read_key(self, filename: str, prefer: str = "jkdf2") -> bytes:
         member = f"3do/key/{filename.lower().removesuffix('.key')}.key"
         for arch in self._ordered_res(prefer):
@@ -850,6 +857,103 @@ def _compute_smooth_normals(verts: list[Vec3], tris: list[TriFace]) -> list[Vec3
     return normals
 
 
+_PARTS = {
+    "k_hip": "hip hips pelvis skirt", "k_torso": "torso chest", "k_neck": "neck", "k_head": "head",
+    "k_rshouldr": "rshouldr rshoulder rarm ruparm rbicep", "k_rforearm": "rforearm r4arm rfarm rlowarm", "k_rhand": "rhand",
+    "k_lshouldr": "lshouldr lshoulder larm luparm lbicep", "k_lforearm": "lforearm l4arm lfarm llowarm", "k_lhand": "lhand",
+    "k_rthigh": "rthigh rleg rupleg", "k_rcalf": "rcalf rshin rlowleg", "k_rfoot": "rfoot",
+    "k_lthigh": "lthigh lleg lupleg", "k_lcalf": "lcalf lshin llowleg", "k_lfoot": "lfoot"}
+_PART_OF = {word: part for part, words in _PARTS.items() for word in words.split()}
+
+
+def body_part(name: str) -> str:
+    """The player skeleton's name for a part of any of the games' people: Jerec's `l4arm`, Sariss's `s_lforearm`."""
+    plain = name.lower()
+    head, _, rest = plain.partition("_")
+    for word in (plain, rest if len(head) <= 3 else "", plain[2:] if plain.startswith("st") else ""):
+        if word in _PART_OF:
+            return _PART_OF[word]
+    return plain
+
+
+# The player skeleton: name, parent, and for a body that lacks the part, where it is from its parent.
+_PLAYER_NODES: list[tuple[str, int, Vec3]] = [
+    ("$$$dummy", -1, (0.0, 0.0, 0.0)), ("$$$dummy", 0, (0.0, 0.0, 0.0)), ("k_hip", 0, (0.0, 0.0, 0.0)),
+    ("k_lcalf", 8, (-0.0028, 0.0002, -0.0469)), ("k_lfoot", 3, (0.0, 0.0034, -0.0471)), ("k_lforearm", 7, (0.0, 0.0, -0.034)),
+    ("k_lhand", 5, (0.0, 0.0, -0.028)), ("k_lshouldr", 17, (0.0, 0.0, 0.0)), ("k_lthigh", 2, (-0.0085, 0.0009, -0.0007)),
+    ("k_rcalf", 14, (0.003, 0.0002, -0.0461)), ("k_rfoot", 9, (-0.0002, 0.0034, -0.0475)), ("k_rforearm", 13, (0.0, 0.0, -0.034)),
+    ("k_rhand", 11, (0.0, 0.0, -0.028)), ("k_rshouldr", 17, (0.0, 0.0, 0.0)), ("k_rthigh", 2, (0.0087, 0.0009, -0.0014)),
+    ("k_head", 16, (0.0, 0.0, 0.0)), ("k_neck", 17, (0.0, 0.0, 0.0)), ("k_torso", 1, (0.0, 0.0, 0.0))]
+
+
+def as_player(raw: _Raw3doModel) -> _Raw3doModel:
+    """A character of the campaign on the player's eighteen nodes.
+
+    Boc, Gorc, Pic and Maw have skeletons of their own: flaps, ears and straps go to the part they hang on, the
+    lightsabers are left out (sabers.py takes them), and what a body lacks gets a node without a mesh: Gorc's
+    hips and neck, Maw's legs. The parts keep their places and sizes.
+    """
+    names = [node.name.lower() for node in raw.nodes]
+    if len(raw.nodes) == 18 and "k_hip" in names:
+        return raw
+    by_idx = {node.idx: node for node in raw.nodes}
+
+    def place(idx: int) -> Vec3:
+        out = (0.0, 0.0, 0.0)
+        while idx >= 0:
+            out = tuple(a + b for a, b in zip(out, by_idx[idx].pos))  # type: ignore[assignment]
+            idx = by_idx[idx].parent_idx
+        return out
+
+    goes_to: dict[int, str] = {}
+    at: dict[str, Vec3] = {}
+    for node in raw.nodes:
+        part = body_part(node.name)
+        if part.startswith("k_"):
+            at[part] = place(node.idx)
+    for node in raw.nodes:
+        up: int = node.idx
+        while up >= 0 and not body_part(by_idx[up].name).startswith("k_") and "saber" not in by_idx[up].name.lower():
+            up = by_idx[up].parent_idx
+        if up >= 0 and "saber" not in by_idx[up].name.lower():
+            goes_to[node.idx] = body_part(by_idx[up].name)
+    if "k_hip" not in at:
+        left, right = at["k_lthigh"], at["k_rthigh"]
+        at["k_hip"] = tuple((a + b) / 2 for a, b in zip(left, right))  # type: ignore[assignment]
+    at.setdefault("k_neck", at["k_head"])
+    pending = [name for name, _, _ in _PLAYER_NODES if name.startswith("k_") and name not in at]
+    while pending:
+        name = pending.pop(0)
+        _, parent, offset = next(row for row in _PLAYER_NODES if row[0] == name)
+        above = _PLAYER_NODES[parent][0]
+        if above in at:
+            at[name] = tuple(a + b for a, b in zip(at[above], offset))  # type: ignore[assignment]
+        else:
+            pending.append(name)
+
+    meshes: list[_Raw3doMesh] = []
+    nodes: list[_Raw3doNode] = []
+    for idx, (name, parent, _) in enumerate(_PLAYER_NODES):
+        mesh = _Raw3doMesh(len(meshes), name, [], [], [])
+        for node in raw.nodes:
+            if goes_to.get(node.idx) != name or not 0 <= node.mesh_idx < len(raw.geoset0_meshes):
+                continue
+            own = raw.geoset0_meshes[node.mesh_idx]
+            shift = tuple(p + q - r for p, q, r in zip(place(node.idx), node.pivot, at[name]))
+            verts, uvs = len(mesh.verts), len(mesh.uvs)
+            mesh.verts += [tuple(a + b for a, b in zip(v, shift)) for v in own.verts]  # type: ignore[misc]
+            mesh.uvs += own.uvs
+            mesh.faces += [_Raw3doFace(f.mat_idx, f.face_type, f.geo_mode, f.light_mode, f.tex_mode,
+                                       [v + verts for v in f.vert_idxs], [u + uvs if u >= 0 else u for u in f.uv_idxs])
+                           for f in own.faces]
+        here = at.get(name, (0.0, 0.0, 0.0))
+        above = at.get(_PLAYER_NODES[parent][0], (0.0, 0.0, 0.0)) if parent >= 0 else (0.0, 0.0, 0.0)
+        nodes.append(_Raw3doNode(idx, 0, 0, len(meshes), parent, tuple(a - b for a, b in zip(here, above)),  # type: ignore[arg-type]
+                                 (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), name))
+        meshes.append(mesh)
+    return _Raw3doModel(raw.version, raw.materials, raw.radius, raw.insert_offset, meshes, nodes)
+
+
 def _build_part_from_raw(
     raw_model: _Raw3doModel,
     raw_mesh: _Raw3doMesh,
@@ -953,9 +1057,13 @@ def _build_part_from_raw(
 
 
 def _decode_used_materials(
-    assets: SithAssets, raw_model: _Raw3doModel, prefer: str
+    assets: SithAssets, raw_model: _Raw3doModel, prefer: str, palette: str = ""
 ) -> dict[str, MatTexture]:
-    """Decode all materials actually referenced by visible Geoset 0 faces."""
+    """Decode all materials actually referenced by visible Geoset 0 faces.
+
+    The campaign's characters are painted with the colors of the level that they appear in: `palette`.
+    """
+    cmp_rgb = assets.palette(palette)
     needed_tex: set[str] = set()
     needed_solid: set[str] = set()
     for node in raw_model.nodes:
@@ -975,10 +1083,10 @@ def _decode_used_materials(
     materials: dict[str, MatTexture] = {}
     for mname in sorted(needed_tex | needed_solid):
         raw_mat = assets.read_mat(mname, prefer=prefer)
-        decoded = decode_mat(raw_mat, assets.cmp_rgb, mname, force_solid=False)
+        decoded = decode_mat(raw_mat, cmp_rgb, mname, force_solid=False)
         materials[mname] = decoded
         if mname in needed_solid and not decoded.is_solid:
-            materials[f"{mname}#solid"] = decode_mat(raw_mat, assets.cmp_rgb, f"{mname}#solid", force_solid=True)
+            materials[f"{mname}#solid"] = decode_mat(raw_mat, cmp_rgb, f"{mname}#solid", force_solid=True)
 
     if any(
         face.geo_mode != 0 and not (0 <= face.mat_idx < len(raw_model.materials))
@@ -1032,6 +1140,9 @@ def _measure_feet_and_crown_y(raw_model: _Raw3doModel, world_tk: dict[int, Vec3]
                 y_max = ty
     if not math.isfinite(y_min):
         return 0.0, 1.84
+    feet = [nd for nd in raw_model.nodes if nd.idx in (4, 10) and not raw_model.geoset0_meshes[nd.mesh_idx].verts]
+    if feet:                                            # Maw floats as high as if he stood
+        y_min = min(world_tk[nd.idx][1] for nd in feet) - 0.073
     return y_min, y_max
 
 
@@ -1065,8 +1176,8 @@ def _compute_tpose_world_joints_tk(upright_tk: dict[int, Vec3], feet_y_m: float)
 def load_jk_model(assets: SithAssets, spec: FighterSpec) -> LoadedJkModel:
     """Load a stock JKDF2 / MotS MP fighter into TK-axis T-posed `LoadedJkModel`."""
     raw_bytes = assets.read_3do(spec.model_3do, prefer=spec.source_game)
-    raw_model = parse_3do(raw_bytes)
-    materials = _decode_used_materials(assets, raw_model, prefer=spec.source_game)
+    raw_model = as_player(parse_3do(raw_bytes))
+    materials = _decode_used_materials(assets, raw_model, prefer=spec.source_game, palette=spec.palette)
 
     upright_tk = _compute_upright_world_joints_tk(raw_model)
     feet_y_m, crown_y_m = _measure_feet_and_crown_y(raw_model, upright_tk)
@@ -1126,8 +1237,8 @@ def load_jk_model_world_pose(assets: SithAssets, spec: FighterSpec) -> LoadedJkM
     turntable hologram rendering.
     """
     raw_bytes = assets.read_3do(spec.model_3do, prefer=spec.source_game)
-    raw_model = parse_3do(raw_bytes)
-    materials = _decode_used_materials(assets, raw_model, prefer=spec.source_game)
+    raw_model = as_player(parse_3do(raw_bytes))
+    materials = _decode_used_materials(assets, raw_model, prefer=spec.source_game, palette=spec.palette)
 
     upright_tk = _compute_upright_world_joints_tk(raw_model)
     feet_y_m, crown_y_m = _measure_feet_and_crown_y(raw_model, upright_tk)

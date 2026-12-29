@@ -23,6 +23,7 @@
 #include <string.h>
 
 #include "guest.h"
+#include "roster.h"
 #include "roster_shots.h"
 
 enum {
@@ -36,14 +37,22 @@ enum {
     ACTOR_FRAME       = 0x34u,
     FRAME_MARKS       = 6u,
     MARK_FREE         = 0x200u,         /* another move may follow */
+    ADDR_CLOCK        = 0x800AAE04u,
+    NODE_MARKS        = 0x8Cu,          /* of a joint's node: 2 strikes, 4 leaves a trail, 8 is "now" */
+    BLADE_ROOT        = 0x15u,
+    BLADE_TIP         = 0x17u,
 
     FN_TAKE_MOVES     = 0x8002F8E8u,
     FN_TAKE_COMMANDS  = 0x8002F9DCu,
     FN_START_MOVE     = 0x80029014u,
+    FN_STRIKE         = 0x80041638u,    /* a0 player, a1 joint, a2 the other: does it hit him? */
 
     PLAYER_KEYS       = 0x38u,
     PLAYER_SIDE       = 0x78u,
+    PLAYER_SAFE_UNTIL = 0xFCu,
     PLAYER_MOVE       = 0x10Cu,         /* -> the entry of the running one */
+    PLAYER_FLAGS      = 0x110u,
+    FLAG_ARMED        = 0x8000u,
     PLAYER_MOVES      = 0x130u,
     PLAYER_MOVE_TABLE = 0x134u,
     PLAYER_COMMANDS   = 0x138u,
@@ -64,6 +73,7 @@ enum {
     ROWS_BYTES        = 32u,
     BUTTONS_BYTES     = 0x120u,
     STRING_BYTES      = 8u,
+    STRING_STATE      = 0x7F00u,        /* in a side's part of MOVES_SHOTS, which snapshots hold */
 
     FILE_MAGIC        = 0x564F4D4Fu,    /* "OMOV" */
     FILE_VERSION      = 2u,
@@ -83,7 +93,6 @@ typedef struct side_moves {
     uint32_t offset[PARTS], length[PARTS];
     uint32_t library, move_table, command_list, combo_list;     /* in the game's memory */
     uint32_t entry;                                             /* the fighter's own routine */
-    uint32_t running, begun, next, later;                       /* strings: the move that runs and the two after it */
 } side_moves;
 
 static side_moves sides[2];
@@ -238,29 +247,65 @@ void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc) {
  * the one before it lasts. */
 void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
+    enum { RUNNING = 0, BEGUN = 4, NEXT = 8, LATER = 12 };
     uint32_t pressed = guest_u32(c->r[4]) & 0xF0u, player = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
-    side_moves *s = &sides[side];
+    const side_moves *s = &sides[side];
+    uint32_t m = MOVES_SHOTS + side * MOVES_SHOTS_SIDE + STRING_STATE;
     original(c);
     if (!s->file || !s->length[PART_STRINGS] || guest_u32(player + PLAYER_MOVE_TABLE) != s->move_table) return;
     uint32_t record = guest_u32(player + PLAYER_MOVE), entry = record ? guest_u32(record) : 0u;
     uint32_t move = entry >= s->move_table ? (entry - s->move_table) / MOVE_BYTES : s->moves;
-    if (move != s->running) {                               /* one of ours takes a frame to begin */
-        if (move != s->begun) s->next = s->later = 0;
-        s->running = move;
-    }
+    if (move == guest_u32(m + BEGUN)) put_u32(m + BEGUN, 0);        /* one of ours takes a frame to begin */
+    else if (move != guest_u32(m + RUNNING)) { put_u32(m + BEGUN, 0); put_u32(m + NEXT, 0); put_u32(m + LATER, 0); }
+    put_u32(m + RUNNING, move);
+    uint32_t begun = guest_u32(m + BEGUN), next = guest_u32(m + NEXT);
     if (pressed) {
         const uint8_t *p = s->file + s->offset[PART_STRINGS];
-        uint32_t from = s->next ? s->next : move, *to = s->next ? &s->later : &s->next;
+        uint32_t from = next ? next : begun ? begun : move, to = m + (next ? LATER : NEXT);
         for (uint32_t i = 0; i < s->length[PART_STRINGS] / STRING_BYTES; i++, p += STRING_BYTES)
-            if ((uint32_t)(p[0] | p[1] << 8) == from && (pressed & p[2])) *to = (uint32_t)(p[4] | p[5] << 8);
+            if ((uint32_t)(p[0] | p[1] << 8) == from && (pressed & p[2])) put_u32(to, (uint32_t)(p[4] | p[5] << 8));
+        next = guest_u32(m + NEXT);
     }
-    uint32_t frame = s->next && s->next < s->moves && move != s->moves ? guest_u32(guest_u32(ADDR_ACTORS) + side * ACTOR_BYTES + ACTOR_FRAME) : 0u;
+    if (!next || next >= s->moves || begun) return;
+    uint32_t frame = guest_u32(guest_u32(ADDR_ACTORS) + side * ACTOR_BYTES + ACTOR_FRAME);
     if (frame && (guest_u16(frame + FRAME_MARKS) & MARK_FREE) &&
-        call_guest(c, FN_START_MOVE, player, s->move_table + s->next * MOVE_BYTES, 1, 0, NULL, 0) == 0xFFFFFFFFu) {
-        s->begun = s->next;
-        s->next = s->later;
-        s->later = 0;
+        call_guest(c, FN_START_MOVE, player, s->move_table + next * MOVE_BYTES, 1, 0, NULL, 0) == 0xFFFFFFFFu) {
+        put_u32(m + BEGUN, next);
+        put_u32(m + NEXT, guest_u32(m + LATER));
+        put_u32(m + LATER, 0);
         put_u8(player + PLAYER_KEYS, 0);
+    }
+}
+
+/* Boc's second lightsaber. The game looks for blows at the joints 0x11 to 0x14 when a weapon is in hand; his other
+ * blade is 0x15 to 0x17 (tools/jk_roster/bmd.py). */
+static uint32_t second_blade(unsigned side) {
+    return sides[side].file ? guest_u32(ADDR_JOINTS + side * 128u + BLADE_TIP * 4u) : 0u;
+}
+
+void motk_moves_strikes(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    uint32_t player = c->r[4], other = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
+    original(c);
+    uint32_t tip = second_blade(side), marks = tip ? guest_u32(tip + NODE_MARKS) : 0u;
+    if (!tip || !(guest_u32(player + PLAYER_FLAGS) & FLAG_ARMED)) return;
+    if (marks & 4u) motk_shots_ribbon(c, side, BLADE_ROOT, BLADE_TIP, motk_roster_blade(side));
+    if (c->r[2] || !(marks & 2u) || guest_u32(ADDR_CLOCK) < guest_u32(other + PLAYER_SAFE_UNTIL)) return;
+    for (uint32_t joint = BLADE_TIP; joint > BLADE_ROOT; joint--) {
+        uint32_t hits = call_guest(c, FN_STRIKE, player, joint, other, 0, NULL, 0);
+        if (hits) { c->r[2] = hits; return; }
+    }
+}
+
+/* A blow lands once: the game takes the marks off the joints that it knows. */
+void motk_moves_struck(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    uint32_t side = guest_u16(c->r[4] + PLAYER_SIDE) & 1u;
+    original(c);
+    if (!second_blade(side)) return;
+    for (uint32_t joint = BLADE_ROOT; joint <= BLADE_TIP; joint++) {
+        uint32_t node = guest_u32(ADDR_JOINTS + side * 128u + joint * 4u);
+        if (node) put_u32(node + NODE_MARKS, guest_u32(node + NODE_MARKS) & ~2u);
     }
 }
 

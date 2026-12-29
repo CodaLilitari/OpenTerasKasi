@@ -19,7 +19,7 @@ Example:
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from pathlib import Path
 import sys
@@ -70,7 +70,7 @@ def format_roster_tsv(rows: list[tuple[FighterSpec, bool, bool]]) -> str:
                     spec.group,
                     spec.template,
                     _fmt_rgb_hex(spec.ambient_rgb),
-                    _fmt_rgb_hex(spec.saber_rgb),
+                    _fmt_rgb_hex(spec.saber_rgb) + ("/" + _fmt_rgb_hex(spec.saber_rgb2) if spec.saber_rgb2 else ""),
                     f"0x{flags:02X}" if flags else "0",
                 )
             )
@@ -151,6 +151,7 @@ def run_import(args: argparse.Namespace) -> int:
     from jk_roster.portraits import render_fighter_tims
     from jk_roster.moves import Fighter
     from jk_roster.sith import SithAssets, load_jk_model, load_jk_model_world_pose
+    from jk_roster.sabers import load_saber
     from jk_roster.styles import build_style
     from jk_roster.weapons import arm
 
@@ -196,7 +197,10 @@ def run_import(args: argparse.Namespace) -> int:
             rig = rigs[spec.template]
             jk_model = load_jk_model(assets, spec)
             weapon, gun = arm(assets, spec.weapon)
-            built = build_fighter_bmds(jk_model, spec, rig, gun, weapon.hold if weapon else "rifle")
+            saber = load_saber(assets, spec.saber)
+            if saber is not None:
+                spec = replace(spec, saber_rgb=saber.rgb[0], saber_rgb2=saber.rgb[1])
+            built = build_fighter_bmds(jk_model, spec, rig, gun, weapon.hold if weapon else "rifle", saber)
             m_stats = validate_bmd(built.model_bmd, is_shadow=False)
             s_stats = validate_bmd(built.shadow_bmd, is_shadow=True)
 
@@ -217,7 +221,7 @@ def run_import(args: argparse.Namespace) -> int:
                 voice_bytes = build_owsf_voice_bin(assets, spec, rig.wsf_voice_budget)
             has_voice = len(voice_bytes) > 0
 
-            style = build_style(spec, assets, fighters, weapon, built.model_bmd)
+            style = build_style(spec, assets, fighters, weapon, built.model_bmd, rig)
 
             png_count = 0
             if not args.dry_run and out_dir is not None:

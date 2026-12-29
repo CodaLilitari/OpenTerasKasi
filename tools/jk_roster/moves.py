@@ -204,6 +204,7 @@ class MoveSet:
         self.shots: list[str] = []                      # in the order of arms.bin
         self.strings: list[tuple[int, str, int]] = []   # after this move, this button, that move
         self._taken: dict[tuple[str, int, float], int] = {}
+        self.fit: Callable[[Movement], Movement] = lambda movement: movement     # to a body of another build
 
     # -- movements ------------------------------------------------------------------------------
     def _donor(self, reference: str) -> tuple[Fighter, int]:
@@ -222,7 +223,7 @@ class MoveSet:
             if abs(height - 1.0) > 0.005:
                 for frame in movement:
                     frame.root = tuple(round(c * height) for c in frame.root)  # type: ignore[assignment]
-            self._taken[key] = self.library.add(movement)
+            self._taken[key] = self.library.add(self.fit(movement))
         return self._taken[key]
 
     def _entry_from(self, reference: str, height: float) -> bytearray:

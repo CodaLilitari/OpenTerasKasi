@@ -20,7 +20,7 @@ import math
 import struct
 from typing import Iterable, Sequence as Seq
 
-from .sith import JK_NODE_TO_TK_BONE, JKU_TO_METERS, Mat3, Vec3, _arm_tpose_matrix, _clean_3do_lines, jk_to_tk
+from .sith import JK_NODE_TO_TK_BONE, JKU_TO_METERS, Mat3, Vec3, _arm_tpose_matrix, _clean_3do_lines, body_part, jk_to_tk
 
 LIBRARY_OFFSET = 0x3C800            # in a .plr
 STAY = 0x5AA5                       # what the unpacker writes for "no marks here": the earlier ones stay
@@ -164,6 +164,16 @@ class Library:
             raise ValueError("an animation library holds at most 255 sequences")     # the move table has a byte
         self._entries.append(_Entry(encode_movement(movement, self.joints), len(movement)))
         return len(self._entries) - 1
+
+    def exchange(self, index: int, movement: Movement) -> None:
+        self._entries[index] = _Entry(encode_movement(movement, self.joints), len(movement))
+
+    def widen(self, joints: int) -> None:
+        """Make room for more joints; what there is does not turn them."""
+        movements = [self.movement(index) for index in range(len(self))]
+        self.joints = max(self.joints, joints)
+        for index, movement in enumerate(movements):
+            self.exchange(index, movement)
 
     def write(self) -> bytes:
         table = bytearray()
@@ -326,25 +336,6 @@ class Key:
         t = max(0.0, frame - entry.frame)
         return (tuple(p + d * t for p, d in zip(entry.pos, entry.pos_step)),  # type: ignore[return-value]
                 tuple(p + d * t for p, d in zip(entry.turn, entry.turn_step)))
-
-
-_PARTS = {
-    "k_hip": "hip hips pelvis", "k_torso": "torso chest", "k_neck": "neck", "k_head": "head",
-    "k_rshouldr": "rshouldr rshoulder rarm ruparm rbicep", "k_rforearm": "rforearm r4arm rfarm rlowarm", "k_rhand": "rhand",
-    "k_lshouldr": "lshouldr lshoulder larm luparm lbicep", "k_lforearm": "lforearm l4arm lfarm llowarm", "k_lhand": "lhand",
-    "k_rthigh": "rthigh rleg rupleg", "k_rcalf": "rcalf rshin rlowleg", "k_rfoot": "rfoot",
-    "k_lthigh": "lthigh lleg lupleg", "k_lcalf": "lcalf lshin llowleg", "k_lfoot": "lfoot"}
-_PART_OF = {word: part for part, words in _PARTS.items() for word in words.split()}
-
-
-def body_part(name: str) -> str:
-    """The player skeleton's name for a part of any of the games' people: Jerec's `l4arm`, Sariss's `s_lforearm`."""
-    plain = name.lower()
-    head, _, rest = plain.partition("_")
-    for word in (plain, rest if len(head) <= 3 else "", plain[2:] if plain.startswith("st") else ""):
-        if word in _PART_OF:
-            return _PART_OF[word]
-    return plain
 
 
 def parse_key(data: bytes) -> Key:
@@ -605,6 +596,18 @@ class Body:
             frame.root = (frame.root[0], frame.root[1], round(-self.lowest(frame) / self.stretch))
         return movement
 
+    def fit(self, movement: Movement, other: "Body") -> Movement:
+        """Bring a movement made for another body to this one: the feet as high as they were, for these legs."""
+        def reach(body: "Body") -> float:
+            return sum(math.dist((0.0, 0.0, 0.0), body.places[j]) for j in (2, 3)) - min(p[1] for p in body.soles[3])
+
+        ratio = reach(self) / reach(other)
+        for frame in movement:
+            up = other.lowest(frame) + frame.root[2] * other.stretch
+            frame.root = (round(frame.root[0] * ratio), round(frame.root[1] * ratio),
+                          round((up * ratio - self.lowest(frame)) / self.stretch))
+        return movement
+
     def ahead(self, frame: Frame, joint: int) -> float:
         """How far a joint is in front of the place where the fighter stands."""
         pose = movement_pose(frame, 1.0)
@@ -617,6 +620,25 @@ class Body:
             out += _apply(pose.world[turned], self.places[joint])[2]
             joint = parent
         return out
+
+
+_OTHER_SIDE = {1: 4, 2: 5, 3: 6, 4: 1, 5: 2, 6: 3, 11: 14, 12: 15, 13: 16, 14: 11, 15: 12, 16: 13}
+
+
+def mirror(movement: Movement) -> Movement:
+    """Left for right. What the right hand holds is then in the left."""
+    for frame in movement:
+        frame.root = (-frame.root[0], frame.root[1], frame.root[2])
+        turns = [(x, -y, -z) for x, y, z in frame.turns]
+        marks = list(frame.marks)
+        for joint, other in _OTHER_SIDE.items():
+            x, y, z = frame.turns[other]
+            turns[joint] = (x, -y, -z)
+            if other < len(marks):
+                marks[joint] = frame.marks[other]
+        frame.turns = [tuple(_signed(v, 12) for v in turn) for turn in turns]  # type: ignore[misc]
+        frame.marks = marks
+    return movement
 
 
 def leap(movement: Movement, first: int, last: int, height: float) -> Movement:

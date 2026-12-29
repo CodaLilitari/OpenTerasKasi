@@ -1,8 +1,8 @@
-"""How each of the thirty fights. styles.py has the tools; this says who does what.
+"""How each of the roster fights. styles.py has the tools; this says who does what.
 
 Who carries what, and which powers a Jedi has, follows the games: the computer's characters and their puppets
 (*.pup), the bosses' scripts, and MotS's multiplayer personalities. Their own animations come first; what they do
-not have there comes from the nine fighters of Teräs Käsi, mixed so that no two of the thirty share a set.
+not have there comes from the nine fighters of Teräs Käsi, mixed so that no two share a set.
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Callable
 
 from .arms import BOTH_HANDS, HAND, NO_FLASH, OTHER_HAND, PULLS, Shot, light
-from .styles import (BLADE, FAR, LEFT_FOOT, LEFT_HAND, MIDDLE, NEAR, RIGHT_FOOT, RIGHT_HAND, SHOTS, SOUND_AWAY, SOUND_DRAW,
+from .styles import (BLADE, FAR, LEFT_HAND, MIDDLE, NEAR, RIGHT_HAND, SECOND_BLADE, SHOTS, SOUND_AWAY, SOUND_DRAW,
                      SOUND_HIT, SOUND_SWING, VERY_FAR, Style)
 from .weapons import CHARGE, FLASH, THERMAL
 
@@ -38,6 +38,8 @@ SIGHT = Shot("arc", life=40, damage=4, level=2, push=1, radius=0x1400, every=9, 
 ROCKS = Shot("straight", speed=0x220, life=40, damage=9, level=2, push=8, count=3, every=5, fan=0x50, power=0x38, joint=HAND, origin=0,
              image="turn:rok_2/turn:rok_1", width=0xA0, burst="glow", burst_size=0x180, glow=light(150, 130, 110),
              fire="forcethrow01", hit="expl_07", empty="forcesee01", flags=NO_FLASH)
+QUAKE = Shot("blast", 0, 2, 0, level=1, push=3, heavy=1, blast=0xC00, blast_damage=16, blast_reaction=51, power=0x20, joint=HAND, origin=0,
+             burst="glow", burst_size=0x700, glow=light(150, 120, 80), glow_size=0x600, fire="expl_06", empty="landbasic01", flags=NO_FLASH)
 STATIC = Shot("arc", life=12, damage=5, level=2, push=3, radius=0x700, every=5, blast_damage=10, blast_reaction=57, joint=HAND,
               origin=OTHER_HAND, image="along:ligt3", width=0x40, burst="glow", burst_size=0x180, glow=BLUE, glow_size=0x100,
               fire="forcelitning03/forcelitning02", flags=BOTH_HANDS | NO_FLASH)
@@ -101,16 +103,16 @@ def trainer_kyle(s: Style) -> None:
 
 
 def dark_kyle(s: Style) -> None:
-    """The temple's boss: heavy two-part blows, the thrown saber, lightning and deadly sight."""
-    duelist(s, "bostand|kystand1", power=False)
+    """What waits in the temple: the high guard of his duel with Mara, the thrown saber, lightning and deadly sight."""
+    duelist(s, "kkyel2|kystand1", power=False)
     s.m.drop("darth_force_choke_start")
-    one = s.blow("overhead_saber", "gobonk|kysabrf1", 28, 2, pace=1.35, push=100)
-    left, right = (s.blow("darth_l_saber", "goslice|kysabrl1", 20, 3, part=0, pace=1.25),
-                   s.blow("darth_r_saber", "goslice|kysabrr1", 24, 3, 41, part=1, pace=1.25))
-    s.blow("r_saber_jab", "bocut|kysabrf2", 20, 2, part=0, pace=1.2, push=120)
-    s.blow("darth_saber_uppercut", "bochop|kysabrb1", 28, 2, 46, part=1, pace=1.2)
-    s.string("CB", left, right, what="low cut and backhand")
-    s.string("DD", one, "r_saber_jab", what="chop and thrust")
+    one = s.blow("overhead_saber", "kkftk1|kysabrf1", 28, 2, end=15, hit=(12, 19), pace=1.1, push=110)
+    left = s.blow("darth_l_saber", "kycharge", 21, 3, part=0, pace=1.15)
+    right = s.blow("darth_r_saber", "kycharge", 23, 3, 41, part=1, pace=1.15)
+    thrust = s.blow("r_saber_jab", "mjduel_a|kysabrf2", 22, 2, 38, end=11, hit=(9, 16), push=140)
+    s.blow("darth_saber_uppercut", "kysnap3", 28, 2, 46, pace=1.1, push=80)
+    s.string("CB", left, right, what="cut and backhand")
+    s.string("DD", one, thrust, what="chop and thrust")
     s.take(r_kick_to_head="dv:r_spin_kick_high", l_front_high_kick="ch:chew_l_front_high_kick", r_punch="dv:r_spin_backhand",
            slide="th:slide")
     s.power("VX>D", "lightning", "kyltblt0", "lightning", LIGHTNING, 40, MIDDLE, at=6, pace=0.75)
@@ -144,7 +146,7 @@ def sariss(s: Style) -> None:
     s.blow("darth_r_saber", "saatt2|kysabrr1", 18, 3, part=0, pace=1.3)
     s.blow("darth_l_saber", "saatt2|kysabrl1", 20, 3, part=1, pace=1.3)
     s.blow("r_saber_2_l_saber", "saatt2|kysabrl1", 15, 2, part=1, pace=1.4)      # where the long chain begins
-    s.tell("B C", "double cut")
+    s.string("BC", "darth_r_saber", "darth_l_saber", what="double cut")
     s.blow("r_saber_jab", "kystab2", 19, 2, 38, pace=0.9, push=140, hit=(5, 13))
     leap = s.blow("r_saber_spin_hi_clothesline", "saspattk|kysnap3", 32, 4, 49, pace=1.2, push=160, air=(4, 24, 900))
     s.string("DD", cut, "r_saber_jab", what="cut and thrust")
@@ -170,27 +172,118 @@ def jerec(s: Style) -> None:
 
 
 def dark_rahn(s: Style) -> None:
-    """What the Valley makes of Rahn: Maw's spinning cuts, rocks out of the ground, and the grip."""
-    duelist(s, "mastand|kystand1", power=False, legs="darth_idle")
-    legs = "darth_idle"
-    one, two = (s.blow("overhead_saber", "macut|kysabrf1", 27, 2, part=0, pace=1.5, legs="overhead_saber"),
-                s.blow(None, "macut|kysabrf2", 30, 2, 41, part=1, pace=1.5, legs="overhead_saber", push=90))
-    s.blow("darth_r_saber", "maspin|kysabrr1", 24, 3, part=0, pace=1.4, legs="darth_r_saber")
-    s.blow("darth_l_saber", "maspin|kysabrl1", 26, 3, 41, part=1, pace=1.4, legs="darth_l_saber")
-    s.string("DD", one, two, what="two chops")
-    s.tell("B, C", "spinning cuts")
+    """What the Valley would make of Rahn: the blade before his face, few and heavy cuts, rocks out of the ground, the grip."""
+    duelist(s, "kkcom2|kystand1", power=False)
+    chop = s.blow("overhead_saber", "kkcom3|kysabrf1", 30, 2, start=10, hit=(11, 18), pace=1.0, push=90)
+    s.blow("darth_r_saber", "kysnap2", 25, 3, 41, pace=1.05)
+    s.swap("darth_l_saber", "ls:l_low_spin_saber_180")
+    s.string("DC", chop, "darth_l_saber", what="chop, then around")
     s.take(r_spin_kick_high="ho:r_spin_kick", l_front_high_kick="ho:l_front_kick", r_front_low_kick="ho:spin_low_kicks",
-           pistol_whip="ls:luke_precision2_cutting02")
+           pistol_whip="ls:luke_precision2_cutting02", r_high_spin_saber="ls:r_saber_spin_hi_clothesline")
     s.chain("ls", after="darth_r_saber", armed=True)
     s.tell("VX>D", "Force grip")
-    s.power("VX>C", "throws rocks", "mathrow|kydestr0", "rocks", ROCKS, 45, FAR, at=14, legs=legs)
-    s.power("VZ<D", "Force pull", "magrip|kyfpull0", "pull", PULL, 35, FAR, at=12, end=16, legs=legs)
+    s.power("VX>C", "throws rocks", "kydestr0", "rocks", ROCKS, 45, FAR, pace=0.8)
+    s.power("VZ<D", "Force pull", "kyfpull0", "pull", PULL, 35, FAR, at=12)
+
+
+BOTH_BLADES = BLADE + SECOND_BLADE
+
+
+def boc(s: Style) -> None:
+    """Two purple blades, and mad: he crouches, chops and cuts with both, leaps, and throws the Force about."""
+    duelist(s, "bostand", "boblock")
+    s.sounds.instead(SOUND_SWING, ["ltsaberswingdbl01", *SWINGS[:2]], turns=True)
+    one = s.blow("overhead_saber", "bochop", 21, 2, part=0, pace=1.25, joints=BOTH_BLADES)
+    two = s.blow(None, "bochop", 24, 2, 38, part=1, pace=1.25, joints=BOTH_BLADES, push=100)
+    three = s.blow("darth_r_saber", "bocut", 19, 3, part=0, pace=1.25, joints=BOTH_BLADES)
+    four = s.blow("darth_l_saber", "bocut", 22, 3, 41, part=1, pace=1.25, joints=BOTH_BLADES)
+    s.blow("r_saber_jab", "bochop", 23, 2, 38, part=1, pace=1.5, joints=BOTH_BLADES, push=140)
+    s.blow("r_saber_2_l_saber", "bocut", 17, 2, part=1, pace=1.5, joints=BOTH_BLADES)
+    s.string("DD", one, two, what="double chop")
+    s.string("BC", three, four, what="double cut")
+    leap = s.blow("r_saber_spin_hi_clothesline", "boleap", 34, 4, 49, pace=1.2, hit=(17, 27), push=170, air=(6, 27, 1300),
+                  joints=BOTH_BLADES, trail=True)
+    s.on("VX>C", leap, "leaps with both blades", power=3, kind=0)
+    s.plays(leap, 30, MIDDLE, True, 0)
+    s.blow("l_punch", "bocut", 14, 3, part=1, pace=1.7, joints=LEFT_HAND, trail=False)
+    s.take(r_kick_to_head="th:r_kick_to_mid", l_front_high_kick="bf:spin_low_kicks", r_front_low_kick="al:shin_kicks01",
+           darth_saber_uppercut="dv:underhand_saber_turnaround180", figure_8_swing="dv:darth_3hit")
+    s.power("VX>D", "lightning", "bobolt", "lightning", LIGHTNING, 45, MIDDLE, at=12, pace=1.1)
+    s.power("VZ<D", "throws you away", "bothrow", "push", THROW_UP, 40, MIDDLE, at=18, pace=1.2)
+    s.pose(75, "bowin", end=60)
+
+
+def gorc(s: Style) -> None:
+    """The largest and the slowest, with a blade as long as a man: every blow knocks through, and the ground shakes."""
+    duelist(s, "gostand", "goblock", power=False)
+    s.sounds.instead(SOUND_SWING, ["ltsaberswing07", "ltsaberswing08"], turns=True)
+    s.blow("overhead_saber", "gobonk", 40, 4, 56, pace=1.25, push=80, blend=6)
+    one = s.blow("darth_r_saber", "goslice", 30, 2, part=0, pace=1.2)
+    two = s.blow("darth_l_saber", "goslice", 34, 3, 41, part=1, pace=1.2, push=90)
+    s.string("BC", one, two, what="both ways")
+    s.blow("pistol_whip", "goslice", 32, 3, 38, part=1, pace=1.35, push=120)
+    s.take(r_spin_kick_high="ch:chew_r_kick_to_head", l_front_high_kick="ch:l_front_kick", r_front_low_kick="ch:r_front_low_kick",
+           r_front_kick="ch:walking_knee", r_punch="ch:chew_r_push", l_punch="ch:chew_l_push", r_spin_backhand="ch:gorilla_slap",
+           slide="ch:shoulder_slam", l_hammer_punch="ch:l_hammer_punch", r_knee="th:thok_head_rush")
+    s.pose(153, "gogrip", end=20, longest=24)           # the grip keeps the game's program and has his arm
+    s.tell("VX>D", "Force grip")
+    s.shot("quake", QUAKE)
+    stamp = s.act(None, "goland", "quake", at=6, joint=HAND, like="th:thok_butt_drop_shockwave", damage=0, level=1)
+    s.on("VVVA", stamp, "shakes the ground", armed=None, kind=0)
+    for armed in (True, False):
+        s.plays(stamp, 30, NEAR, armed, 0)
+    s.pose(75, "gowin")
+
+
+def pic(s: Style) -> None:
+    """Small, fast and left-handed: he is under most blows, and over you before they end."""
+    duelist(s, "pistand", "piblock")
+    s.sounds.instead(SOUND_SWING, ["ltsaberswing03", "ltsaberswing05"], turns=True)
+    one = s.blow("overhead_saber", "pisaber", 16, 2, pace=1.2, push=110)
+    two = s.blow("darth_r_saber", "pislice", 17, 3, pace=1.25, push=120, hit=(4, 14), air=(1, 16, 500))
+    three = s.blow("darth_l_saber", "piswipe", 17, 2, pace=1.25, push=120, hit=(4, 16), air=(1, 18, 700))
+    stab = s.blow("r_saber_jab", "pistab", 20, 2, 38, pace=1.25, push=170)
+    s.string("DB", one, two, what="cut and spin")
+    s.string("BC", two, three, what="spins twice")
+    s.string("DD", one, stab, what="cut and stab")
+    leap = s.blow("forward_flip", "pislice", 26, 4, 49, pace=0.9, push=230, hit=(8, 20), air=(1, 22, 1900))
+    s.on("VX>C", leap, "jumps over and strikes from above", power=3, kind=0)
+    s.plays(leap, 40, MIDDLE, True, 0)
+    s.take(r_kick_to_head="le:flip_kick", l_front_high_kick="al:handspring_kick", r_front_low_kick="al:spin_low_kicks",
+           r_saber_spin_hi_clothesline="ls:light_saber_sweep", slide="le:dive_roll")
+    s.power("VX>D", "Force pull", "pijump", "pull", PULL, 40, FAR, at=3, pace=0.4)
+    s.power("VZ<D", "Force push", "pijump", "push", THROW_UP, 30, NEAR, at=3, pace=0.4)
+    s.m.nears = (1100, 2600)
+
+
+def maw(s: Style) -> None:
+    """Has no legs since Rahn: he floats, spins, comes in from across the arena, and throws rocks."""
+    duelist(s, "mastand", "mablock1", power=False, legs="darth_idle")
+    s.sounds.instead(SOUND_SWING, ["ltsaberswing08", "ltsaberswing06"], turns=True)
+    one = s.blow("overhead_saber", "macut", 27, 2, part=0, pace=1.5, legs="overhead_saber")
+    two = s.blow(None, "macut", 30, 2, 41, part=1, pace=1.5, legs="overhead_saber", push=90)
+    three = s.blow("darth_r_saber", "maspin", 24, 3, part=0, pace=1.35, legs="darth_r_saber")
+    four = s.blow("darth_l_saber", "maspin", 26, 3, 41, part=1, pace=1.35, legs="darth_l_saber")
+    s.string("DD", one, two, what="two chops")
+    s.string("BC", three, four, what="spins with the blade out")
+    charge = s.blow("deep_thrust_lunge", "macharge", 32, 2, 49, pace=2.2, push=330, hit=(5, 28), legs="deep_thrust_lunge")
+    s.on("VX>C", charge, "flies at you", power=3, kind=0)
+    s.plays(charge, 40, FAR, True, 0)
+    # Whatever the template does with its feet, he does with his hands.
+    s.take(r_spin_kick_high="dv:r_spin_backhand", l_front_high_kick="ch:chew_l_push", r_front_low_kick="hs:l_gutpunch",
+           r_front_kick="ch:chew_r_push", r_knee="hs:r_gutpunch", slide="dv:shoulder_slam", darth_r_kick_stomp_ground="dv:l_hammer_punch",
+           crouch_l_spin_kick_to_knee="dv:crouch_l_punch", crouch_r_kick_to_knee="dv:crouch_r_punch",
+           jump_hi_l_kick03="dv:jump_hi_r_punch03", jump_lo_l_kick03="dv:jump_lo_r_punch03", jump_up_r_kick_male="dv:jump_up_r_punch")
+    s.pose(153, "magrip", end=20, longest=24, legs="darth_idle")
+    s.tell("VX>D", "Force grip")
+    s.power("VZ<D", "throws rocks", "mathrow", "rocks", ROCKS, 45, FAR, at=20, legs="darth_idle")
+    s.pose(75, "mawin", legs="darth_idle")
 
 
 # ---- the ones with guns ------------------------------------------------------------------------------------
 def gunman(s: Style, stand: str, fire: str, aim: int = 5, slow: int = 9, smack: str = "", hit: tuple[int, int] | None = None,
            damage: int = 24, reaction: int = -1, joints: tuple[int, ...] = BLADE, pace: float = 1.0, legs: str = "",
-           keep: bool = False) -> int:
+           keep: bool = False, at: int | None = None) -> int:
     """A gun in hand: triangle fires it, the quarter circle is its second trigger, forward and triangle hits with it."""
     t = s.spec.template
     straight, up, slant, low, _ = SHOTS[t]
@@ -201,8 +294,8 @@ def gunman(s: Style, stand: str, fire: str, aim: int = 5, slow: int = 9, smack: 
     s.sounds.instead(SOUND_HIT, ["punch01", "punch02", "punch03"], turns=True)
     s.sounds.instead(SOUND_DRAW[t], [weapon.draw])
     s.sounds.instead(SOUND_AWAY[t], [weapon.away])
-    shot = s.act(None, fire, "fire", aim=aim, free=aim + slow, legs=legs)
-    s.act(straight, fire, "second", aim=aim + 4, free=aim + 4 + slow + 4, legs=legs)
+    shot = s.act(None, fire, "fire", at=at, aim=aim, free=aim + slow, legs=legs)
+    s.act(straight, fire, "second", at=at, aim=aim + 4, free=aim + 4 + slow + 4, legs=legs)
     for index in (up, slant, low):
         s.m.fires(index, "fire")
     s.press("D", shot, weapon.name)
@@ -404,7 +497,7 @@ def commando(s: Style) -> None:
 
 def rugar(s: Style) -> None:
     """Lets the rails do the hunting: seekers, mines, and kicks to keep you where they land."""
-    gunman(s, "kystand2", "kyfirebg", aim=6, slow=14, smack="kysabrl1", damage=24, reaction=34, pace=0.9)
+    gunman(s, "kystand2", "kyfirebg", at=1, aim=6, slow=14, smack="kysabrl1", damage=24, reaction=34, pace=0.9)
     s.take(r_uppercut="al:gazelle_kick", r_gutpunch="le:double_roundhouse01", r_spin_kick="hs:ax_kick", r_spin_kick_high="al:crescent_kick",
            r_front_kick="al:r_kick_double_side01", l_gutpunch="ho:hoar_3spin")
     s.chain("ho", after="r_spin_kick_high", armed=None)
@@ -463,7 +556,7 @@ def abron(s: Style) -> None:
 
 def rebel_commander(s: Style) -> None:
     """Rails for walkers, used on people: charges that stick, and boots to win the time."""
-    gunman(s, "kystand2", "kyfirebg", aim=8, slow=14, smack="icsmack|kysabrb2", damage=26, reaction=41)
+    gunman(s, "kystand2", "kyfirebg", at=1, aim=8, slow=14, smack="icsmack|kysabrb2", damage=26, reaction=41)
     s.take(r_uppercut="hs:two_fist_uppercut", r_gutpunch="ch:r_hammer_punch", r_spin_kick="al:r_kick_to_mid", r_spin_kick_high="hs:r_spin_kick",
            r_front_kick="th:thok_l_front_kick", l_gutpunch="hs:l_gutpunch")
     throws(s, "thermal detonator", "thermal", THERMAL, 25)
@@ -490,7 +583,7 @@ def threepio(s: Style) -> None:
 
 STYLES: dict[str, Callable[[Style], None]] = {
     "kyle_katarn": kyle, "trainer_kyle": trainer_kyle, "dark_kyle": dark_kyle, "yun": yun, "sariss": sariss, "jerec": jerec,
-    "dark_rahn": dark_rahn, "jan_ors": jan, "greedo": greedo, "imp_officer": officer, "admiral": admiral, "tie_pilot": tie_pilot,
+    "dark_rahn": dark_rahn, "boc": boc, "gorc": gorc, "pic": pic, "maw": maw, "jan_ors": jan, "greedo": greedo, "imp_officer": officer, "admiral": admiral, "tie_pilot": tie_pilot,
     "atat_pilot": atat_pilot, "veamon": veamon, "rebel_officer": rebel_officer, "kaerobani": kaerobani, "pirate_raider_2": pirate_two,
     "bossk": bossk, "krugon": krugon, "one_eye": one_eye, "santiago": santiago, "pirate_raider_1": pirate_one,
     "imp_commando": commando, "rugar": rugar, "scout_trooper": scout, "weequay": weequay, "rebel_soldier": rebel_soldier,

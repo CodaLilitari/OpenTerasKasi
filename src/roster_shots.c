@@ -53,6 +53,7 @@ enum {
     NATIVE_SHOT       = 0x803F0200u,
     NATIVE_PUFF       = 0x803F0204u,
     NATIVE_HELD       = 0x803F0208u,
+    NATIVE_RIBBON     = 0x803F020Cu,
     ROUTINE_COUNT     = 8u,
 
     FILE_MAGIC        = 0x4D52414Fu,    /* "OARM" */
@@ -76,7 +77,7 @@ enum { SHOT_AGAIN = 1, SHOT_NO_FLASH = 2, SHOT_BOTH_HANDS = 4, SHOT_PULLS = 8 };
 
 /* What is kept in the game's memory, so that a saved state has it: MOVES_SHOTS, 0x8000 bytes a side. */
 enum {
-    SIDE_BYTES        = 0x8000u,
+    SIDE_BYTES        = MOVES_SHOTS_SIDE,
     TRIGGER           = 0x0000u,        /* the trigger's state */
     TRIGGER_CLOCK     = 0x00u,          /* when the routine ran last */
     TRIGGER_LEFT      = 0x04u,          /* shots still to come, -1 before the first */
@@ -235,6 +236,8 @@ static void tint(uint32_t sprite, uint32_t rgb, double strength) {
     }
 }
 
+static int joint_place(unsigned side, uint32_t joint, vec *out);
+
 static uint32_t new_sprite(psx_cpu *c, unsigned side, unsigned picture, uint32_t flags, uint32_t routine, uint32_t owner) {
     if (picture >= arms[side].images) return 0;
     const image *m = &arms[side].image[picture];
@@ -322,6 +325,39 @@ static void tick_puff(psx_cpu *c, uint32_t address, uint32_t pc) {
     put_u32(s + 0xC0u, (uint32_t)(scale < 16 ? 16 : scale));
     show(s, side, picture, m->frames > 1u ? (unsigned)age / m->ticks : 0u);
     if (m->frames == 1u) tint(s, guest_u32(s + PUFF_COLOR), 1.0 - (double)age / (double)(life + 1));
+}
+
+/* The light behind a blade that the game does not know of, Boc's second: a strip from where it was to where it is, for
+ * each frame that it swings. The middle of the glow's picture is as good as white. */
+enum { RIBBON = 0x7F40u, RIBBON_LIFE = 6 };
+
+static void tick_ribbon(psx_cpu *c, uint32_t address, uint32_t pc) {
+    (void)address; (void)pc;
+    uint32_t s = c->r[4];
+    int32_t age = guest_s16(s + PUFF_AGE) + 1;
+    put_u16(s + PUFF_AGE, (uint16_t)age);
+    if (age > RIBBON_LIFE) end_sprite(s);
+    else tint(s, guest_u32(s + PUFF_COLOR), 0.8 * (1.0 - (double)age / (RIBBON_LIFE + 1)));
+}
+
+void motk_shots_ribbon(psx_cpu *c, unsigned side, uint32_t root, uint32_t tip, uint32_t rgb) {
+    uint32_t was = memory(side) + RIBBON, now = frames_now();
+    vec a, b;
+    if (!arms[side].images || !joint_place(side, root, &a) || !joint_place(side, tip, &b)) return;
+    uint32_t s = guest_u32(was) + 1u == now ? new_sprite(c, side, 0, 4u, NATIVE_RIBBON, 0) : 0u;
+    if (s) {
+        corners(s, (const vec[4]){guest_vec(was + 4u), guest_vec(was + 16u), a, b});
+        const frame *f = &arms[side].frame[arms[side].image[0].first];
+        uint32_t q = guest_u32(s + 4u) + 0x7Cu;
+        uint8_t u = (uint8_t)(f->u + f->w / 2u), v = (uint8_t)(f->v + f->h / 2u);
+        for (unsigned i = 0; i < 4u; i++) { put_u8(q + 2u * i, (uint8_t)(u + (i & 1u))); put_u8(q + 2u * i + 1u, (uint8_t)(v + (i >> 1))); }
+        put_u16(s + PUFF_AGE, 0);
+        put_u32(s + PUFF_COLOR, rgb);
+        tint(s, rgb, 0.8);
+    }
+    put_u32(was, now);
+    put_vec(was + 4u, a);
+    put_vec(was + 16u, b);
 }
 
 static void held_by_shot(psx_cpu *c, uint32_t address, uint32_t pc) { (void)c; (void)address; (void)pc; }
@@ -701,4 +737,5 @@ void motk_shots_init(void) {
     psx_register_native(NATIVE_SHOT, tick_shot);
     psx_register_native(NATIVE_PUFF, tick_puff);
     psx_register_native(NATIVE_HELD, held_by_shot);
+    psx_register_native(NATIVE_RIBBON, tick_ribbon);
 }

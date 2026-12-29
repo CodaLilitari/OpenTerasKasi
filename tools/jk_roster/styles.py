@@ -13,15 +13,17 @@ from typing import Callable
 from . import anim
 from .arms import HAND, Pictures, Shot, write_arms
 from .moves import AFTER_MOVE, ARMED, START, Command, Fighter, MoveSet, Step, get_field
+from .sabers import SABERS
 from .sith import SithAssets
 from .sounds import Sounds
-from .tk_disc import parse_bmd_bytes
+from .tk_disc import TemplateRig, parse_bmd_bytes
 from .types import FighterSpec
 from .weapons import HOLDS, Weapon
 
 UNITS = 1720.0 / 1.022              # a metre of Jedi Knight's on the skeletons (bmd.py scales the bodies to it)
 BLADE, RIGHT_HAND, LEFT_HAND = (0x11, 0x12, 0x13, 0x14), (0x0C, 0x0D), (0x0F, 0x10)
 RIGHT_FOOT, LEFT_FOOT = (0x02, 0x03), (0x05, 0x06)
+SECOND_BLADE = (0x15, 0x16, 0x17)   # Boc's, which the game does not know (bmd.py, src/roster_moves.c)
 
 # What a template's program does with a body, read from the running game: its size (4096 is 1) and what a
 # movement's height is multiplied by.
@@ -62,7 +64,7 @@ class Style:
     """One fighter's moves, shots and sounds while they are put together."""
 
     def __init__(self, spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter],
-                 weapon: Weapon | None, model: bytes) -> None:
+                 weapon: Weapon | None, model: bytes, rig: TemplateRig) -> None:
         self.spec, self.assets, self.weapon = spec, assets, weapon
         self.m = MoveSet(fighters(spec.template), fighters)
         self.body = anim.Body.of(parse_bmd_bytes(model)[4], STRETCH.get(spec.template, 1.0))
@@ -72,8 +74,33 @@ class Style:
         self.shots: dict[str, Shot] = {}
         self.list: list[tuple[str, str]] = []
         self.guard: anim.Movement | None = None         # his stance, one picture
+        saber = SABERS.get(spec.saber)
+        self.left = bool(saber and saber.left)
+        if saber and saber.second:
+            self.m.library.widen(SECOND_BLADE[-1] + 1)
+        if spec.own_body or self.left:
+            self._refit(rig)
         for name, shot in (weapon.shots if weapon else {}).items():
             self.shot(name, shot)
+
+    # -- a body of his own --------------------------------------------------------------------------
+    def _refit(self, rig: TemplateRig) -> None:
+        """Bring the game's animations to a body that is not the template's: short legs, or a weapon on the left."""
+        stretch = STRETCH.get(self.spec.template, 1.0)
+        places = {bone & 0xFFF: tuple(float(c) for c in rig.bone_pos[bone]) for bone in (0x1000 + j for j in range(7))}
+        x0, y0, z0, x1, _, z1 = rig.bone_bboxes[0x1003]
+        sole = [(x, float(y0), z) for x in (float(x0), float(x1)) for z in (float(z0), float(z1))]
+        other = anim.Body({0: -1, 1: 0, 2: 1, 3: 2, 4: 0, 5: 4, 6: 5}, places, {3: sole, 6: sole}, stretch)  # type: ignore[arg-type]
+
+        def fit(movement: anim.Movement) -> anim.Movement:
+            if self.spec.own_body:
+                self.body.fit(movement, other)
+            return anim.mirror(movement) if self.left else movement
+
+        self.m.fit = fit
+        library = self.m.library
+        for index in range(len(library)):
+            library.exchange(index, fit(library.movement(index)))
 
     # -- Jedi Knight's animations -------------------------------------------------------------------
     def read(self, names: str, pace: float = 1.0, start: float = 0.0, end: float | None = None, legs: str = "") -> Act:
@@ -154,8 +181,9 @@ class Style:
         if air:
             anim.leap(movement, *air)
         free = max(1, min(len(movement) - 4, hit[1] + 2 if free is None else free))
-        if trail if trail is not None else joints == BLADE and self.weapon is None:
-            anim.mark(movement, (0x0D, 0x13), max(0, hit[0] - 2), hit[1] + 2, 4)
+        if trail if trail is not None else joints[:len(BLADE)] == BLADE and self.weapon is None:
+            ends = (0x10 if self.left else 0x0D, 0x13) + SECOND_BLADE[1:]
+            anim.mark(movement, ends if SECOND_BLADE[-1] in joints else ends[:2], max(0, hit[0] - 2), hit[1] + 2, 4)
         anim.mark(movement, joints, hit[0], hit[1], 2)
         anim.bound_until(movement, free)
         given = dict(damage=damage, level=level, reaction=reaction, startup=hit[0], recovery=len(movement) - 1 - hit[1],
@@ -199,13 +227,18 @@ class Style:
         self.m.change(index, sequence=self.m.library.add(movement))
         self.m.rows[(16 if armed else 0) + row] = index
 
-    def pose(self, slot: int, names: str, longest: int = 100, pace: float = 1.0) -> None:
-        """One of the shared moves with his own animation: 74 the salute, 75 and 76 when he has won."""
-        frames = self.read(names, pace).frames
+    def pose(self, slot: int, names: str, longest: int = 100, pace: float = 1.0, end: float | None = None, legs: str = "") -> None:
+        """A move that stays what it is, with his own animation: 74 the salute, 75 and 76 when he has won."""
+        frames = self.read(names, pace, 0.0, end, legs).frames
         old = self.m.library.movement(get_field(self.m.moves[slot].entry, "sequence"))
         if len(frames) > longest:
             frames = anim.resample(frames, longest)
-        frames[0].root_marks = old[0].root_marks
+        for frame, there in zip(frames, old):
+            frame.root_marks = there.root_marks
+        if len(frames) <= len(old):                         # the program goes by the marks in it
+            frames = anim.resample(frames, len(old)) if len(frames) < len(old) else frames
+            for frame, there in zip(frames, old):
+                frame.root_marks, frame.marks = there.root_marks, list(there.marks)
         self.m.change(slot, sequence=self.m.library.add(frames))
 
     # -- keys -----------------------------------------------------------------------------------------
@@ -335,13 +368,13 @@ class Style:
 
 
 def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter], weapon: Weapon | None,
-                model: bytes) -> Built | None:
+                model: bytes, rig: TemplateRig) -> Built | None:
     from .fighters import STYLES
 
     make = STYLES.get(spec.id)
     if make is None:
         return None
-    style = Style(spec, assets, fighters, weapon, model)
+    style = Style(spec, assets, fighters, weapon, model, rig)
     make(style)
     return style.built()
 
