@@ -92,9 +92,11 @@ For `tools/build_play.py --run`, add `--p2` for two local players or `--gamepad-
 
 ### Optional JKDF2 & MotS fighter roster
 
-If you own **Star Wars Jedi Knight: Dark Forces II** or **Mysteries of the Sith**, OpenTerasKasi can bring their characters into the game: up to **34 fighters**, among them Kyle Katarn and all seven Dark Jedi. Each has a moveset, a weapon and sounds of his own, made on your computer from your own disc and your own games. [`tools/import_jk_roster.py`](tools/import_jk_roster.py) builds the roster, and `--roster <folder>` of `tools/build_play.py` plays with it. Without one the game is unchanged. See [the roster guide](docs/roster.md) and [what each fighter can do](docs/roster-moves.md).
+If you own **Star Wars Jedi Knight: Dark Forces II** or **Mysteries of the Sith**, OpenTerasKasi can bring their characters into the game: up to **34 fighters**, among them Kyle Katarn and all seven Dark Jedi. Each has a moveset, a weapon and sounds of his own, made on your computer from your own disc and your own games. Four arenas come with them: the **Valley of the Jedi**, the Sith temple on **Dromund Kaas**, **Canyon Oasis** and **Battleground Jedi**. [`tools/import_jk_roster.py`](tools/import_jk_roster.py) builds the roster, and `--roster <folder>` of `tools/build_play.py` plays with it. Without one the game is unchanged. See [the roster guide](docs/roster.md) and [what each fighter can do](docs/roster-moves.md).
 
-[![Jerec holds Kyle Katarn in his lightning](docs/screenshots/roster-jerec-lightning.png)](docs/roster.md)
+| Jerec's lightning | Canyon Oasis |
+| :---: | :---: |
+| [![Jerec holds Kyle Katarn in his lightning](docs/screenshots/roster-jerec-lightning.png)](docs/roster.md) | [![Yun against Kyle Katarn on a metal deck in a pool between cliffs](docs/screenshots/roster-arena-oasis.png)](docs/roster.md#the-arenas) |
 
 ## Build from source
 
@@ -166,7 +168,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, the optional [Jedi Knight roster](docs/roster.md) and its importer, build/check scripts, screenshots, and documentation
 - **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration.
-- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), [the picture](docs/picture.md): widescreen, steady models and textures in perspective, and the roster's movesets, weapons, sounds and campaign bosses
+- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), [the picture](docs/picture.md): widescreen, steady models and textures in perspective, and the roster's movesets, weapons, sounds, campaign bosses and arenas
 
 ## License
 

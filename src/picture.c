@@ -18,6 +18,7 @@
 #include "devices.h"
 #include "presentation.h"
 #include "roster.h"
+#include "roster_arenas.h"
 #include "runtime.h"
 
 #define DRAWN_BUFFER 0x800AAE2Cu        /* 0 or 1: the picture buffer and the packets the game works on */
@@ -328,6 +329,7 @@ void motk_transition(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x80050F80: set up another screen. Its packets may be anywhere. */
 void motk_new_screen(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
+    motk_arenas_quiet();
     original(c);
     if (!pic) return;
     memset(pic->in_scene, 0, sizeof pic->in_scene);

@@ -17,6 +17,7 @@
 
 #include "devices.h"
 #include "guest.h"
+#include "roster_arenas.h"
 #include "roster_moves.h"
 #include "roster_shots.h"
 #include "roster_sounds.h"
@@ -73,6 +74,7 @@ enum {
     /* Fixed P1/P2 .plr buffers and internal sub-slot budgets. */
     PLR_BASE_P1          = 0x8011C800u,
     PLR_BASE_P2          = 0x80173000u,
+    ARENA_BASE           = 0x800DA000u,  /* an arena's file, its sounds first */
     PLR_WSF_MAX          = 0x00019C00u,  /* 105,472 B at +0x00000 */
     PLR_BMD_OFFSET       = 0x0001A000u,
     PLR_BMD_MAX          = 0x00016800u,  /*  92,160 B at +0x1A000 */
@@ -998,6 +1000,7 @@ void motk_roster_init(psx_cpu *c) {
     }
     roster = r;
     motk_moves_init();
+    motk_arenas_load(dir);
     fprintf(stderr, "roster: loaded %u enhanced fighters across %u pages from %s\n",
             r->count, r->num_pages, r->dir);
 }
@@ -1134,7 +1137,9 @@ void motk_roster_char_select(psx_cpu *c, psx_func original, uint32_t pc) {
     }
 
     roster->in_char_select = 1;
+    if (!(flags & 0x0200u)) motk_arenas_select_begins(!(flags & 0x0400u));
     original(c);
+    motk_arenas_select_ends();
     roster->in_char_select = 0;
     roster->cur_page = 0u;
     restore_retail_front_vram();
@@ -1143,7 +1148,10 @@ void motk_roster_char_select(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x80057f9c: Character Select per-frame input handler. */
 void motk_roster_char_input(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
+    int arenas = roster && roster->in_char_select && !(guest_u32(ADDR_CHAR_FLAGS) & 0x0200u);
+    if (arenas) motk_arenas_before_buttons();
     original(c);
+    if (arenas) motk_arenas_after_buttons();
     if (!roster || !roster->in_char_select || roster->num_pages <= 1u) return;
 
     uint32_t cflags = guest_u32(ADDR_CHAR_FLAGS);
@@ -1333,8 +1341,11 @@ void motk_roster_char_text(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
     if (!roster || !roster->in_char_select) { original(c); return; }
 
+    int arenas = !(guest_u32(ADDR_CHAR_FLAGS) & 0x0200u);
     roster->in_char_text = 1;
+    if (arenas) motk_arenas_before_text();
     original(c);
+    if (arenas) motk_arenas_after_text();
     roster->in_char_text = 0;
 
     if ((guest_u32(ADDR_CHAR_FLAGS) & 0x0200u) || roster->num_pages <= 1u) return;
@@ -1354,7 +1365,7 @@ void motk_roster_char_text(psx_cpu *c, psx_func original, uint32_t pc) {
 
 /* For trying things: --option roster_fight=bossk,kyle_katarn sends these two into any match, whatever was picked.
  * One of the game's own goes by the name of his file, `dv`. "-" or nothing leaves a side as it is, and a third word
- * is the arena's number, 0 to 8. @FILE looks them up in a file at each match. */
+ * is the arena: 0 to 8 or the name of one of the roster's. @FILE looks them up in a file at each match. */
 static void test_fight_word(unsigned number, char *word, size_t size) {
     const char *at = psx_game_option("roster_fight");
     char line[128] = "";
@@ -1396,14 +1407,17 @@ static void put_up_a_test_fight(psx_cpu *c) {
     }
 }
 
+static int one_is_of_the_roster(void) {
+    return team_custom_at(0u, guest_u8(ADDR_TEAM_IDX_P1)) >= 0 || team_custom_at(1u, guest_u8(ADDR_TEAM_IDX_P2)) >= 0;
+}
+
 /* 0x80053d7c: asks the disc for an arena's file (a0 = its number), before the match is loaded. */
 void motk_roster_load_arena(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    char number[8] = "";
-    if (roster && (int8_t)guest_u8(ADDR_GAME_MODE) != 7) test_fight_word(2u, number, sizeof number);
-    if (number[0] >= '0' && number[0] <= '8' && !number[1]) {
-        c->r[4] = (uint32_t)(number[0] - '0');
-        put_u8(ADDR_ARENA, (uint8_t)c->r[4]);
+    if (roster && (int8_t)guest_u8(ADDR_GAME_MODE) != 7) {
+        char arena[32];
+        test_fight_word(2u, arena, sizeof arena);
+        motk_arenas_ask_for_file(c, one_is_of_the_roster(), arena);
     }
     original(c);
 }
@@ -1434,10 +1448,14 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
         load_own_files(0, NULL);
         load_own_files(1, NULL);
         original(c);
+        motk_arenas_match_loaded();
         return;
     }
 
+    char arena[32];
+    test_fight_word(2u, arena, sizeof arena);
     put_up_a_test_fight(c);
+    motk_arenas_match_begins(c, one_is_of_the_roster(), arena);
 
     for (uint32_t side = 0; side < 2u; side++) {
         uint32_t idx = guest_u8(side == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
@@ -1480,6 +1498,7 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
     roster->saber_clut_src[0] = 0u;
     roster->saber_clut_src[1] = 0u;
     original(c);
+    motk_arenas_match_loaded();
     roster->in_match_load = 0;
     roster->ambient_side = -1;
 }
@@ -1488,6 +1507,7 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
  * bank == 2 -> P1 at 0x8011C800; bank == 3 -> P2 at 0x80173000. */
 void motk_roster_upload_wsf(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
+    if (roster && c->r[4] == 1u && c->r[5] == ARENA_BASE) motk_arenas_loaded((int8_t)guest_u8(ADDR_GAME_MODE) == 7);
     if (!roster || !roster->in_match_load) { original(c); return; }
 
     uint32_t bank = c->r[4];

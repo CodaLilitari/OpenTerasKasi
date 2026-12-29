@@ -1,6 +1,6 @@
 # Optional JKDF2 & MotS fighter roster
 
-If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of the Sith** (1998), OpenTerasKasi can bring their characters into the game: up to **34 fighters** on pages of their own in the character select. Each has a moveset, a weapon and sounds of his own, all made from your games. All seven Dark Jedi are there, Boc with both his lightsabers.
+If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of the Sith** (1998), OpenTerasKasi can bring their characters into the game: up to **34 fighters** on pages of their own in the character select. Each has a moveset, a weapon and sounds of his own, all made from your games. All seven Dark Jedi are there, Boc with both his lightsabers. And they bring [four arenas](#the-arenas) along.
 
 **This repository contains no game data.** You build the roster on your computer, from your own *Masters of Teräs Käsi* disc and your own copy of Jedi Knight. Without it the game plays as ever: the eight [recorded runs](../data/runs-us.json) come out the same, cycle for cycle.
 
@@ -10,13 +10,19 @@ If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of th
 | **Kyle Katarn against Darth Vader** | **Bossk's concussion rifle** | **Kyle sends a bolt back** |
 | [![Kyle Katarn swings a green lightsaber at Darth Vader](screenshots/roster-kyle-vs-vader.png)](screenshots/roster-kyle-vs-vader.png) | [![Bossk fires his concussion rifle](screenshots/roster-bossk-concussion.png)](screenshots/roster-bossk-concussion.png) | [![A bolt on its way back to the scout trooper who fired it](screenshots/roster-bolt-sent-back.png)](screenshots/roster-bolt-sent-back.png) |
 
+| Valley of the Jedi | Dromund Kaas temple |
+| :---: | :---: |
+| [![Jerec against Kyle Katarn in a red hall, before a giant stone head](screenshots/roster-arena-valley.png)](screenshots/roster-arena-valley.png) | [![Mara Jade against Dark Kyle on the star disc of a Sith temple](screenshots/roster-arena-temple.png)](screenshots/roster-arena-temple.png) |
+| **Canyon Oasis** | **Battleground Jedi** |
+| [![Yun against Kyle Katarn on a metal deck in a pool between cliffs](screenshots/roster-arena-oasis.png)](screenshots/roster-arena-oasis.png) | [![Sariss against Kyle Katarn before the burning wreck of a ship](screenshots/roster-arena-battleground.png)](screenshots/roster-arena-battleground.png) |
+
 ## Build the roster
 
 You need:
 
 - the US disc of *Masters of Teräs Käsi* (`SLUS-00562`) as a CUE and BIN image,
 - Jedi Knight, Mysteries of the Sith or both, as installed,
-- Python 3.10 or newer with `numpy` and `Pillow`, and about 80 MB of free space.
+- Python 3.10 or newer with `numpy` and `Pillow`, and about 100 MB of free space.
 
 ```sh
 python3 -m pip install numpy Pillow
@@ -29,19 +35,20 @@ python3 -B tools/import_jk_roster.py \
 
 It takes about a minute and a half. Keep the disc image, the games and the roster outside this repository. Leave out `--mots` or `--jkdf2` if you only have one of the two:
 
-| You have | Fighters |
-| --- | --- |
-| both games | all 34 |
-| Jedi Knight | 23 |
-| Mysteries of the Sith | 30. Boc, Gorc, Pic and Maw are only in Jedi Knight's campaign |
+| You have | Fighters | Arenas |
+| --- | --- | --- |
+| both games | all 34 | all four |
+| Jedi Knight | 23 | Valley of the Jedi, Canyon Oasis, Battleground Jedi |
+| Mysteries of the Sith | 30. Boc, Gorc, Pic and Maw are only in Jedi Knight's campaign | Dromund Kaas temple |
 
-**Build it again if yours is older than 29 December 2026.** An older one still loads, but its fighters have the moves, guns and sounds of Teräs Käsi's.
+**Build it again if yours has no `arenas.tsv`.** An older one still loads, but it has no arenas, and from before 29 December 2026 its fighters have the moves, guns and sounds of Teräs Käsi's.
 
 | Option | What it does |
 | --- | --- |
 | `--fighter kyle_katarn,jerec,bossk` | Builds only these. The names are in the [table](#the-fighters) |
 | `--no-voices` | Leaves Jedi Knight's voices out |
-| `--no-texture-pack` | Leaves out `textures/`, the fighters' textures in full size and color |
+| `--no-arenas` | Leaves the arenas out |
+| `--no-texture-pack` | Leaves out `textures/`, the textures in full size and color |
 | `--dry-run` | Tries everything and writes nothing |
 | `--move-list FILE` | Also writes the list of moves as a Markdown page |
 
@@ -69,6 +76,7 @@ python3 -B tools/build_play.py \
 - **Up** and **Down** turn the pages: `TERAS KASI`, `JKDF2 1/3` to `3/3`, `MOTS 1/2` and `2/2`.
 - **`?`** in the middle picks someone at random, on these pages one of the roster.
 - **L1** held while you choose gives the second costume. If both players take the same fighter, the second gets it. Kyle's lightsaber is then yellow, Dark Kyle's red and Trainer Kyle's green. The others keep their colors.
+- **L2** and **R2** change the arena in Versus and Practice. The new ones follow the game's nine. Without a roster this has to be unlocked first; with one it is open.
 
 ## The fighters
 
@@ -130,14 +138,32 @@ Characters that *Masters of Teräs Käsi* has itself are left out: Luke, Vader, 
 
 Voices, swings, hits, shots and powers are Jedi Knight's recordings in full quality. The port plays them beside the console's sound, in the loudness that is set in the game's options.
 
+## The arenas
+
+Jedi Knight's levels do not fit: a ring here is 25 metres wide, and most of their rooms are smaller, or far larger. So each arena is built anew around such a ring, from the textures, the props and the sounds that its place has in your game.
+
+| Arena | From | What is there |
+| --- | --- | --- |
+| **VALLEY OF THE JEDI** | Jedi Knight | A platform of inscribed slabs in the red hall, with a drop on every side. Four giant stone heads, a different one each way, and eight statues |
+| **DROMUND KAAS TEMPLE** | MotS | A star disc in a round hall, warriors on the gates, fires on the columns, a band of glowing signs under the dome |
+| **CANYON OASIS** | Jedi Knight | A metal deck in the pool. The lit catwalk on its orange columns, cliffs, a grey sky |
+| **BATTLEGROUND JEDI** | Jedi Knight | Bare rock beside the wreck of the ship, torn open and burning, and a stream along the other side |
+
+- **In Versus and Practice** you [choose](#in-the-character-select). In Arcade, Survival and Team Battle about every second match with one of the roster is in one of them.
+- **In all four a push over the edge counts,** as in the game's own.
+- **[How the game keeps an arena](arenas.md)** has what they are built on, and how to add one.
+
 ## The files of a roster
 
 ```text
 <folder>/
 ├── roster.tsv              first line "# OTK-ROSTER v1", then a table of the fighters
+├── arenas.tsv              the arenas: file and name, separated by a tab
 ├── moves.txt               the list of moves, for reading
 ├── manifest.json           sizes and counts, for checking
 ├── textures/               pictures for the player's texture pack, named by their hash in video memory
+├── arenas/<id>.bin         "OARN" 1: colors, lights, ring, fires, backdrop, model
+├── arenas/<id>.snd         "OSND" 1: what is heard around the ring
 └── fighters/<id>/
     ├── model.bmd           the body, up to 92,160 bytes, loaded at +0x1A000 of the fighter's file
     ├── shadow.bmd          his shadow, up to 16,384 bytes, at +0x30800
@@ -165,15 +191,15 @@ Only the first five of a fighter's files are needed. Without `moves.bin`, `arms.
 | `saber_rgb` | his lightsaber's, `RRGGBB`, or `RRGGBB/RRGGBB` with another one for the second costume, or `-` |
 | `flags` | 1 has a second costume, 2 has `voice.bin`, 4 carries a lightsaber |
 
-`voice.bin` is a header of 20 bytes, up to 32 entries of 20 bytes and the console's ADPCM blocks. The other formats are described where they are written: [moves.py](../tools/jk_roster/moves.py), [anim.py](../tools/jk_roster/anim.py), [arms.py](../tools/jk_roster/arms.py) and [sounds.py](../tools/jk_roster/sounds.py).
+`voice.bin` is a header of 20 bytes, up to 32 entries of 20 bytes and the console's ADPCM blocks. The other formats are described where they are written: [moves.py](../tools/jk_roster/moves.py), [anim.py](../tools/jk_roster/anim.py), [arms.py](../tools/jk_roster/arms.py) and [sounds.py](../tools/jk_roster/sounds.py). `OARN` is described where it is read, in [roster_arenas.c](../src/roster_arenas.c).
 
 ## For developers
 
-[How the game keeps a fighter's moves](fighters.md) has what was found out about it.
+[How the game keeps a fighter's moves](fighters.md) and [an arena](arenas.md) has what was found out about it.
 
-- **The player's side** is in `src/`: [roster.c](../src/roster.c) (character select, loading, models, names), [roster_moves.c](../src/roster_moves.c) (movesets, strings, Boc's second lightsaber), [roster_shots.c](../src/roster_shots.c) (weapons and powers) and [roster_sounds.c](../src/roster_sounds.c). Twenty-six [wrappers](../config/slus_00562.json), `motk_roster_*` and `motk_moves_*`, call it. With a roster the game gets 4 MB of memory in place of 2, for the animations.
-- **The importer's** is in [tools/jk_roster/](../tools/jk_roster/): [fighters.py](../tools/jk_roster/fighters.py) has a function for each fighter, which says what he can do, in the words of [styles.py](../tools/jk_roster/styles.py). [weapons.py](../tools/jk_roster/weapons.py) has the guns, [sabers.py](../tools/jk_roster/sabers.py) the lightsabers, [manifest.py](../tools/jk_roster/manifest.py) the list. The readers for Jedi Knight's files are in [sith.py](../tools/jk_roster/sith.py).
-- **To try a fighter:** `--option roster_fight=bossk,kyle_katarn` sends these two into the next match, whoever was chosen. The game's own fighters go by the names of their files, `dv` for Darth Vader. `-` leaves a side as it is, and a number behind a second comma picks the arena.
+- **The player's side** is in `src/`: [roster.c](../src/roster.c) (character select, loading, models, names), [roster_moves.c](../src/roster_moves.c) (movesets, strings, Boc's second lightsaber), [roster_shots.c](../src/roster_shots.c) (weapons and powers), [roster_arenas.c](../src/roster_arenas.c) and [roster_sounds.c](../src/roster_sounds.c). Twenty-seven [wrappers](../config/slus_00562.json), `motk_roster_*`, `motk_moves_*` and `motk_arenas_*`, call it. With a roster the game gets 4 MB of memory in place of 2, for the animations.
+- **The importer's** is in [tools/jk_roster/](../tools/jk_roster/): [fighters.py](../tools/jk_roster/fighters.py) has a function for each fighter, which says what he can do, in the words of [styles.py](../tools/jk_roster/styles.py). [weapons.py](../tools/jk_roster/weapons.py) has the guns, [sabers.py](../tools/jk_roster/sabers.py) the lightsabers, [manifest.py](../tools/jk_roster/manifest.py) the list. The arenas are in [arenas.py](../tools/jk_roster/arenas.py), built with [arena.py](../tools/jk_roster/arena.py). The readers for Jedi Knight's files are in [sith.py](../tools/jk_roster/sith.py).
+- **To try a fighter:** `--option roster_fight=bossk,kyle_katarn` sends these two into the next match, whoever was chosen. The game's own fighters go by the names of their files, `dv` for Darth Vader. `-` leaves a side as it is. Behind a second comma comes the arena, `0` to `8` for the game's or `valley`, `temple`, `oasis` or `battleground`.
 - **Tests:** `tests/test_roster_*.py`, `tests/test_jk_*.py`. They need neither the disc nor Jedi Knight. [A made-up fighter](../tests/made_up_fighter.py) stands in for the game's.
 
 ### How it was checked
@@ -183,7 +209,10 @@ With the real disc and both games, on Linux, on 29 December 2026:
 - **Fights:** everyone once as player 1 and once as player 2, 68 fights of 40 seconds, random buttons against the computer. None stopped.
 - **Blows:** every button of all 34, alone and with a direction, armed and bare-handed, against someone within reach. Each lands. A few pass over Pic, who is small.
 - **Strings, chains and powers** with every gap between two presses that a hand would make. Damage as the practice mode counts it. The sounds, found in what the player mixes at the moment they belong to.
+- **The arenas:** 48 fights of 40 seconds, twelve in each, random buttons against the computer. None stopped. Fighters put over the edge, and on from there. Versus, Practice, Arcade, Survival and Team Battle; an own arena and then the game's whose place it had taken, with the game's table as it was. From 60 to 100 random places in each, a picture with bright paint behind everything, to find holes.
+- **The arenas' sounds:** in a recording they begin with the fight and end with it. They are as loud as those of the game's louder arenas.
 - **The game without a roster:** the eight [recorded runs](../data/runs-us.json) come out as recorded.
-- **Damaged files:** 6,000 of them, with the compiler's checks for bad memory use on. Each was refused or played.
+- **Damaged files:** 6,000 of a fighter's and 2,800 of an arena's, with the compiler's checks for bad memory use on. Each was refused or played.
+- **Windows:** the runner without a window, built for Windows and run under Wine. Four fights, one in each arena, with seven of the roster and Mara Jade gave the same picture and the same sound as on Linux, bit for bit.
 
-**Not tried yet:** a Windows build, a graphics card, a gamepad. Nobody has listened to it yet.
+**Not tried yet:** the player's window on Windows, a graphics card, a gamepad. Nobody has listened to it yet.

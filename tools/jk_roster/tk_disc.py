@@ -31,6 +31,7 @@ _EXE_HEADER_SIZE = 0x800
 _WFF_DIR_VA = 0x8008F188
 _WFF_DIR_COUNT = 78
 _WSF_TABLE_DIR_VA = 0x8008D254
+_ARENA_TABLE_VA = 0x8008E330
 
 # .plr section offsets
 _PLR_BMD_OFF = 0x1A000
@@ -414,6 +415,10 @@ class TkDiscExtractor:
         if off < 0 or off + size > len(self._exe):
             raise ValueError(f"SLUS_005.62 VA 0x{va:08X} (+{size}) out of range")
         return self._exe[off : off + size]
+
+    def arena_looks(self, number: int) -> bytes:
+        """Colors and lights of one of the game's nine arenas, as its table in the program has them."""
+        return self._exe_slice(_ARENA_TABLE_VA + 408 * number + 0x110, 0x88)
 
     def _parse_wff_directory(self) -> None:
         self._wff_dir.clear()

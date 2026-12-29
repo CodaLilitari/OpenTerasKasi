@@ -77,7 +77,7 @@ def write_roster_tsv(pack_dir: Path, rows: list[tuple[str, str, str, str, str, s
     return tsv
 
 
-SOURCES = [str(ROOT / "src" / name) for name in ("roster.c", "roster_moves.c", "roster_shots.c", "roster_sounds.c")]
+SOURCES = [str(ROOT / "src" / name) for name in ("roster.c", "roster_arenas.c", "roster_moves.c", "roster_shots.c", "roster_sounds.c")]
 
 # What src/roster*.c need of the toolkit besides what each harness has of its own.
 STUBS_C = r"""
@@ -101,16 +101,20 @@ void psx_call(psx_cpu *c, uint32_t target, uint32_t pc) {
     psx_func f = psx_find_function(target);
     if (f) f(c);
 }
-int sounds_played;
+int sounds_played, sounds_looped, sounds_stopped;
 uint32_t last_sound_frames;
 int psx_sound_play(const int16_t *samples, uint32_t frames, unsigned channels, uint32_t rate, int left, int right, int loop) {
     int32_t sum = 0;
     for (uint32_t i = 0; i < frames * channels; i++) sum += samples[i];     /* all of them have to be there */
-    (void)rate; (void)left; (void)right; (void)loop;
+    (void)rate; (void)left; (void)right;
+    sounds_looped += loop != 0;
     last_sound_frames = frames;
     return ++sounds_played + (sum == 0x7FFFFFFF);
 }
 void psx_sound_silence(void) {}
+void psx_sound_volume(int sound, int left, int right) { (void)sound; (void)left; (void)right; }
+void psx_sound_stop(int sound) { sounds_stopped += sound != 0; }
+int psx_sound_playing(int sound) { return sound != 0; }
 """
 
 HARNESS_C = r"""

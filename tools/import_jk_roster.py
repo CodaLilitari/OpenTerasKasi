@@ -125,6 +125,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Leave Jedi Knight's voices out (fighters keep the voice of the one they are built on)",
     )
     parser.add_argument(
+        "--no-arenas",
+        action="store_true",
+        help="Leave out the arenas that are built from Jedi Knight's places",
+    )
+    parser.add_argument(
         "--no-texture-pack",
         action="store_true",
         help="Skip writing lossless 32-bit RGBA PNGs into <out>/textures/",
@@ -152,6 +157,8 @@ def run_import(args: argparse.Namespace) -> int:
         return 2
 
     # Deferred imports so --help and roster.tsv helpers work independently
+    from jk_roster import arenas
+    from jk_roster.arena import write_textures
     from jk_roster.audio import build_owsf_voice_bin
     from jk_roster.manifest import select_roster
     from jk_roster.movelist import as_page, as_text
@@ -281,27 +288,43 @@ def run_import(args: argparse.Namespace) -> int:
                 f"voice={len(voice_bytes):5d}/{rig.wsf_voice_budget}B pngs={png_count}"
             )
 
+        arena_entries: list[dict] = []
+        for name in [] if args.no_arenas else arenas.available(args.jkdf2 is not None, args.mots is not None):
+            title = arenas.ARENAS[name].title
+            arena = arenas.build(assets, name)
+            png_count = 0
+            if not args.dry_run and out_dir is not None:
+                arenas.write_arena(assets, name, arena, extractor.arena_looks(arenas.RANCOR), out_dir / "arenas")
+                if not args.no_texture_pack:
+                    png_count = write_textures(arena, out_dir / "textures", written_hashes)
+                    total_pngs += png_count
+            arena_entries.append({"id": name, "title": title, **arena.counts, "texpack_pngs": png_count})
+            print(f"  arena {title}: {arena.counts['faces']} faces, {arena.counts['bytes']} bytes, pngs={png_count}")
+
     if args.move_list is not None:
         args.move_list.write_text(as_page(move_list), encoding="utf-8")
     if not args.dry_run and out_dir is not None:
         (out_dir / "roster.tsv").write_text(format_roster_tsv(tsv_rows), encoding="utf-8")
+        (out_dir / "arenas.tsv").write_text(
+            "# id, title\n" + "".join(f"{entry['id']}\t{entry['title']}\n" for entry in arena_entries), encoding="utf-8")
         (out_dir / "moves.txt").write_text(as_text(move_list), encoding="utf-8")
         manifest_doc = {
             "format": "OTK-ROSTER v1",
             "fighter_count": len(tsv_rows),
             "texture_pack_pngs": total_pngs,
             "fighters": manifest_entries,
+            "arenas": arena_entries,
         }
         (out_dir / "manifest.json").write_text(
             json.dumps(manifest_doc, indent=2) + "\n",
             encoding="utf-8",
         )
         print(
-            f"Wrote {len(tsv_rows)} fighter(s) to {out_dir} "
+            f"Wrote {len(tsv_rows)} fighter(s) and {len(arena_entries)} arena(s) to {out_dir} "
             f"(roster.tsv, manifest.json, {total_pngs} texture-pack PNGs)"
         )
     else:
-        print(f"Dry run OK: {len(tsv_rows)} fighter(s) validated with 0 errors.")
+        print(f"Dry run OK: {len(tsv_rows)} fighter(s) and {len(arena_entries)} arena(s) validated with 0 errors.")
 
     return 0
 

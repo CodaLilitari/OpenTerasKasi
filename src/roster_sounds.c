@@ -3,7 +3,7 @@
  * A console has room for about 100 KB of compressed sound a fighter. The port plays Jedi Knight's recordings as
  * they are, from its own memory (psx_sound_play). tools/jk_roster/sounds.py writes sounds.bin, "OSND" version 1:
  * a table and 16-bit samples. A slot below 128 stands in for that sound of the fighter's own bank (f_80052258's
- * banks 2 and 3); those from 128 on are for src/roster_shots.c.
+ * banks 2 and 3); those from 128 on are for src/roster_shots.c. An arena's file has only those, for src/roster_arenas.c.
  */
 #include "roster_sounds.h"
 
@@ -33,7 +33,10 @@ typedef struct side_sounds {
     uint32_t count, turn;
     sound sounds[MAX_SOUNDS];
 } side_sounds;
-static side_sounds sides[2];
+static side_sounds sides[3];
+
+enum { ROUNDS = 4 };
+static struct { int sound; int32_t loud; } rounds[ROUNDS];
 
 static uint32_t le32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -58,6 +61,7 @@ static int read_sounds(side_sounds *s, size_t size) {
 void motk_sounds_load(int side, const char *path) {
     side_sounds *s = &sides[side];
     psx_sound_silence();                                /* none may outlive its samples */
+    memset(rounds, 0, sizeof rounds);
     free(s->file);
     memset(s, 0, sizeof *s);
     if (!path) return;
@@ -79,15 +83,19 @@ void motk_sounds_load(int side, const char *path) {
 }
 
 /* The game's own sum: the sound's volume, less what the caller takes off, by the step in the options. */
+static int32_t loudness(const sound *o, int32_t less) {
+    uint32_t step = guest_u8(ADDR_STEP);
+    int32_t loud = (0x80 - less) * (int32_t)o->volume >> 7;
+    return guest_s32(ADDR_LOUDNESS + 4u * (step < 9u ? step : 8u)) * loud >> 7;
+}
+
 static int play(side_sounds *s, uint32_t slot, int32_t pan, int32_t less) {
     for (uint32_t i = 0; i < s->count; i++) {
         const sound *o = &s->sounds[i];
         if (o->slot != slot) continue;
         o += s->turn++ % o->variants;                   /* several recordings of the same take turns */
         if (o >= s->sounds + s->count) return 0;
-        uint32_t step = guest_u8(ADDR_STEP);
-        int32_t loud = (0x80 - less) * (int32_t)o->volume >> 7;
-        loud = guest_s32(ADDR_LOUDNESS + 4u * (step < 9u ? step : 8u)) * loud >> 7;
+        int32_t loud = loudness(o, less);
         if (loud <= 0) return 1;
         int32_t left = loud, right = loud;
         if (guest_u8(ADDR_STEREO)) {
@@ -106,4 +114,27 @@ void motk_sounds_play(unsigned side, int32_t number) {
 
 int motk_sounds_instead(unsigned side, uint32_t slot, int32_t pan, int32_t less) {
     return slot < OWN && play(&sides[side & 1u], slot, pan, less);
+}
+
+void motk_sounds_around(uint32_t count) {
+    const side_sounds *s = &sides[ARENA_SOUNDS];
+    for (uint32_t i = 0; i < ROUNDS; i++) {
+        const sound *o = NULL;
+        for (uint32_t k = 0; i < count && !o && k < s->count; k++)
+            if (s->sounds[k].slot == OWN + i) o = &s->sounds[k];
+        int32_t loud = o ? loudness(o, 0) : 0;
+        if (loud <= 0) {
+            if (rounds[i].sound) psx_sound_stop(rounds[i].sound);
+            rounds[i].sound = 0;
+        } else if (!rounds[i].sound || !psx_sound_playing(rounds[i].sound)) {
+            rounds[i].sound = psx_sound_play((const int16_t *)(const void *)(s->file + o->at), o->frames, 1, o->rate, loud, loud, 1);
+        } else if (loud != rounds[i].loud) {
+            psx_sound_volume(rounds[i].sound, loud, loud);
+        }
+        rounds[i].loud = loud;
+    }
+}
+
+void motk_sounds_somewhere(int32_t number, int32_t pan, int32_t less) {
+    if (number >= 0) (void)play(&sides[ARENA_SOUNDS], OWN + (uint32_t)number, pan, less);
 }
