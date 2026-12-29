@@ -332,7 +332,7 @@ def throws(s: Style, what: str, name: str, shot: Shot, odds: int = 30, where: in
         index = toss
         s.m.drop(toss)
         s.m.fires(toss, name)
-    s.on(keys, index, what, armed=None)
+    s.on(keys, index, what)
     for armed in (True, False):
         s.plays(index, odds, where, armed, 1)
 
@@ -348,7 +348,7 @@ def jan(s: Style) -> None:
     for armed in (True, False):
         s.m.command("><A.", two, armed)
     s.plays(one, 25, MIDDLE, True, 0, after=(two, 100))
-    s.chain("al", armed=None)
+    s.chain("al")
     throws(s, "flash bomb", "flash", FLASH, 25, MIDDLE)
 
 
@@ -358,7 +358,7 @@ def greedo(s: Style) -> None:
            keep=True)
     s.take(l_front_low_kick="al:shin_kicks01", r_spin_kick="ho:spin_low_kicks", r_gutpunch="bf:r_gutpunch",
            ax_kick="bf:spin_double_kick", two_fist_uppercut="ho:crouch_r_uppercut", r_spin_backhand="dv:r_spin_backhand")
-    s.chain("bf", after="r_punch", armed=None)
+    s.chain("bf", after="r_punch")
     s.tell("VX>VX>D, D D D", "empties the gun")
     throws(s, "thermal detonator", "thermal", THERMAL, 30)
 
@@ -368,6 +368,7 @@ def officer(s: Style) -> None:
     gunman(s, "iostand", "iofire", aim=6, smack="iosmack|icsmack", damage=24, reaction=45, joints=RIGHT_HAND)
     s.take(r_gutpunch="al:power_punch_low", r_spin_kick="dv:r_front_kick", ax_kick="dv:r_knee", r_uppercut="ch:chew_r_uppercut",
            r_spin_kick_high="ch:r_kick_to_mid", jump_l_uppercut="dv:l_hammer_punch", two_fist_uppercut="ch:chew_l_push")
+    s.chain("hs")
     throws(s, "sequencer charge", "charge", CHARGE, 30, FAR)
 
 
@@ -379,7 +380,7 @@ def admiral(s: Style) -> None:
     s.take(r_gutpunch="al:r_hammer_punch", r_uppercut="dv:l_hammer_punch", r_knee="ch:walking_knee", r_spin_kick="ch:chew_l_front_high_kick",
            two_fist_uppercut="ch:two_fist_down_swing", ax_kick="ch:chew_head_box", l_gutpunch="ch:r_hammer_punch",
            r_spin_kick_high="dv:r_front_kick")
-    s.chain("ch", armed=None)
+    s.chain("ch")
     throws(s, "flash bomb", "flash", FLASH, 25, MIDDLE)
 
 
@@ -389,7 +390,7 @@ def tie_pilot(s: Style) -> None:
     s.take(shoulder_slam="ho:dive_roll", ax_kick="al:flip_kick", r_knee="le:gazelle_kick", r_spin_kick="le:r_spin_kick",
            r_gutpunch="th:thok_head_rush", jump_l_uppercut="bf:jump_spin_uppercut_l", r_front_kick="al:handspring_kick",
            r_spin_backhand="bf:r_spin_backhand")
-    s.chain("le", after="r_spin_kick_high", armed=None)
+    s.chain("le", after="r_spin_kick_high")
     throws(s, "thermal detonator", "thermal", THERMAL, 20)
 
 
@@ -399,7 +400,7 @@ def atat_pilot(s: Style) -> None:
     s.take(r_gutpunch="th:thok_head_rush", r_uppercut="ch:chew_r_uppercut", r_spin_kick="ch:r_kick_to_mid", ax_kick="ch:walking_knee",
            l_gutpunch="ch:l_hammer_punch", r_spin_kick_high="ch:chew_r_kick_to_head", shoulder_slam="ch:shoulder_slam",
            two_fist_uppercut="ch:two_fist_uppercut", r_spin_backhand="ch:r_spin_backhand")
-    s.chain("th", after="r_spin_kick_high", armed=None)
+    s.chain("th", after="r_spin_kick_high")
     throws(s, "sequencer charge", "charge", CHARGE, 35, MIDDLE)
 
 
@@ -409,7 +410,7 @@ def veamon(s: Style) -> None:
     s.take(r_gutpunch="ho:hoar_3spin", r_spin_kick="ho:r_spin_kick", ax_kick="bf:spin_double_kick", r_knee="ho:r_kick_to_head",
            r_spin_kick_high="bf:r_spin_kick_high", r_front_kick="ho:spin_low_kicks", l_gutpunch="bf:l_gutpunch",
            two_fist_uppercut="ho:r_spin_backhand")
-    s.chain("ho", after="r_spin_kick_high", armed=None)
+    s.chain("ho", after="r_spin_kick_high")
     throws(s, "flash bomb", "flash", FLASH, 25, MIDDLE)
 
 
@@ -419,6 +420,7 @@ def rebel_officer(s: Style) -> None:
     s.take(r_uppercut="bf:r_uppercut", r_gutpunch="al:r_gutpunch", l_gutpunch="bf:l_gutpunch", r_spin_backhand="al:r_spin_backhand",
            ax_kick="bf:r_front_kick", r_spin_kick="al:r_kick_to_mid", two_fist_uppercut="al:two_fist_uppercut",
            r_spin_kick_high="al:r_kick_to_head")
+    s.chain("hs")
     throws(s, "thermal detonator", "thermal", THERMAL, 30)
 
 
@@ -427,7 +429,7 @@ def kaerobani(s: Style) -> None:
     gunman(s, "grstnd", "grfire", aim=5, slow=10, smack="kysabrb2", damage=24, pace=0.8, reaction=41, keep=True)
     s.take(ax_kick="le:crescent_kick", r_spin_kick="al:r_kick_to_mid", r_gutpunch="ch:arden_r_swing_across", r_uppercut="ho:crouch_r_uppercut",
            r_knee="al:ax_kick_special02", r_spin_kick_high="dv:r_spin_kick_high", l_gutpunch="al:arden_l_swing_across")
-    s.chain("dv", after="r_spin_kick_high", armed=None)
+    s.chain("dv", after="r_spin_kick_high")
     s.tell("VX>VX>D, D D D", "empties the gun")
     throws(s, "thermal detonator", "thermal", THERMAL, 30)
 
@@ -438,7 +440,7 @@ def pirate_two(s: Style) -> None:
     s.take(l_front_low_kick="th:r_front_low_kick", r_gutpunch="bf:r_gutpunch", r_spin_kick="al:spin_low_kicks", r_knee="hs:slide",
            r_front_kick="th:thok_l_front_kick", ax_kick="ho:spin_low_kicks",
            r_spin_backhand="ch:r_spin_backhand", r_spin_kick_high="le:r_kick_to_head")
-    s.chain("al", armed=None)
+    s.chain("al")
     throws(s, "flash bomb", "flash", FLASH, 35, MIDDLE)
 
 
@@ -448,6 +450,7 @@ def bossk(s: Style) -> None:
     s.take(chew_r_lower_punches="al:arden_r_swing_across", chew_l_lower_punches="al:arden_l_swing_across", l_hammer_punch="al:head_box_attack",
            r_hammer_punch="ho:r_spin_backhand", r_front_low_kick="ho:l_front_kick", gorilla_slap="th:thok_head_rush")
     s.tell("D, C", "claws")
+    s.chain("ch")
     throws(s, "thermal detonator", "thermal", THERMAL, 20)
 
 
@@ -455,6 +458,7 @@ def krugon(s: Style) -> None:
     """A bowcaster and a temper: bolts that burst, clubbing, and his arms around you."""
     gunman(s, "s2stand|icstand", "s2fire|icfire", aim=7, slow=11, smack="s2club|icsmack", damage=34, reaction=39, pace=1.1)
     s.take(chew_r_kick_to_head="dv:r_front_kick", r_hammer_punch="al:r_hammer_punch", chew_l_front_high_kick="hs:l_front_high_kick")
+    s.chain("ch")
     throws(s, "thermal detonator", "thermal", THERMAL, 25)
 
 
@@ -463,7 +467,7 @@ def one_eye(s: Style) -> None:
     gunman(s, "tkstandg", "tkfireg", aim=6, slow=10, smack="tksmackg|kysabrb1", damage=28, reaction=46, hit=(10, 18))
     s.take(chew_r_lower_punches="th:thok_r_swing_across", chew_l_lower_punches="th:thok_l_swing_across", r_hammer_punch="dv:l_hammer_punch",
            r_kick_to_mid="th:thok_l_front_kick", chew_r_kick_to_head="ho:r_kick_to_head", arden_r_swing_across="th:thok_head_rush")
-    s.chain("th", after="chew_r_kick_to_head", armed=None)
+    s.chain("th", after="chew_r_kick_to_head")
     throws(s, "sequencer charge", "charge", CHARGE, 25, FAR)
 
 
@@ -473,7 +477,7 @@ def santiago(s: Style) -> None:
     s.take(chew_r_lower_punches="hs:r_punch", chew_l_lower_punches="hs:l_punch", r_hammer_punch="hs:r_uppercut", chew_r_uppercut="bf:r_uppercut",
            l_hammer_punch="hs:l_gutpunch", chew_r_kick_to_head="hs:r_spin_kick", chew_l_front_high_kick="hs:l_front_high_kick",
            two_fist_uppercut="hs:two_fist_uppercut", arden_r_swing_across="hs:r_gutpunch")
-    s.chain("hs", armed=None)
+    s.chain("hs")
     throws(s, "flash bomb", "flash", FLASH, 25, MIDDLE)
 
 
@@ -483,7 +487,7 @@ def pirate_one(s: Style) -> None:
     s.take(chew_r_lower_punches="bf:r_gutpunch", chew_l_lower_punches="bf:l_gutpunch", chew_r_uppercut="ho:crouch_r_uppercut",
            r_kick_to_mid="bf:r_front_kick", chew_r_kick_to_head="bf:r_spin_kick", chew_l_front_high_kick="al:shin_kicks01",
            arden_r_swing_across="th:shoulder_slam")
-    s.chain("bf", after="chew_r_lower_punches", armed=None)
+    s.chain("bf", after="chew_r_lower_punches")
     throws(s, "sequencer charge", "charge", CHARGE, 30, MIDDLE)
 
 
@@ -492,6 +496,7 @@ def commando(s: Style) -> None:
     gunman(s, "icstand", "icfire", aim=5, slow=15, smack="icsmack|kysabrb2", damage=26, reaction=41, joints=BLADE)
     s.take(r_uppercut="ch:chew_r_uppercut", r_gutpunch="ch:arden_r_swing_across", r_spin_kick="ch:r_kick_to_mid", r_knee="ch:r_knee",
            r_spin_kick_high="hs:r_spin_kick_high", l_gutpunch="ch:l_hammer_punch")
+    s.chain("bf", after="r_punch")
     throws(s, "thermal detonator", "thermal", THERMAL, 30)
 
 
@@ -500,7 +505,7 @@ def rugar(s: Style) -> None:
     gunman(s, "kystand2", "kyfirebg", at=1, aim=6, slow=14, smack="kysabrl1", damage=24, reaction=34, pace=0.9)
     s.take(r_uppercut="al:gazelle_kick", r_gutpunch="le:double_roundhouse01", r_spin_kick="hs:ax_kick", r_spin_kick_high="al:crescent_kick",
            r_front_kick="al:r_kick_double_side01", l_gutpunch="ho:hoar_3spin")
-    s.chain("ho", after="r_spin_kick_high", armed=None)
+    s.chain("ho", after="r_spin_kick_high")
     throws(s, "sequencer charge", "charge", CHARGE, 35, MIDDLE)
     s.m.nears = (1900, 3300)
 
@@ -510,7 +515,7 @@ def scout(s: Style) -> None:
     gunman(s, "kystand2", "kyfire", aim=7, slow=10, smack="tksmackg|kysabrb1", damage=22, reaction=39, hit=(10, 18))
     s.take(r_uppercut="al:handspring_kick", r_gutpunch="le:handspring_kick", shoulder_slam="ho:dive_roll", r_spin_kick="hs:r_front_kick",
            r_spin_kick_high="le:r_spin_kick", l_gutpunch="le:gazelle_kick")
-    s.chain("le", after="r_spin_kick_high", armed=None)
+    s.chain("le", after="r_spin_kick_high")
     s.plays(156, 70, VERY_FAR, True, 1)
     s.tell("VX>D", "through the scope: one shot across the arena")
     throws(s, "sequencer charge", "charge", CHARGE, 35, MIDDLE)
@@ -541,7 +546,7 @@ def rebel_soldier(s: Style) -> None:
     gunman(s, "kystand2", "kyfire", aim=4, slow=8, smack="kysabrf2", damage=21, pace=0.85)
     s.take(r_uppercut="hs:r_knee", r_gutpunch="hs:r_front_kick", r_spin_kick="hs:r_spin_kick", r_spin_kick_high="hs:l_front_high_kick",
            l_gutpunch="hs:l_gutpunch", r_front_kick="hs:ax_kick")
-    s.chain("hs", armed=None)
+    s.chain("hs")
     throws(s, "thermal detonator", "thermal", THERMAL, 35)
 
 
@@ -550,7 +555,7 @@ def abron(s: Style) -> None:
     gunman(s, "abstand|tkstandg", "abfire|tkfireg", aim=5, slow=9, smack="tksmackg|kysabrb1", damage=24, hit=(10, 18), reaction=38)
     s.take(r_uppercut="th:thok_head_rush", r_gutpunch="ch:chew_l_push", shoulder_slam="al:dive_roll", r_spin_kick="ho:r_spin_kick",
            r_spin_kick_high="ho:r_kick_to_head", l_gutpunch="hs:l_gutpunch", r_front_kick="ho:spin_low_kicks")
-    s.chain("al", armed=None)
+    s.chain("al")
     throws(s, "flash bomb", "flash", FLASH, 35, MIDDLE)
 
 
@@ -559,6 +564,7 @@ def rebel_commander(s: Style) -> None:
     gunman(s, "kystand2", "kyfirebg", at=1, aim=8, slow=14, smack="icsmack|kysabrb2", damage=26, reaction=41)
     s.take(r_uppercut="hs:two_fist_uppercut", r_gutpunch="ch:r_hammer_punch", r_spin_kick="al:r_kick_to_mid", r_spin_kick_high="hs:r_spin_kick",
            r_front_kick="th:thok_l_front_kick", l_gutpunch="hs:l_gutpunch")
+    s.chain("bf", after="r_punch")
     throws(s, "thermal detonator", "thermal", THERMAL, 25)
     s.m.nears = (1700, 3000)
 

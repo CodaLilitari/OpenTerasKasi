@@ -339,6 +339,30 @@ class MoveSet:
     def combination(self, *steps: Step) -> None:
         self.combinations.append(list(steps))
 
+    def armed_only(self) -> None:
+        """Leave the computer only what it can do with the weapon in hand.
+
+        It draws the weapon when it picks a combination for that, and puts it away again for one without.
+        """
+        armed = {c.move for c in self.commands if c.flags & ARMED}
+        out: list[list[Step]] = []
+        for i, steps in enumerate(self.combinations):
+            kept: list[Step] = []
+            for step in steps:
+                if step.flags & 0x80 or not step.needs_command or step.move in armed:
+                    step = Step(step.move, step.flags | 0x80, step.needs_command)
+                    if i or step not in kept:
+                        kept.append(step)
+                elif i:
+                    kept = []
+                    break
+            if kept or i < 4:
+                if kept or not steps:
+                    out.append(kept)
+                else:
+                    raise ValueError(f"{self.base.stem}: the computer's chain {i} cannot be done with the weapon")
+        self.combinations = out
+
     def _checked_combinations(self) -> list[list[Step]]:
         """The game exits if the computer is to play a move that no command leads to."""
         ways = {(c.move, c.kind) for c in self.commands if not c.flags & AFTER_MOVE}

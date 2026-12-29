@@ -361,6 +361,8 @@ class Style:
     # -- done -----------------------------------------------------------------------------------------------
     def built(self) -> Built:
         self.m.shots = list(self.shots)
+        if self.weapon or self.spec.saber:
+            self.m.armed_only()
         arms = write_arms(self.shots, self.pictures, self.sounds.number)
         for slot, names in self.spec.voice_clips.items():
             self.sounds.instead(slot, names)
