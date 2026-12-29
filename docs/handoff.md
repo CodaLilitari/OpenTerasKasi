@@ -2,7 +2,7 @@
 
 ## Pick up here (29 December 2026)
 
-Red moved the game to the current toolkit and gave it the picture it can have on today's screens. It is not in a release yet. **v0.4.0 would be the release with it.**
+Red moved the game to the current toolkit and gave it the picture it can have on today's screens. Until it is merged, all of it is on the branch `picture`. It is not in a release yet. **v0.4.0 would be the release with it.**
 
 ### New since v0.3.1
 
@@ -24,12 +24,13 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 - [What was checked about the picture](picture.md#how-it-was-checked), and that the game stays the same with it.
 - **Recorded runs:** all eight, on Linux with gcc. **Online:** [direct and through the relay](online.md#end-to-end-verification-29-december-2026), 59 of 59.
 - **Without a graphics driver** the player starts in a window, says so and draws in software.
+- **When you compare drawing lists, take an odd step.** In the recorded Arcade fight the game draws on odd frames only. Every 20th frame shows its menus and not one moment of the fight.
 - **A Linux package,** built on Ubuntu 24.04 for this test only: setup from the disc, all eight recorded runs on the installed player, and the way through the launcher by mouse, from the **Picture** page to the running game.
 - **Not checked:** the Windows package and the Windows launcher outside Mono; the new shaders in Direct3D 12, which are compiled but have not run; a real graphics card. The [Packages workflow](../.github/workflows/packages.yml) does the first two on GitHub as soon as this is on `main` or a release branch.
 
 ### Next, in order
 
-1. **Release v0.4.0** ([steps](releasing.md)).
+1. **Merge, then release v0.4.0.** First the toolkit's branch `presentation-packets` into its `main`, then `picture` into `main` here, then the [release steps](releasing.md).
 2. **Real hardware.** Graphics cards, physical controllers, and a match between two PCs over the internet.
 3. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
 4. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).

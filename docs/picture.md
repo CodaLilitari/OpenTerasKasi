@@ -53,12 +53,12 @@ The view gets a third wider, and the height stays. [psyq-recomp](https://github.
 On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driver:
 
 - **The game stays the same.** 4,000 frames of the title, the menus and an Arcade fight, compared every ten frames with the software renderer. In 4:3, at 4× and with Steady 3D on or off, all of the game's memory, all of video memory and the clock are identical at 400 of 400 points. In widescreen the clock is identical too, and the game's memory differs only in its drawing commands, in the lists that string them together, and at times in one word where it measures how long the drawing took.
-- **Every triangle is taken for what it is.** The same frames in 4:3 and in widescreen, triangle by triangle: through the menus into an Arcade fight, in a Practice fight, on the save screen and in all nine arenas with nine opponents. No flat picture was taken for a part of the arena, and none of the arena for a flat picture.
-- **Exact corners.** In three arenas, 99.96 to 100 % of the triangles of fighters, arena and shadows get their exact corners. The rest reach beyond the range of the engine's coordinates.
+- **Every triangle is taken for what it is.** The same frames in 4:3 and in widescreen, triangle by triangle: through the menus into an Arcade fight, in a Practice fight, on the save screen and in all nine arenas with nine opponents. Over a million triangles in the arenas alone. No flat picture was taken for a part of the arena, and none of the arena for a flat picture. Mistakes planted on purpose were found.
+- **Exact corners.** Of 353,075 triangles of fighters, arena and shadows, in three arenas, all but 81 get their exact corners. Those 81 reach beyond the range of the engine's coordinates.
 - **Online,** two players with different settings but the same shape agree at 59 of 59 points, in 4:3 and in widescreen. Different shapes are refused.
 - **By eye:** every entry of the main menu, all nine arenas, the movies, the change between two screens, the pause menu, a lost match and its continue screen; and F3 pressed in a fight, in the middle of a change of screens and in the pause menu.
 
-**Not checked:** a real graphics card. The packages' player drew a small program of our own through Direct3D 12 on Windows, not this game.
+**Not checked:** a real graphics card, and Direct3D 12. The shaders are compiled for it, but all of the above ran in Vulkan.
 
 ## For developers
 
