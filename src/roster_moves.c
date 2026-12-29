@@ -219,6 +219,21 @@ void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc) {
     original(c);
 }
 
+/* a0 side, a1 joint. The gun on a fighter's back is joint 0x2000; the parts it has besides go by joint 0x1F
+ * (tools/jk_roster/bmd.py), so what happens to the one happens to the other. */
+void motk_moves_part(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    uint32_t side = c->r[4], joint = c->r[5];
+    if (joint == 0x2000u && side < 2u && guest_u32(ADDR_JOINTS + side * 128u + 0x1Fu * 4u)) {
+        uint32_t saved[32];
+        memcpy(saved, c->r, sizeof saved);
+        c->r[5] = 0x1Fu;
+        original(c);
+        memcpy(c->r, saved, sizeof saved);
+    }
+    original(c);
+}
+
 uint32_t motk_moves_shot(unsigned side, uint32_t entry) {
     side_moves *s = &sides[side & 1u];
     uint32_t i = (entry - s->move_table) / MOVE_BYTES;

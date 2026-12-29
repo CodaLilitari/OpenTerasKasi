@@ -114,6 +114,8 @@
     "0x8003a3fc": "motk_roster_saber_trail",
     "0x80045ab8": "motk_shadow_corners",
     "0x80045e5c": "motk_shadow_quads",
+    "0x80040e14": "motk_moves_part",
+    "0x80040e80": "motk_moves_part",
     "0x8004f484": "motk_moves_computer",
     "0x8004fd14": "motk_print",
     "0x80050f80": "motk_new_screen",

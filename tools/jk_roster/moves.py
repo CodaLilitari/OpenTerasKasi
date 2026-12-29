@@ -405,7 +405,7 @@ def joint_places(movement: Movement, bones: dict[int, tuple[int, int, int]], fra
     out: dict[int, tuple[float, float, float]] = {}
     for joint, parent in TK_PARENT.items():
         if parent < 0:
-            out[joint] = tuple(bones[0][i] + movement[frame].root[i] for i in range(3))  # type: ignore[assignment]
+            out[joint] = tuple(bones[0][i] + pose.pelvis[i] for i in range(3))  # type: ignore[assignment]
         else:
             moved = _apply(pose.world[parent], bones[joint])  # type: ignore[arg-type]
             out[joint] = tuple(out[parent][i] + moved[i] for i in range(3))  # type: ignore[assignment]

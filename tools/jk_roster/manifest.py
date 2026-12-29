@@ -423,6 +423,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyfemale.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_JAN_ORS,
+        weapon="bryar",
     ),
     FighterSpec(
         id="bossk",
@@ -456,6 +457,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kygreedo.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_GREEDO,
+        weapon="blastech",
     ),
     FighterSpec(
         id="c3po",
@@ -527,7 +529,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="JKDF2",
         source_game="jkdf2",
         model_3do="kyA11.3do",
-        template="hs",
+        template="bf",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_COOL,
         alt_tint_rgb=(235, 195, 195),
@@ -536,6 +538,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyMP1.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_IMP_COMMANDO,
+        weapon="repeater",
     ),
     FighterSpec(
         id="imp_officer",
@@ -552,6 +555,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyMP3.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_IMP_OFFICER,
+        weapon="officer",
     ),
     FighterSpec(
         id="admiral",
@@ -568,6 +572,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyMP3.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_ADMIRAL,
+        weapon="officer",
     ),
     FighterSpec(
         id="krugon",
@@ -575,7 +580,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="JKDF2",
         source_game="jkdf2",
         model_3do="kyB3.3do",
-        template="al",
+        template="ch",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_COOL,
         alt_tint_rgb=(255, 200, 185),
@@ -584,6 +589,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyMP4.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_MP4,
+        weapon="bowcaster",
     ),
     FighterSpec(
         id="one_eye",
@@ -591,7 +597,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="JKDF2",
         source_game="jkdf2",
         model_3do="kyC5.3do",
-        template="hs",
+        template="ch",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_WARM,
         alt_tint_rgb=(190, 225, 255),
@@ -600,6 +606,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyMP1.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_MP1,
+        weapon="carbonite",
     ),
     FighterSpec(
         id="veamon",
@@ -607,7 +614,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="JKDF2",
         source_game="jkdf2",
         model_3do="kyF2.3do",
-        template="le",
+        template="hs",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_COOL,
         alt_tint_rgb=(235, 210, 255),
@@ -616,6 +623,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyMP1.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_MP1,
+        weapon="bryar",
     ),
     FighterSpec(
         id="santiago",
@@ -623,7 +631,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="JKDF2",
         source_game="jkdf2",
         model_3do="kyK7.3do",
-        template="al",
+        template="ch",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_WARM,
         alt_tint_rgb=(195, 235, 210),
@@ -632,6 +640,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyMP2.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_MP2,
+        weapon="repeater",
     ),
     FighterSpec(
         id="rugar",
@@ -639,7 +648,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="JKDF2",
         source_game="jkdf2",
         model_3do="kyL8.3do",
-        template="hs",
+        template="bf",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_WARM,
         alt_tint_rgb=(205, 220, 255),
@@ -648,6 +657,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyMP4.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_MP4,
+        weapon="seeker",
     ),
     # -----------------------------------------------------------------------
     # MotS-Exclusive (11 fighters — in MotS JKMRES.GOO / JKMSNDLO.GOO)
@@ -658,7 +668,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="MOTS",
         source_game="mots",
         model_3do="kyst.3do",
-        template="hs",
+        template="bf",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_DEFAULT,
         alt_tint_rgb=(215, 235, 200),
@@ -667,6 +677,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyst.snd",
         snd_game="mots",
         voice_clips=_VOICE_SCOUT,
+        weapon="scope",
     ),
     FighterSpec(
         id="tie_pilot",
@@ -683,6 +694,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyst.snd",
         snd_game="mots",
         voice_clips=_VOICE_TIE_PILOT,
+        weapon="officer",
     ),
     FighterSpec(
         id="atat_pilot",
@@ -699,6 +711,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyst.snd",
         snd_game="mots",
         voice_clips=_VOICE_ATAT_PILOT,
+        weapon="officer",
     ),
     FighterSpec(
         id="weequay",
@@ -706,7 +719,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="MOTS",
         source_game="mots",
         model_3do="kywq.3do",
-        template="ho",
+        template="bf",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_WARM,
         alt_tint_rgb=(205, 230, 255),
@@ -715,6 +728,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="wqstr.snd",
         snd_game="mots",
         voice_clips=_VOICE_WEEQUAY,
+        weapon="trooper",
     ),
     FighterSpec(
         id="rebel_soldier",
@@ -722,7 +736,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="MOTS",
         source_game="mots",
         model_3do="kyrc.3do",
-        template="hs",
+        template="bf",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_DEFAULT,
         alt_tint_rgb=(240, 220, 190),
@@ -731,6 +745,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="rc.snd",
         snd_game="mots",
         voice_clips=_VOICE_REBEL_1,
+        weapon="trooper",
     ),
     FighterSpec(
         id="rebel_officer",
@@ -747,6 +762,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="rc.snd",
         snd_game="mots",
         voice_clips=_VOICE_REBEL_2,
+        weapon="bryar",
     ),
     FighterSpec(
         id="rebel_commander",
@@ -754,7 +770,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="MOTS",
         source_game="mots",
         model_3do="kyrm.3do",
-        template="hs",
+        template="bf",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_DEFAULT,
         alt_tint_rgb=(245, 210, 210),
@@ -763,6 +779,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="rc.snd",
         snd_game="mots",
         voice_clips=_VOICE_REBEL_3,
+        weapon="rail",
     ),
     FighterSpec(
         id="kaerobani",
@@ -770,7 +787,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="MOTS",
         source_game="mots",
         model_3do="KYkb.3do",
-        template="le",
+        template="hs",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_WARM,
         alt_tint_rgb=(200, 225, 255),
@@ -779,6 +796,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="ky.snd",
         snd_game="mots",
         voice_clips=_VOICE_KAEROBANI,
+        weapon="blastech",
     ),
     FighterSpec(
         id="abron_mar",
@@ -786,7 +804,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="MOTS",
         source_game="mots",
         model_3do="kyab.3do",
-        template="hs",
+        template="bf",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_WARM,
         alt_tint_rgb=(215, 240, 210),
@@ -795,6 +813,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="ky.snd",
         snd_game="mots",
         voice_clips=_VOICE_ABRON,
+        weapon="trooper",
     ),
     FighterSpec(
         id="pirate_raider_1",
@@ -802,7 +821,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         group="MOTS",
         source_game="mots",
         model_3do="kyPR.3do",
-        template="hs",
+        template="ch",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_WARM,
         alt_tint_rgb=(195, 215, 250),
@@ -811,6 +830,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="pr.snd",
         snd_game="mots",
         voice_clips=_VOICE_PIRATE_1,
+        weapon="rail",
     ),
     FighterSpec(
         id="pirate_raider_2",
@@ -827,6 +847,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="prstr.snd",
         snd_game="mots",
         voice_clips=_VOICE_PIRATE_2,
+        weapon="blastech",
     ),
 ]
 

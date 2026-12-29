@@ -47,12 +47,16 @@ class Sounds:
             self.table.append((slot, rate, samples, volume, len(found) - i))
 
     def number(self, name: str, volume: int = FULL) -> int:
-        """The number of a weapon's sound, -1 if the archives do not have it. `a|b` takes turns; `a:90` is quieter."""
+        """The number of a weapon's sound, -1 if the archives do not have it.
+
+        `a|b` takes turns, `a/b` is b if there is no a, and `a:90` is quieter.
+        """
         if not name:
             return -1
         if name not in self._numbers:
             plain, _, loud = name.partition(":")
-            found = [data for data in map(self._read, plain.split("|")) if data is not None]
+            found = [data for turn in plain.split("|")
+                     if (data := next((d for d in map(self._read, turn.split("/")) if d is not None), None)) is not None]
             if not found:
                 self._numbers[name] = -1
                 return -1

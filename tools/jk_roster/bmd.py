@@ -1344,8 +1344,10 @@ def _jk_weapon_nodes(
     away = weapon.stowed or weapon
     bone, place, axes = stowed_place(away, hold, units)
     verts, normals = turned(away, axes, units)
-    stowed = ParsedBmdNode(0x3000, place, 0, 0, 0, 0, [], [], [], [])
-    hang_mesh(stowed, _split_part_into_mesh_chunks(0x3000, verts, normals, away.part.tris, placements), 0x2000)
+    # A side has 32 joints at most, and a part with 0x2000 in its number counts as one. So the gun's further parts
+    # go by a joint of their own, 0x101F, which src/roster_moves.c lets come and go with the gun.
+    stowed = ParsedBmdNode(0x3000, place, 0, 0, 0, 0, [], [], [], [ParsedBmdNode(0x101F, (0, 0, 0), 0, 0, 0, 0, [], [], [], [])])
+    hang_mesh(stowed, _split_part_into_mesh_chunks(0x3000, verts, normals, away.part.tris, placements), 0x001F)
     return {0x100D: [held_node], bone: [stowed]}, {0x1011: held_axes, 0x3000: axes}
 
 

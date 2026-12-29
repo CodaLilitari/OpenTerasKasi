@@ -16,7 +16,7 @@ from .moves import Fighter, MoveSet, Step
 from .sith import SithAssets
 from .sounds import Sounds
 from .types import FighterSpec
-from .weapons import WEAPONS, Weapon
+from .weapons import Weapon
 
 UNITS = 1720.0 / 1.022              # a metre of Jedi Knight's on the skeletons (bmd.py scales the bodies to it)
 WEAPON_JOINTS, HAND_JOINTS, FOOT_JOINTS = (0x11, 0x12, 0x13, 0x14), (0x0C, 0x0D), (0x02, 0x03)
@@ -35,15 +35,16 @@ class Built:
 class Style:
     """One fighter's moves, shots and sounds while they are put together."""
 
-    def __init__(self, spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter]) -> None:
+    def __init__(self, spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter],
+                 weapon: Weapon | None) -> None:
         self.spec, self.assets = spec, assets
         self.m = MoveSet(fighters(spec.template), fighters)
         self.pictures = Pictures(assets)
         self.sounds = Sounds(assets, spec.snd_game)
         self.shots: dict[str, Shot] = {}
         self.list: list[tuple[str, str]] = []
-        self.weapon: Weapon | None = WEAPONS[spec.weapon] if spec.weapon else None
-        for name, shot in (self.weapon.shots if self.weapon else {}).items():
+        self.weapon = weapon
+        for name, shot in (weapon.shots if weapon else {}).items():
             self.shot(name, shot)
 
     def shot(self, name: str, shot: Shot) -> str:
@@ -98,10 +99,11 @@ def bossk(s: Style) -> None:
 STYLES: dict[str, Callable[[Style], None]] = {"bossk": bossk}
 
 
-def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter]) -> Built | None:
+def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter],
+                weapon: Weapon | None) -> Built | None:
     make = STYLES.get(spec.id)
     if make is None:
         return None
-    style = Style(spec, assets, fighters)
+    style = Style(spec, assets, fighters, weapon)
     make(style)
     return style.built()

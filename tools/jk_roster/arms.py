@@ -22,7 +22,7 @@ from .types import MatTexture
 MAGIC, VERSION = b"OARM", 1
 SHEET, PAGE = 512, 256
 WAYS = {"straight": 0, "lob": 1, "seek": 2, "blast": 3, "arc": 4, "mine": 5}
-AGAIN, NO_FLASH, BOTH_HANDS = 1, 2, 4
+AGAIN, NO_FLASH, BOTH_HANDS, PULLS = 1, 2, 4, 8
 HAND, OTHER_HAND, GRIP, MUZZLE, BARREL = 0x0D, 0x10, 0x11, 0x13, 0x3001
 UNITS_PER_JKU = 16830.0             # a fighter of 0.18 stands 3030 tall
 
@@ -121,6 +121,7 @@ class Pictures:
     "glow"          light, always the first
     "bolt:NAME"     a streak in the colors of the projectile NAME.3do
     "turn:NAME"     the model NAME.3do, tumbling
+    "along:NAME"    the texture NAME.mat laid along a strip, as light
     "NAME"          the texture NAME.mat, all its pictures; "NAME+" adds its light to what is behind
     """
 
@@ -151,6 +152,9 @@ class Pictures:
             return [bolt_picture(side, top)], 1, 2
         if name.startswith("turn:"):
             return self._turning(name[5:]), 2, 0
+        if name.startswith("along:"):
+            picture = _rgba(decode_mat(self.assets.read_mat(name[6:] + ".mat"), self.assets.cmp_rgb, name))
+            return [np.rot90(picture)], 1, 2
         adds = name.endswith("+")
         cels = [_rgba(m) for m in _cels(self.assets.read_mat(name.rstrip("+") + ".mat"), self.assets.cmp_rgb, name)]
         return cels, 2, 2 if adds else 0

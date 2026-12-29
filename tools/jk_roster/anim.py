@@ -6,8 +6,8 @@ A fighter's file carries one animation library, at +0x3C800 of the .plr. Worked 
   u32 offset of the frame data, u32 offset of the sequence table, s16 joints, s16 frames, s16 sequences, s16 0
   sequence, 16 bytes: u32 offset in the frame data, s16 first, s16 last frame (counted through the library), 0...
 
-A sequence starts with a whole frame: the root's place as four s16 (x, y, z, marks), then every joint's
-rotation, packed. The frames after it hold differences, the root's included. An angle has 4096 steps and a
+A sequence starts with a whole frame: how far the hips are off their rest as four s16 (sideways, ahead, up,
+marks), then every joint's rotation, packed. The frames after it hold differences, the hips' included. An angle has 4096 steps and a
 joint turns by Rz * Ry * Rx. Marks: on a joint 1 = it carries a weapon, 2 = it strikes, 8 = "now" (a shot, a
 throw); on the root 0x115 while the move is bound to run, 0x315 from the frame on that another may cut it off.
 
@@ -111,7 +111,7 @@ def pack_angles(values: Angles, marks: int = STAY, root: bool = False) -> bytes:
 class Frame:
     """One picture of a movement. Joint n of `turns` is the game's bone 0x1000 + n."""
 
-    root: tuple[int, int, int]
+    root: tuple[int, int, int]      # sideways, ahead, up; the skeletons have up second and ahead third
     turns: list[Angles]
     marks: list[int] = field(default_factory=list)      # per joint, STAY for unchanged
     root_marks: int = STAY
@@ -311,6 +311,25 @@ class Key:
                 tuple(p + d * t for p, d in zip(entry.turn, entry.turn_step)))
 
 
+_PARTS = {
+    "k_hip": "hip hips pelvis", "k_torso": "torso chest", "k_neck": "neck", "k_head": "head",
+    "k_rshouldr": "rshouldr rshoulder rarm ruparm rbicep", "k_rforearm": "rforearm r4arm rfarm rlowarm", "k_rhand": "rhand",
+    "k_lshouldr": "lshouldr lshoulder larm luparm lbicep", "k_lforearm": "lforearm l4arm lfarm llowarm", "k_lhand": "lhand",
+    "k_rthigh": "rthigh rleg rupleg", "k_rcalf": "rcalf rshin rlowleg", "k_rfoot": "rfoot",
+    "k_lthigh": "lthigh lleg lupleg", "k_lcalf": "lcalf lshin llowleg", "k_lfoot": "lfoot"}
+_PART_OF = {word: part for part, words in _PARTS.items() for word in words.split()}
+
+
+def body_part(name: str) -> str:
+    """The player skeleton's name for a part of any of the games' people: Jerec's `l4arm`, Sariss's `s_lforearm`."""
+    plain = name.lower()
+    head, _, rest = plain.partition("_")
+    for word in (plain, rest if len(head) <= 3 else "", plain[2:] if plain.startswith("st") else ""):
+        if word in _PART_OF:
+            return _PART_OF[word]
+    return plain
+
+
 def parse_key(data: bytes) -> Key:
     lines = _clean_3do_lines(data.decode("latin-1", "replace"))
     fps, frames = 15.0, 0
@@ -336,7 +355,7 @@ def parse_key(data: bytes) -> Key:
                 markers.append((float(words[0]), int(words[1])))
         elif section.startswith("KEYFRAME"):
             if head == "MESH":
-                name = words[-1].lower()
+                name = body_part(words[-1])
                 if name.startswith("$$$"):
                     name = f"#{dummies}"
                     dummies += 1
@@ -386,7 +405,10 @@ class Pose:
     pelvis: Vec3                    # metres
 
 
-def key_pose(key: Key, frame: float) -> Pose:
+REST_HIP: Vec3 = (0.0, 0.0013, -0.0178)              # k_hip in all of the stock player models
+
+
+def key_pose(key: Key, frame: float, rest_hip: Vec3 = REST_HIP) -> Pose:
     turns: dict[str, Mat3] = {}
     places: dict[str, Vec3] = {}
     for node, parent in _JK_PARENT.items():
@@ -405,7 +427,7 @@ def key_pose(key: Key, frame: float) -> Pose:
         # The importer turns the arms of every mesh into the game's rest pose; take that out again.
         world[JK_NODE_TO_TK_BONE[index] & 0xFFF] = _mul(turns[node], _transpose(_arm_tpose_matrix(index)))
     world[7] = world[0]
-    rest = jk_to_tk(0.0, 0.0013, -0.0178)                       # k_hip in all of the stock player models
+    rest = jk_to_tk(*rest_hip)
     pelvis = tuple(places["k_hip"][i] - rest[i] * JKU_TO_METERS for i in range(3))
     return Pose(world, pelvis)  # type: ignore[arg-type]
 
@@ -416,7 +438,8 @@ def movement_pose(frame: Frame, scale: float) -> Pose:
     for joint, parent in TK_PARENT.items():
         local = turn_matrix(frame.turns[joint])
         world[joint] = local if parent < 0 else _mul(world[parent], local)
-    return Pose(world, tuple(c / scale for c in frame.root))  # type: ignore[arg-type]
+    side, ahead, up = frame.root
+    return Pose(world, (side / scale, up / scale, ahead / scale))
 
 
 def pose_frame(pose: Pose, scale: float, before: Frame | None = None, joints: int = 20) -> Frame:
@@ -429,19 +452,20 @@ def pose_frame(pose: Pose, scale: float, before: Frame | None = None, joints: in
         parent = TK_PARENT[joint]
         local = pose.world[joint] if parent < 0 else _mul(_transpose(pose.world[parent]), pose.world[joint])
         turns.append(matrix_turn(local, near))
-    root = tuple(round(c * scale) for c in pose.pelvis)
-    return Frame(root, turns, [STAY] * joints)  # type: ignore[arg-type]
+    side, up, ahead = (round(c * scale) for c in pose.pelvis)
+    return Frame((side, ahead, up), turns, [STAY] * joints)
 
 
 def key_movement(key: Key, scale: float, fps: float = 30.0, start: float = 0.0, end: float | None = None,
-                 joints: int = 20) -> Movement:
-    """A whole .key file at the game's speed. `scale`: the game's units in a metre."""
+                 joints: int = 20, rest_hip: Vec3 = REST_HIP) -> Movement:
+    """A whole .key file at the game's speed. `scale`: the game's units in a metre; `rest_hip`: where the hip of the
+    model it was made for is."""
     last = key.frames - 1 if end is None else end
     count = max(1, round((last - start) * fps / key.fps)) + 1
     out: Movement = []
     for i in range(count):
         frame = start + (last - start) * i / max(1, count - 1)
-        out.append(pose_frame(key_pose(key, frame), scale, out[-1] if out else None, joints))
+        out.append(pose_frame(key_pose(key, frame, rest_hip), scale, out[-1] if out else None, joints))
     return out
 
 
@@ -468,6 +492,113 @@ def bound_until(movement: Movement, frame: int) -> None:
     movement[0].root_marks = ROOT_BOUND if frame > 0 else ROOT_FREE
     for i, picture in enumerate(movement[1:], 1):
         picture.root_marks = ROOT_FREE if i == frame else STAY
+
+
+def _spelled(movement: Movement) -> Movement:
+    """A copy in which every frame says its joints' marks, so that frames can be taken out and put together."""
+    running: list[int] = [0] * max(len(frame.marks) for frame in movement)
+    out: Movement = []
+    for frame in movement:
+        running = [value if value != STAY else before for value, before in zip(frame.marks, running)]
+        out.append(Frame(frame.root, list(frame.turns), list(running)))
+    return out
+
+
+def part(movement: Movement, first: int, last: int | None = None) -> Movement:
+    """The frames from `first` to `last`, with the joints' marks but without the root's."""
+    return _spelled(movement)[first:len(movement) if last is None else last + 1]
+
+
+def still(movement: Movement, at: int, count: int) -> Movement:
+    """`count` pictures of one frame."""
+    frame = movement[at]
+    return [Frame(frame.root, list(frame.turns), [0] * len(frame.turns)) for _ in range(count)]
+
+
+def join(*movements: Movement, ease: int = 0) -> Movement:
+    """One after another; `ease` frames lead over from each to the next."""
+    out = _spelled(movements[0])
+    for movement in movements[1:]:
+        if ease:
+            bridge = resample([out[-1], movement[0]], ease + 2)[1:-1]
+            for frame in bridge:
+                frame.marks = [0] * len(frame.turns)
+            out += bridge
+        out += _spelled(movement)
+    return out
+
+
+@dataclass
+class Legs:
+    """The legs of a finished model, to put the feet of a movement on the ground."""
+
+    places: dict[int, Vec3]             # joints 1 to 6 on their parents, 0 the hips over the ground
+    soles: dict[int, list[Vec3]]        # what is lowest of the feet, joints 3 and 6
+    stretch: float = 1.0                # the game multiplies a frame's height by this
+
+    @classmethod
+    def of(cls, root, stretch: float = 1.0) -> "Legs":
+        """From a model as tk_disc.parse_bmd_bytes reads it."""
+        places: dict[int, Vec3] = {}
+        soles: dict[int, list[Vec3]] = {3: [], 6: []}
+
+        def walk(node, foot: int, at: Vec3) -> None:
+            if node.id & 0x1000 and not node.id & 0x2000:
+                joint = node.id & 0xFFF
+                places[joint] = tuple(float(c) for c in node.pos)  # type: ignore[assignment]
+                foot, at = (joint, (0.0, 0.0, 0.0)) if joint in soles else (0, at)
+            elif foot:
+                at = tuple(a + b for a, b in zip(at, node.pos))  # type: ignore[assignment]
+            if foot:
+                soles[foot] += [tuple(a + b for a, b in zip(at, v)) for v in node.verts]  # type: ignore[misc]
+            for child in node.children:
+                walk(child, foot, at)
+
+        walk(root, 0, (0.0, 0.0, 0.0))
+        for foot, points in soles.items():
+            if not points:
+                points.append((0.0, -places[0][1] - places[foot - 2][1] - places[foot - 1][1] - places[foot][1], 0.0))
+            bottom = min(p[1] for p in points)
+            soles[foot] = [p for p in points if p[1] < bottom + 90.0]
+        return cls({j: places[j] for j in range(7)}, soles, stretch)
+
+    def lowest(self, frame: Frame) -> float:
+        """How high the lower sole is with the hips at their rest height."""
+        pose = movement_pose(frame, 1.0)
+        out = math.inf
+        for thigh in (1, 4):
+            y = self.places[0][1]
+            for parent, joint in ((0, thigh), (thigh, thigh + 1), (thigh + 1, thigh + 2)):
+                y += _apply(pose.world[parent], self.places[joint])[1]
+            foot = pose.world[thigh + 2]
+            out = min(out, min(y + sum(foot[1][i] * p[i] for i in range(3)) for p in self.soles[thigh + 2]))
+        return out
+
+    def ground(self, movement: Movement) -> Movement:
+        """Set the hips' height so that the lower foot stands on the ground."""
+        for frame in movement:
+            frame.root = (frame.root[0], frame.root[1], round(-self.lowest(frame) / self.stretch))
+        return movement
+
+
+def leap(movement: Movement, first: int, last: int, height: float) -> Movement:
+    """Off the ground from one frame to another, in an arc."""
+    start, end = movement[first].root[2], movement[last].root[2]
+    for i in range(first + 1, last):
+        t = (i - first) / (last - first)
+        side, ahead, _ = movement[i].root
+        movement[i].root = (side, ahead, round(start + (end - start) * t + 4 * t * (1 - t) * height))
+    return movement
+
+
+def step(movement: Movement, *points: tuple[int, int]) -> Movement:
+    """Move the hips ahead: (frame, units) pairs, smooth in between, nothing before the first and after the last."""
+    for (a, x), (b, y) in zip(points, points[1:]):
+        for i in range(a, b):
+            t = (i - a) / (b - a)
+            side, ahead, up = movement[i].root
+            movement[i].root = (side, ahead + round(x + (y - x) * t * t * (3 - 2 * t)), up)
+    return movement
 
 
 def resample(movement: Movement, count: int) -> Movement:

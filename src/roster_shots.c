@@ -72,7 +72,7 @@ enum {
     BURST, BURST_SIZE, GLOW, GLOW_SIZE, SOUND_FIRE, SOUND_HIT, SOUND_EMPTY, SOUND_FLY, STICK, FLAGS, FIELDS
 };
 enum { WAY_STRAIGHT, WAY_LOB, WAY_SEEK, WAY_BLAST, WAY_ARC, WAY_MINE };
-enum { SHOT_AGAIN = 1, SHOT_NO_FLASH = 2, SHOT_BOTH_HANDS = 4 };
+enum { SHOT_AGAIN = 1, SHOT_NO_FLASH = 2, SHOT_BOTH_HANDS = 4, SHOT_PULLS = 8 };
 
 /* What is kept in the game's memory, so that a saved state has it: MOVES_SHOTS, 0x8000 bytes a side. */
 enum {
@@ -369,7 +369,9 @@ static void land(psx_cpu *c, uint32_t shot, vec at, int direct) {
         uint32_t victim = guest_u32(shot + SHOT_TARGET);
         vec to = sub(body_place(c, guest_u16(victim + PLAYER_SIDE) & 1u), at), keep = guest_vec(shot + SHOT_SPEED);
         to.y = 0;
-        strikes(c, shot, at, times(unit(to, unit(keep, (vec){0, 0, 1})), 512.0), k[BLAST], entry_of(side, kind, 1));
+        to = unit(to, unit(keep, (vec){0, 0, 1}));
+        if (k[FLAGS] & SHOT_PULLS) to = times(unit(keep, to), -1.0);        /* as if it had come from behind him */
+        strikes(c, shot, at, times(to, 512.0), k[BLAST], entry_of(side, kind, 1));
     }
 }
 
@@ -604,7 +606,7 @@ static void arc(psx_cpu *c, unsigned side, unsigned kind, uint32_t player, uint3
             double end = (double)(i + 1u) / pieces, wide = far * 0.09 * (i + 1u < pieces ? 1.0 : 0.3);
             vec next = add(from, times(way, far * end));
             next = add(next, add(times(a, chance(side) * wide), times(b, chance(side) * wide)));
-            if (s) {
+            if (s) {                                    /* none for a power that shows on the victim only */
                 vec across = unit(cross(unit(sub(next, at), way), chance(side) > 0 ? a : b), a);
                 strip(s, at, next, across, k[WIDTH] * (0.7 + 0.3 * chance(side)));
                 show(s, side, (unsigned)k[IMAGE], (unsigned)age % arms[side].image[k[IMAGE]].frames);
@@ -612,7 +614,7 @@ static void arc(psx_cpu *c, unsigned side, unsigned kind, uint32_t player, uint3
             }
             at = next;
         }
-        if (h == 0 && k[GLOW]) puff(c, side, 0, from, (vec){0, 0, 0}, k[GLOW_SIZE], 0, 2, (uint32_t)k[GLOW]);
+        if (k[GLOW] && k[GLOW_SIZE]) puff(c, side, 0, from, (vec){0, 0, 0}, k[GLOW_SIZE], 0, 2, (uint32_t)k[GLOW]);
     }
     if (age % (k[EVERY] > 0 ? k[EVERY] : 8) == 1) {
         vec from;
@@ -659,7 +661,7 @@ static void shoot(psx_cpu *c, uint32_t player) {
         if (k[WAY] == WAY_ARC) {
             make_entries(side, kind, player);
             uint32_t shot = new_shot(side, kind, player);
-            for (unsigned i = 0; shot && i < ARC_QUADS; i++)
+            for (unsigned i = 0; shot && k[IMAGE] >= 0 && i < ARC_QUADS; i++)
                 put_u32(shot + SHOT_SPRITES + 4u * i, new_sprite(c, side, (unsigned)k[IMAGE], 4u, i ? NATIVE_HELD : NATIVE_SHOT, shot));
             put_u32(t + TRIGGER_SHOT, shot);
             motk_sounds_play(side, k[SOUND_FIRE]);
