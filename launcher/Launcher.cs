@@ -542,8 +542,8 @@ namespace DiscLauncher {
         }
     }
 
-    // Windows Forms drops a click where another window lies on top, even an overlay that lets the mouse through.
-    // The two controls below take it: pressed here and released here is a click.
+    // Windows Forms forgets a click when another window comes on top between press and release, such as the overlay
+    // of a program that controls the screen. The two controls below take it.
     sealed class MenuButton : Button {
         bool hot, down, selected, clicked;
         public bool Primary;
@@ -737,7 +737,7 @@ namespace DiscLauncher {
                 width=Math.Min(width,area.Width-S(10));
             }
             ClientSize=new Size(width,height);
-            CenterToScreen();                      // the calls above have created the window, in another size
+            CenterToScreen();                      // the calls above have already placed the window, in its first size
             AutoScrollMinSize=new Size(S(Art.W),S(Art.H));
             Point grab=Point.Empty;
             MouseDown+=delegate(object sender,MouseEventArgs e) {

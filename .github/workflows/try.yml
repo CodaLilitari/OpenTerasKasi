@@ -25,6 +25,9 @@ jobs:
       - name: New
         continue-on-error: true
         run: python -B try/window.py "$env:RUNNER_TEMP/try/new/OpenTerasKasi.exe" "$env:RUNNER_TEMP/try/new.png"
+      - name: The check
+        continue-on-error: true
+        run: python -B try/both.py "$env:RUNNER_TEMP/try"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
