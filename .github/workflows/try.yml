@@ -19,17 +19,11 @@ jobs:
           fetch-depth: 0
       - name: Build both
         run: python -B try/build.py "$env:RUNNER_TEMP/try"
-      - name: v0.4.0
+      - name: Pages
         continue-on-error: true
-        run: python -B try/window.py "$env:RUNNER_TEMP/try/old/OpenTerasKasi.exe" "$env:RUNNER_TEMP/try/old.png"
-      - name: New
-        continue-on-error: true
-        run: python -B try/window.py "$env:RUNNER_TEMP/try/new/OpenTerasKasi.exe" "$env:RUNNER_TEMP/try/new.png"
-      - name: The check
-        continue-on-error: true
-        run: python -B try/both.py "$env:RUNNER_TEMP/try"
+        run: python -B -u try/pages.py "$env:RUNNER_TEMP/try/new/OpenTerasKasi.exe" "$env:RUNNER_TEMP/try/pages"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: windows
-          path: ${{ runner.temp }}/try/*.png
+          path: ${{ runner.temp }}/try/pages/*.png
