@@ -4,6 +4,24 @@
 
 Red moved the game to the current toolkit and gave it the picture it can have on today's screens. **v0.4.0 is the release with it.** Then it ran [on a real Windows PC](#on-a-real-windows-pc) for the first time, and **v0.4.1 repairs what was wrong there.**
 
+### On the branch `feat/jk-mots-roster`: Jedi Knight's fighters
+
+Vespera made the [optional roster](roster.md), with 30 fighters from Jedi Knight and Mysteries of the Sith. On 29 December Red refined it as Andrei wished. **It is not in a release yet.**
+
+- **Heads sit on their necks,** and trunks and limbs hang on the game's own joints. The bosses keep their own proportions.
+- **Boc, Gorc, Pic and Maw** joined, so all seven Dark Jedi are there and the roster has 34. They are in Jedi Knight's campaign only, not in its multiplayer.
+- **Movesets, weapons, powers and sounds of their own** for all 34, from the player's files: [what each can do](roster-moves.md). The hilts, the blades' colors and lengths come from the games' scripts and models. Dark Kyle's is orange.
+- **New in the player:** [roster_moves.c](../src/roster_moves.c), [roster_shots.c](../src/roster_shots.c) and [roster_sounds.c](../src/roster_sounds.c). New in the importer: most of [tools/jk_roster/](../tools/jk_roster/) from [anim.py](../tools/jk_roster/anim.py) to [weapons.py](../tools/jk_roster/weapons.py). [How the game keeps a fighter's moves](fighters.md) has what they rest on.
+- **The pin** is the toolkit's branch [`own-sounds`](https://github.com/CodaLilitari/psyq-recomp/tree/own-sounds), `6f9f4a6`. It lets a game play recordings of its own beside the console's. It has to go into the toolkit's `main` before the next release here.
+- **[How it was checked](roster.md#how-it-was-checked),** and what has not been tried.
+
+**To pick it up:**
+
+1. **Play it** with sound and a gamepad on a PC. Damage and what the computer picks are set by measuring, not by feel.
+2. **The launchers have no way to it yet.** Only the source tools take a roster. A page in both launchers would need the importer's two Python packages, `numpy` and `Pillow`, in the packages.
+3. **The guns of the game's own fighters** go through a lightsaber that turns the roster's bolts aside.
+4. **Arenas from Jedi Knight** are next: the Valley of the Jedi, the temple on Dromund Kaas, Canyon Oasis and Battleground Jedi.
+
 ### New since v0.3.1
 
 - **[The picture](picture.md).** Widescreen that shows more of each arena and keeps menus, life bars and text in shape; 2, 4 or 8 times the console's resolution; models that do not tremble; textures in perspective. [picture.c](../src/picture.c) does it, with thirteen wrappers in the [config](../config/slus_00562.json) and nothing written to the game's memory.

@@ -85,10 +85,13 @@ These four show [what the settings do](../picture.md). The player drew them on 2
 
 ### Optional JKDF2 & MotS roster
 
-These three show the [optional JKDF2 & MotS enhanced fighter roster](../roster.md), captured at 1280 × 720 (widescreen, 4×, Steady 3D, with the roster's generated 32-bit HD texture pack) using `build/motk-play` over local US `SLUS-00562` and local JKDF2/MotS game archives.
+These show the [optional fighters from Jedi Knight and Mysteries of the Sith](../roster.md): `build/motk-play` with the disc and a roster made from both games, at 1280 × 720, widescreen, 4×, Steady 3D, with the roster's textures. Each came from a script of button presses and the option [`roster_fight`](../roster.md#for-developers), and the frame is the one after which the player stopped. The power bars were filled by the script.
 
-| Screenshot | Match / Screen |
-| --- | --- |
-| [roster-charselect-jkdf2.png](roster-charselect-jkdf2.png) | Character Select page `JKDF2 1/3 (2/6)` with Kyle Katarn portrait, spinning green hologram, and custom strip icons |
-| [roster-kyle-vs-vader.png](roster-kyle-vs-vader.png) | Kyle Katarn (yellow lightsaber and matching swing trail) vs. Darth Vader |
-| [roster-jerec-vs-sariss.png](roster-jerec-vs-sariss.png) | Jerec (crimson lightsaber) vs. Sariss (blue lightsaber) in the Carbon Freezing Chamber |
+| Screenshot | What it shows | Frame |
+| --- | --- | --- |
+| [roster-charselect-jkdf2.png](roster-charselect-jkdf2.png) | Character select, page `JKDF2 1/3`: Kyle Katarn and the seven Dark Jedi, with Boc chosen | 1010 |
+| [roster-boc-vs-gorc.png](roster-boc-vs-gorc.png) | Boc's double chop, Gorc's first cut, in the Carbon Chamber | 1680 |
+| [roster-jerec-lightning.png](roster-jerec-lightning.png) | Jerec holds Kyle Katarn in his lightning, in the Throne room | 1702 |
+| [roster-kyle-vs-vader.png](roster-kyle-vs-vader.png) | Kyle Katarn's second cut hits Darth Vader, on Bespin | 1756 |
+| [roster-bossk-concussion.png](roster-bossk-concussion.png) | Bossk's concussion rifle, fired at Chewbacca | 1648 |
+| [roster-bolt-sent-back.png](roster-bolt-sent-back.png) | Kyle Katarn sends a scout trooper's bolt back, on Endor | 1651 |

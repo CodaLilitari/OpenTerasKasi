@@ -416,7 +416,7 @@ class TestRosterRuntime(unittest.TestCase):
         cfg = json.loads((ROOT / "config" / "slus_00562.json").read_text(encoding="utf-8"))
         wrappers = cfg["wrappers"]
         roster_syms = sorted(v for v in wrappers.values() if v.startswith("motk_roster_"))
-        self.assertEqual(len(roster_syms), 18)
+        self.assertEqual(len(roster_syms), 19)
 
         hdr = (ROOT / "src" / "roster.h").read_text(encoding="utf-8")
         src = (ROOT / "src" / "roster.c").read_text(encoding="utf-8")
@@ -480,13 +480,13 @@ class TestRosterRuntime(unittest.TestCase):
                 online_cmd = run.call_args.args[0]
                 self.assertNotIn(f"roster={rdir}", online_cmd)
                 self.assertNotIn("--texture-pack", online_cmd)
-        # Verify docs/roster.md and the 3 documented screenshots exist and are indexed.
+        # The guide's pictures exist and are in the index of pictures, and the index names no others of the roster.
         roster_doc = (ROOT / "docs" / "roster.md").read_text(encoding="utf-8")
         shot_readme = (ROOT / "docs" / "screenshots" / "README.md").read_text(encoding="utf-8")
-        for shot in ("roster-charselect-jkdf2.png", "roster-kyle-vs-vader.png", "roster-jerec-vs-sariss.png"):
-            self.assertTrue((ROOT / "docs" / "screenshots" / shot).exists(), f"missing {shot}")
-            self.assertIn(shot, roster_doc)
-            self.assertIn(shot, shot_readme)
+        shots = set(re.findall(r"\]\(screenshots/(roster-[a-z0-9-]+\.png)\)", roster_doc))
+        self.assertIn("roster-charselect-jkdf2.png", shots)
+        self.assertEqual(shots, set(re.findall(r"\]\((roster-[a-z0-9-]+\.png)\)", shot_readme)))
+        self.assertEqual(shots, {path.name for path in (ROOT / "docs" / "screenshots").glob("roster-*.png")})
 
     def test_c11_parser_validation_pagination_and_owsf_compaction(self):
         cc = build_headless.find_cc()

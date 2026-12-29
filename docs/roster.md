@@ -1,177 +1,189 @@
-# Optional JKDF2 & MotS Fighter Roster
+# Optional JKDF2 & MotS fighter roster
 
-OpenTerasKasi can load an optional external fighter roster pack built locally from your own retail copies of **Star Wars Jedi Knight: Dark Forces II** (1997) and/or **Star Wars Jedi Knight: Mysteries of the Sith** (1998). It adds up to **30 deduplicated stock multiplayer fighters** (19 from JKDF2 and 11 exclusive to MotS) alongside the retail *Masters of Teräs Käsi* roster on paged Character Select screens.
+If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of the Sith** (1998), OpenTerasKasi can bring their characters into the game: up to **34 fighters** on pages of their own in the character select. Each has a moveset, a weapon and sounds of his own, all made from your games. All seven Dark Jedi are there, Boc with both his lightsabers.
 
-**No game data is distributed in this repository.** You build the external pack once on your own machine using [`tools/import_jk_roster.py`](../tools/import_jk_roster.py) from your own US *Masters of Teräs Käsi* disc (`SLUS-00562`) and local JKDF2/MotS game files. When `--roster` / `--option roster=<dir>` is not passed, every roster wrapper passes straight through with zero RAM, VRAM, or cycle changes — all eight pinned retail runs in [`data/runs-us.json`](../data/runs-us.json) stay 100% bit-identical.
+**This repository contains no game data.** You build the roster on your computer, from your own *Masters of Teräs Käsi* disc and your own copy of Jedi Knight. Without it the game plays as ever: the eight [recorded runs](../data/runs-us.json) come out the same, cycle for cycle.
 
-| Character Select (`JKDF2 1/3`, Page 2/6) | Kyle Katarn vs. Darth Vader (Widescreen, 4×) | Jerec vs. Sariss (Widescreen, 4×) |
+| Character select, `JKDF2 1/3` | Boc against Gorc | Jerec's lightning |
 | :---: | :---: | :---: |
-| [![JKDF2 Character Select page with Kyle Katarn portrait and spinning hologram](screenshots/roster-charselect-jkdf2.png)](screenshots/roster-charselect-jkdf2.png) | [![Kyle Katarn swinging a yellow lightsaber against Darth Vader](screenshots/roster-kyle-vs-vader.png)](screenshots/roster-kyle-vs-vader.png) | [![Jerec swinging a crimson lightsaber against Sariss with a blue lightsaber](screenshots/roster-jerec-vs-sariss.png)](screenshots/roster-jerec-vs-sariss.png) |
+| [![Character select with the page of the Dark Jedi](screenshots/roster-charselect-jkdf2.png)](screenshots/roster-charselect-jkdf2.png) | [![Boc with two purple lightsabers against Gorc with a thick orange one](screenshots/roster-boc-vs-gorc.png)](screenshots/roster-boc-vs-gorc.png) | [![Jerec holds Kyle Katarn in his lightning](screenshots/roster-jerec-lightning.png)](screenshots/roster-jerec-lightning.png) |
+| **Kyle Katarn against Darth Vader** | **Bossk's concussion rifle** | **Kyle sends a bolt back** |
+| [![Kyle Katarn swings a green lightsaber at Darth Vader](screenshots/roster-kyle-vs-vader.png)](screenshots/roster-kyle-vs-vader.png) | [![Bossk fires his concussion rifle](screenshots/roster-bossk-concussion.png)](screenshots/roster-bossk-concussion.png) | [![A bolt on its way back to the scout trooper who fired it](screenshots/roster-bolt-sent-back.png)](screenshots/roster-bolt-sent-back.png) |
 
-## Building a roster pack (bring your own games)
+## Build the roster
 
-Keep your disc image, JKDF2/MotS installs, and generated roster pack outside the git checkout (for example under `../psx-work/`). Python 3.10+ with `Pillow` is required to run the importer.
+You need:
 
-### Full 30-fighter pack (JKDF2 + MotS)
+- the US disc of *Masters of Teräs Käsi* (`SLUS-00562`) as a CUE and BIN image,
+- Jedi Knight, Mysteries of the Sith or both, as installed,
+- Python 3.10 or newer with `numpy` and `Pillow`, and about 80 MB of free space.
 
 ```sh
+python3 -m pip install numpy Pillow
 python3 -B tools/import_jk_roster.py \
-  --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
-  --jkdf2 "/path/to/Star Wars Jedi Knight - Dark Forces II" \
-  --mots "/path/to/Star Wars Jedi Knight - Mysteries of the Sith" \
+  --disc "/path/to/Star Wars - Masters of Teras Kasi.cue" \
+  --jkdf2 "/path/to/Star Wars Jedi Knight" \
+  --mots "/path/to/Jedi Knight Mysteries of the Sith" \
   --out "../psx-work/roster-jk-mots"
 ```
 
-### Single-game packs
+It takes about a minute and a half. Keep the disc image, the games and the roster outside this repository. Leave out `--mots` or `--jkdf2` if you only have one of the two:
 
-- **JKDF2 only (19 fighters):** pass `--jkdf2` without `--mots`.
-
-```sh
-python3 -B tools/import_jk_roster.py \
-  --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
-  --jkdf2 "/path/to/Star Wars Jedi Knight - Dark Forces II" \
-  --out "../psx-work/roster-jkdf2"
-```
-
-- **MotS only (30 fighters):** pass `--mots` without `--jkdf2`. Because MotS's `JKMRES.GOO` ships the 19 stock JKDF2 multiplayer models alongside the 11 MotS-exclusive models, a MotS-only install still builds all 30 fighters using verified `JKMSNDLO.GOO` vocal fallbacks.
-
-```sh
-python3 -B tools/import_jk_roster.py \
-  --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
-  --mots "/path/to/Star Wars Jedi Knight - Mysteries of the Sith" \
-  --out "../psx-work/roster-mots"
-```
-
-### Useful importer flags
-
-| Flag | Purpose |
+| You have | Fighters |
 | --- | --- |
-| `--fighter slug1,slug2` | Build a subset by slug (for example `--fighter kyle_katarn,jerec,bossk`). |
-| `--no-voices` | Skip `voice.bin` generation; custom fighters inherit their retail template's voice bank. |
-| `--no-texture-pack` | Skip generating lossless 32-bit RGBA PNGs in `<out>/textures/`. |
-| `--dry-run` | Parse, convert, and validate selected fighters without writing output files. |
+| both games | all 34 |
+| Jedi Knight | 23 |
+| Mysteries of the Sith | 30. Boc, Gorc, Pic and Maw are only in Jedi Knight's campaign |
 
-## Playing with the enhanced roster
+**Build it again if yours is older than 29 December 2026.** An older one still loads, but its fighters have the moves, guns and sounds of Teräs Käsi's.
 
-### Via `tools/build_play.py`
+| Option | What it does |
+| --- | --- |
+| `--fighter kyle_katarn,jerec,bossk` | Builds only these. The names are in the [table](#the-fighters) |
+| `--no-voices` | Leaves Jedi Knight's voices out |
+| `--no-texture-pack` | Leaves out `textures/`, the fighters' textures in full size and color |
+| `--dry-run` | Tries everything and writes nothing |
+| `--move-list FILE` | Also writes the list of moves as a Markdown page |
 
-Pass `--roster <dir>`. When `<dir>/textures` exists and `--texture-pack` is not set explicitly, `tools/build_play.py` automatically attaches the lossless 32-bit HD texture pack alongside `--option roster=<dir>`.
+## Play with it
+
+`--roster` takes the folder that you built, and its textures with it:
 
 ```sh
 python3 -B tools/build_play.py \
   --exe ../psx-work/motk/extracted/SLUS_005.62 \
-  --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
+  --disc "/path/to/Star Wars - Masters of Teras Kasi.cue" \
   --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers \
   --widescreen --res-scale 4 \
   --roster ../psx-work/roster-jk-mots \
   --run
 ```
 
-### Via `build/motk-play` directly
+- **From the source GUI** (`tools/gui.py`): put the folder into **Roster Pack Folder (optional)** and press **Launch Game**.
+- **With a player that is built already:** `build/motk-play` takes `--option roster=<folder>` and `--texture-pack <folder>/textures`.
+- **F6** switches the textures off and on.
+- **Online matches are always played without it.** Both launchers leave it out there, and the player refuses to start with it.
 
-```sh
-./build/motk-play ../psx-work/motk/extracted/SLUS_005.62 \
-  --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue" \
-  --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers \
-  --widescreen --res-scale 4 --stick-dpad \
-  --option roster=../psx-work/roster-jk-mots \
-  --texture-pack ../psx-work/roster-jk-mots/textures
-```
+### In the character select
 
-Press **F6** in-game to toggle the HD texture pack on or off.
+- **Up** and **Down** turn the pages: `TERAS KASI`, `JKDF2 1/3` to `3/3`, `MOTS 1/2` and `2/2`.
+- **`?`** in the middle picks someone at random, on these pages one of the roster.
+- **L1** held while you choose gives the second costume. If both players take the same fighter, the second gets it. Kyle's lightsaber is then yellow, Dark Kyle's red and Trainer Kyle's green. The others keep their colors.
 
-### Via the source GUI (`tools/gui.py`)
+## The fighters
 
-Set **Roster Pack Folder (optional)** to your generated `<out>` directory and click **Launch Game**; the GUI forwards `--roster <dir>` to `tools/build_play.py` for offline/local modes and automatically omits it for online sessions. Leave the field blank for vanilla retail *Masters of Teräs Käsi*.
+Each starts from one of the game's nine and gets moves of his own on top. **[What each of them can do](roster-moves.md)** is on a page of its own. The importer puts the same list into your roster as `moves.txt`.
 
-## Character Select & combat behavior
+| # | Name | For `--fighter` | From | Built on | Weapon |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | KYLE KATARN | `kyle_katarn` | Jedi Knight | Luke Skywalker | Lightsaber, green (yellow in the second costume) |
+| 2 | JEREC | `jerec` | Jedi Knight | Darth Vader | Lightsaber, red |
+| 3 | SARISS | `sariss` | Jedi Knight | Luke Skywalker | Lightsaber, blue |
+| 4 | YUN | `yun` | Jedi Knight | Luke Skywalker | Lightsaber, yellow |
+| 5 | BOC | `boc` | Jedi Knight | Luke Skywalker | Two lightsabers, purple |
+| 6 | GORC | `gorc` | Jedi Knight | Darth Vader | Lightsaber, orange |
+| 7 | PIC | `pic` | Jedi Knight | Luke Skywalker | Lightsaber in the left hand, orange |
+| 8 | MAW | `maw` | Jedi Knight | Darth Vader | Lightsaber, dark red |
+| 9 | JAN ORS | `jan_ors` | Jedi Knight | Han Solo | Bryar pistol |
+| 10 | BOSSK | `bossk` | Jedi Knight | Chewbacca | Concussion rifle |
+| 11 | GREEDO | `greedo` | Jedi Knight | Han Solo | BlasTech DL-44 |
+| 12 | C-3PO | `c3po` | Jedi Knight | Arden Lyn | Bare hands |
+| 13 | DARK KYLE | `dark_kyle` | Jedi Knight | Luke Skywalker | Lightsaber, orange (red in the second costume) |
+| 14 | DARK RAHN | `dark_rahn` | Jedi Knight | Darth Vader | Lightsaber, green |
+| 15 | TRAINER KYLE | `trainer_kyle` | Jedi Knight | Luke Skywalker | Lightsaber, yellow (green in the second costume) |
+| 16 | IMP COMMANDO | `imp_commando` | Jedi Knight | Boba Fett | Imperial repeater |
+| 17 | IMP OFFICER | `imp_officer` | Jedi Knight | Han Solo | Officer's pistol |
+| 18 | ADMIRAL | `admiral` | Jedi Knight | Han Solo | Officer's pistol |
+| 19 | KRUGON | `krugon` | Jedi Knight | Chewbacca | Bowcaster |
+| 20 | ONE-EYE | `one_eye` | Jedi Knight | Chewbacca | Carbonite gun |
+| 21 | VEAMON | `veamon` | Jedi Knight | Han Solo | Bryar pistol |
+| 22 | SANTIAGO | `santiago` | Jedi Knight | Chewbacca | Imperial repeater |
+| 23 | RUGAR | `rugar` | Jedi Knight | Boba Fett | Seeker rail detonator |
+| 24 | SCOUT TROOPER | `scout_trooper` | MotS | Boba Fett | E-11 with a scope |
+| 25 | TIE PILOT | `tie_pilot` | MotS | Han Solo | Officer's pistol |
+| 26 | AT-AT PILOT | `atat_pilot` | MotS | Han Solo | Officer's pistol |
+| 27 | WEEQUAY | `weequay` | MotS | Boba Fett | E-11 blaster rifle |
+| 28 | REBEL SOLDIER | `rebel_soldier` | MotS | Boba Fett | E-11 blaster rifle |
+| 29 | REBEL OFFICER | `rebel_officer` | MotS | Han Solo | Bryar pistol |
+| 30 | REBEL COMDR | `rebel_commander` | MotS | Boba Fett | Rail detonator |
+| 31 | KAEROBANI | `kaerobani` | MotS | Han Solo | BlasTech DL-44 |
+| 32 | ABRON MAR | `abron_mar` | MotS | Boba Fett | E-11 blaster rifle |
+| 33 | PIRATE RAIDER | `pirate_raider_1` | MotS | Chewbacca | Rail detonator |
+| 34 | PIRATE RAIDER2 | `pirate_raider_2` | MotS | Han Solo | BlasTech DL-44 |
 
-- **Page switching:** Press **Up** or **Down** on Character Select to cycle pages (`TERAS KASI` → `JKDF2 1/3` → `JKDF2 2/3` → `JKDF2 3/3` → `MOTS 1/2` → `MOTS 2/2` → `TERAS KASI`). Returning to Page 0 restores the exact retail strip icons and slot layout.
-- **Random pick:** Center slot 4 (`?`) remains **RANDOM** on every page; on custom pages it picks from the custom roster while avoiding duplicate picks in Team mode.
-- **Costume 2 & mirror matches:** Hold **L1** when confirming a fighter (or pick the same custom fighter on both sides) to select Costume 2 (`model2.bmd`, `strip2.tim`, `portrait2.tim`). Lightsaber blades and swing trails stay true to each Jedi's signature color in both costumes.
-- **In-game presentation:** Custom fighters get rendered strip icons, 80×128 portraits, 10-frame spinning green 3D holograms, VS-screen and fight-HUD names, victory banners, recolored lightsaber blades and swing trails (`0x8003a3fc`), dynamic shadows (`shadow.bmd`), and optional `OWSF` v1 SPU vocal patches.
-- **Retail default & online safety:** The roster is registered through `psx_game_option("roster")`. With no roster option, all 18 wrappers in `src/roster.c` pass straight through untouched. Because `psyq-recomp` refuses `--option roster=...` at startup when launching online modes (`--host`, `--join`, `--relay`), online matches always stay vanilla retail and cannot desync; both `tools/build_play.py` and `tools/gui.py` automatically omit `--roster` when online flags are active.
+Characters that *Masters of Teräs Käsi* has itself are left out: Luke, Vader, Mara Jade, Boba Fett and Jodo Kast, the stormtrooper and the Tusken Raider. So are the team colors of Jedi Knight's multiplayer.
 
-## Complete 30-fighter roster
+### Moves
 
-Each custom fighter pairs a stock JKDF2 or MotS multiplayer `.3do` mesh and voice set with a matching retail *Masters of Teräs Käsi* moveset template: **`ls`** (Luke Skywalker), **`dv`** (Darth Vader), **`hs`** (Han Solo), **`ch`** (Chewbacca), **`al`** (Arden Lyn), **`le`** (Princess Leia), or **`ho`** (Hoar).
+- **Their animations** are Teräs Käsi's, from all nine fighters, and Jedi Knight's, turned into moves for this game. Jerec's slash and shred, Yun's flip and Boc's leap are those of the duels in Jedi Knight. The computer plays them too.
+- **Strings.** Press the next button while the blow before it still runs.
+- **Long chains** like those of the game's own fighters are there for everyone.
+- **The Force** takes power from the bar, as the game's own powers do. Lightning, grip and deadly sight hold the opponent as long as they last.
 
-| # | Display Name | Slug | Source | Source `.3do` | Template | Weapon / Saber Color |
-| ---: | --- | --- | --- | --- | :---: | --- |
-| 1 | `KYLE KATARN` | `kyle_katarn` | JKDF2 | `ky.3do` | `ls` | Lightsaber (`#FFE028` yellow) |
-| 2 | `JEREC` | `jerec` | JKDF2 | `kyA19.3do` | `dv` | Lightsaber (`#FF1818` crimson) |
-| 3 | `SARISS` | `sariss` | JKDF2 | `kyA9.3do` | `ls` | Lightsaber (`#4898FF` blue) |
-| 4 | `YUN` | `yun` | JKDF2 | `kyA18.3do` | `ls` | Lightsaber (`#FFD020` gold) |
-| 5 | `JAN ORS` | `jan_ors` | JKDF2 | `kyA10.3do` | `hs` | Blaster |
-| 6 | `BOSSK` | `bossk` | JKDF2 | `kyI14.3do` | `ch` | Bowcaster (`1.07×` tall scale) |
-| 7 | `GREEDO` | `greedo` | JKDF2 | `kyA17.3do` | `hs` | Blaster |
-| 8 | `C-3PO` | `c3po` | JKDF2 | `kyA16.3do` | `al` | Bare-handed / martial arts |
-| 9 | `DARK KYLE` | `dark_kyle` | JKDF2 | `kyE6.3do` | `dv` | Lightsaber (`#FF5010` orange) |
-| 10 | `DARK RAHN` | `dark_rahn` | JKDF2 | `kyJ1.3do` | `dv` | Lightsaber (`#B040FF` purple) |
-| 11 | `TRAINER KYLE` | `trainer_kyle` | JKDF2 | `kyD0.3do` | `ls` | Lightsaber (`#28FF40` green) |
-| 12 | `IMP COMMANDO` | `imp_commando` | JKDF2 | `kyA11.3do` | `hs` | Blaster |
-| 13 | `IMP OFFICER` | `imp_officer` | JKDF2 | `kyA12.3do` | `hs` | Blaster |
-| 14 | `ADMIRAL` | `admiral` | JKDF2 | `kyG7.3do` | `hs` | Blaster |
-| 15 | `KRUGON` | `krugon` | JKDF2 | `kyB3.3do` | `al` | Bare-handed / martial arts |
-| 16 | `ONE-EYE` | `one_eye` | JKDF2 | `kyC5.3do` | `hs` | Blaster |
-| 17 | `VEAMON` | `veamon` | JKDF2 | `kyF2.3do` | `le` | Staff |
-| 18 | `SANTIAGO` | `santiago` | JKDF2 | `kyK7.3do` | `al` | Bare-handed / martial arts |
-| 19 | `RUGAR` | `rugar` | JKDF2 | `kyL8.3do` | `hs` | Blaster |
-| 20 | `SCOUT TROOPER` | `scout_trooper` | MotS | `kyst.3do` | `hs` | Blaster |
-| 21 | `TIE PILOT` | `tie_pilot` | MotS | `kytp.3do` | `hs` | Blaster |
-| 22 | `AT-AT PILOT` | `atat_pilot` | MotS | `kyap.3do` | `hs` | Blaster |
-| 23 | `WEEQUAY` | `weequay` | MotS | `kywq.3do` | `ho` | Gaffi / Force pike staff |
-| 24 | `REBEL SOLDIER` | `rebel_soldier` | MotS | `kyrc.3do` | `hs` | Blaster |
-| 25 | `REBEL OFFICER` | `rebel_officer` | MotS | `kyro.3do` | `hs` | Blaster |
-| 26 | `REBEL COMDR` | `rebel_commander` | MotS | `kyrm.3do` | `hs` | Blaster |
-| 27 | `KAEROBANI` | `kaerobani` | MotS | `KYkb.3do` | `le` | Staff |
-| 28 | `ABRON MAR` | `abron_mar` | MotS | `kyab.3do` | `hs` | Blaster |
-| 29 | `PIRATE RAIDER` | `pirate_raider_1` | MotS | `kyPR.3do` | `hs` | Blaster |
-| 30 | `PIRATE RAIDER2` | `pirate_raider_2` | MotS | `kyp2.3do` | `hs` | Blaster |
+### Weapons
 
-### Intentionally excluded retail duplicates
+- **They are Jedi Knight's,** models and pictures of the shots included. Who carries what follows the campaigns' characters and the personalities of MotS's multiplayer. Bossk has the concussion rifle, the scout trooper an E-11 with a scope. Most have a second way to fire.
+- **Damage** is on this game's scale. A pistol's shot costs about a sixteenth of a full life; Han Solo's costs a tenth. A repeater's cost less each, a charge from the rail detonator more.
+- **Lightsabers** have the colors, lengths and hilts of Jedi Knight. A blade that is only held up turns every third blaster bolt aside. **△+□** is a short wave of the Force, and everything that the roster's weapons fire flies back at the one who fired it. The guns of the game's own fighters are not touched by either.
 
-To keep the roster free of duplicates, stock JKDF2/MotS multiplayer models for characters and species already playable in *Masters of Teräs Käsi* are intentionally excluded: **Luke Skywalker**, **Darth Vader**, **Mara Jade / Dark Mara**, **Boba Fett / Jodo Kast**, **Stormtrooper**, and **Tusken Raider / Hoar**, along with CTF red/gold team recolors (`ky*red`, `ky*gold`).
+### Sounds
 
-## `OTK-ROSTER v1` on-disk pack format
+Voices, swings, hits, shots and powers are Jedi Knight's recordings in full quality. The port plays them beside the console's sound, in the loudness that is set in the game's options.
 
-A pack directory contains `roster.tsv`, a `fighters/<slug>/` directory per fighter, an optional `textures/` HD PNG directory, and a build summary `manifest.json`:
+## The files of a roster
 
 ```text
-<pack-dir>/
-├── roster.tsv              # Line 1: "# OTK-ROSTER v1"; 7 tab-separated columns
-├── manifest.json           # Build statistics (byte sizes, poly counts, CLUT counts)
-├── textures/               # Optional 32-bit RGBA PNGs keyed by 64-bit FNV-1a VRAM hash
-└── fighters/
-    └── <slug>/
-        ├── model.bmd       # Required: 4bpp fighter BMD (<= 92,160 B, loaded at .plr +0x1A000)
-        ├── shadow.bmd      # Required: shadow BMD (<= 16,384 B, loaded at .plr +0x30800)
-        ├── strip.tim       # Required: 32x32 8bpp TIM (exact 1,568 B) for select strip & VS icon
-        ├── portrait.tim    # Required: 80x128 8bpp TIM (exact 10,784 B) for Character Select
-        ├── holo.tim        # Required: 10 concatenated 40x100 4bpp TIMs (exact 20,640 B)
-        ├── model2.bmd      # Optional: Costume-2 BMD (fallback tints body CLUTs 0..23 in RAM)
-        ├── strip2.tim      # Optional: Costume-2 32x32 8bpp TIM (fallback tints strip.tim CLUT)
-        ├── portrait2.tim   # Optional: Costume-2 80x128 8bpp TIM
-        └── voice.bin       # Optional: OWSF v1 SPU ADPCM vocal overlay (<= 105,472 B compacted)
+<folder>/
+├── roster.tsv              first line "# OTK-ROSTER v1", then a table of the fighters
+├── moves.txt               the list of moves, for reading
+├── manifest.json           sizes and counts, for checking
+├── textures/               pictures for the player's texture pack, named by their hash in video memory
+└── fighters/<id>/
+    ├── model.bmd           the body, up to 92,160 bytes, loaded at +0x1A000 of the fighter's file
+    ├── shadow.bmd          his shadow, up to 16,384 bytes, at +0x30800
+    ├── strip.tim           32 × 32, 256 colors: the small picture in the character select
+    ├── portrait.tim        80 × 128, 256 colors: the large one
+    ├── holo.tim            10 pictures of 40 × 100, 16 colors: the turning hologram
+    ├── moves.bin           "OMOV" 2: moves, commands, strings, what the computer plays, animations
+    ├── arms.bin            "OARM" 1: shots, blasts and powers, and their pictures
+    ├── sounds.bin          "OSND" 1: 16-bit recordings
+    ├── voice.bin           "OWSF" 1: the voice in the console's own format, for when sounds.bin is missing
+    └── model2.bmd, strip2.tim, portrait2.tim    the second costume
 ```
 
-### `roster.tsv` schema
+Only the first five of a fighter's files are needed. Without `moves.bin`, `arms.bin` and `sounds.bin` he has the moves, weapon and sounds of the one he is built on. A file that is damaged is refused with a line that names it.
 
-Line 1 must be `# OTK-ROSTER v1`, line 2 must be the header `id\tname\tgroup\ttemplate\tambient_rgb\tsaber_rgb\tflags`, followed by up to 64 fighters:
+`roster.tsv` has seven columns, separated by tabs, and room for 64 fighters:
 
-- `id`: lowercase slug (`[a-z0-9_]+`, 1–31 chars), matching `fighters/<id>/`.
-- `name`: uppercase HUD/select display name (1–16 chars).
-- `group`: page group label (1–12 chars; contiguous rows with the same group paginate at 8 fighters per page).
-- `template`: retail Teräs Käsi template stem (`hs`, `al`, `ch`, `th`, `ho`, `ls`, `bf`, `le`, `dv`) or hex fighter code.
-- `ambient_rgb` / `saber_rgb`: 6-digit `RRGGBB` hex or `-`.
-- `flags`: bitmask (`0x01` has `model2.bmd`, `0x02` has `voice.bin`, `0x04` Jedi lightsaber).
+| Column | |
+| --- | --- |
+| `id` | the folder's name: `a-z`, `0-9` and `_`, up to 31 |
+| `name` | what the game shows, capitals, up to 16 |
+| `group` | the name of his pages, up to 12. Fighters of a group stand together |
+| `template` | the one he is built on, by the name of his file: `hs`, `al`, `ch`, `th`, `ho`, `ls`, `bf`, `le` or `dv` |
+| `ambient_rgb` | the color of the light on him, `RRGGBB` or `-` |
+| `saber_rgb` | his lightsaber's, `RRGGBB`, or `RRGGBB/RRGGBB` with another one for the second costume, or `-` |
+| `flags` | 1 has a second costume, 2 has `voice.bin`, 4 carries a lightsaber |
 
-### `OWSF` v1 (`voice.bin`)
-
-`OWSF` v1 is a 20-byte header (`"OWSF"`, version `1`, mode `0` full / `1` partial overlay, `entry_count <= 32`, 16-byte-aligned `adpcm_bytes`), followed by `entry_count × 20 B` descriptors (`slot_id`, `offset`, `size`, `volume 0..128`, `sample_rate_hz` — typically `11025`) and raw PlayStation SPU-ADPCM blocks. At match load (`0x80051fd4`, right after `CdReadSync`), [`src/roster.c`](../src/roster.c) compacts the custom clips with the template's untouched weapon/foley clips into the 105,472-byte `.plr` SPU bank and rewrites the active bank's descriptor pointer into unused scratch RAM (`0x800D1200` / `0x800D1400`).
+`voice.bin` is a header of 20 bytes, up to 32 entries of 20 bytes and the console's ADPCM blocks. The other formats are described where they are written: [moves.py](../tools/jk_roster/moves.py), [anim.py](../tools/jk_roster/anim.py), [arms.py](../tools/jk_roster/arms.py) and [sounds.py](../tools/jk_roster/sounds.py).
 
 ## For developers
 
-- **Runtime:** [`src/roster.h`](../src/roster.h), [`src/roster.c`](../src/roster.c), 18 `motk_roster_*` wrappers in [`config/slus_00562.json`](../config/slus_00562.json), plus 2 call-outs from [`src/picture.c`](../src/picture.c) (`motk_print`, `motk_trail`).
-- **Converter:** [`tools/import_jk_roster.py`](../tools/import_jk_roster.py) and [`tools/jk_roster/`](../tools/jk_roster/) (GOB/GOO/CMP/MAT/3DO readers, Teräs Käsi disc template extractor, BMD/shadow compiler, software portrait/hologram renderer, SPU-ADPCM `OWSF` v1 encoder, and HD texture pack emitter).
-- **Tests:** [`tests/test_roster_runtime.py`](../tests/test_roster_runtime.py), [`tests/test_jk_sith.py`](../tests/test_jk_sith.py), and [`tests/test_jk_bmd.py`](../tests/test_jk_bmd.py) (all strictly clean-room using synthetic fixtures).
+[How the game keeps a fighter's moves](fighters.md) has what was found out about it.
+
+- **The player's side** is in `src/`: [roster.c](../src/roster.c) (character select, loading, models, names), [roster_moves.c](../src/roster_moves.c) (movesets, strings, Boc's second lightsaber), [roster_shots.c](../src/roster_shots.c) (weapons and powers) and [roster_sounds.c](../src/roster_sounds.c). Twenty-six [wrappers](../config/slus_00562.json), `motk_roster_*` and `motk_moves_*`, call it. With a roster the game gets 4 MB of memory in place of 2, for the animations.
+- **The importer's** is in [tools/jk_roster/](../tools/jk_roster/): [fighters.py](../tools/jk_roster/fighters.py) has a function for each fighter, which says what he can do, in the words of [styles.py](../tools/jk_roster/styles.py). [weapons.py](../tools/jk_roster/weapons.py) has the guns, [sabers.py](../tools/jk_roster/sabers.py) the lightsabers, [manifest.py](../tools/jk_roster/manifest.py) the list. The readers for Jedi Knight's files are in [sith.py](../tools/jk_roster/sith.py).
+- **To try a fighter:** `--option roster_fight=bossk,kyle_katarn` sends these two into the next match, whoever was chosen. The game's own fighters go by the names of their files, `dv` for Darth Vader. `-` leaves a side as it is, and a number behind a second comma picks the arena.
+- **Tests:** `tests/test_roster_*.py`, `tests/test_jk_*.py`. They need neither the disc nor Jedi Knight. [A made-up fighter](../tests/made_up_fighter.py) stands in for the game's.
+
+### How it was checked
+
+With the real disc and both games, on Linux, on 29 December 2026:
+
+- **Fights:** everyone once as player 1 and once as player 2, 68 fights of 40 seconds, random buttons against the computer. None stopped.
+- **Blows:** every button of all 34, alone and with a direction, armed and bare-handed, against someone within reach. Each lands. A few pass over Pic, who is small.
+- **Strings, chains and powers** with every gap between two presses that a hand would make. Damage as the practice mode counts it. The sounds, found in what the player mixes at the moment they belong to.
+- **The game without a roster:** the eight [recorded runs](../data/runs-us.json) come out as recorded.
+- **Damaged files:** 6,000 of them, with the compiler's checks for bad memory use on. Each was refused or played.
+
+**Not tried yet:** a Windows build, a graphics card, a gamepad. Nobody has listened to it yet.
