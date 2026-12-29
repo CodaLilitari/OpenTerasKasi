@@ -1,0 +1,32 @@
+name: Try the launcher's window
+
+# Temporary: opens the launcher of v0.4.0 and the new one on a Windows desktop.
+on:
+  push:
+    branches: [try-launcher]
+
+permissions:
+  contents: read
+
+jobs:
+  window:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Build both
+        run: python -B try/build.py "$env:RUNNER_TEMP/try"
+      - name: v0.4.0
+        continue-on-error: true
+        run: python -B try/window.py "$env:RUNNER_TEMP/try/old/OpenTerasKasi.exe" "$env:RUNNER_TEMP/try/old.png"
+      - name: New
+        continue-on-error: true
+        run: python -B try/window.py "$env:RUNNER_TEMP/try/new/OpenTerasKasi.exe" "$env:RUNNER_TEMP/try/new.png"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: windows
+          path: ${{ runner.temp }}/try/*.png
