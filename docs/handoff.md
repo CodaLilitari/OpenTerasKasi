@@ -6,7 +6,7 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 
 ### New since v0.3.1
 
-- **[The picture](picture.md).** Widescreen that shows more of each arena and keeps menus, life bars and text in shape; 2, 4 or 8 times the console's resolution; models that do not tremble; textures in perspective. [picture.c](../src/picture.c) does it, with twelve wrappers in the [config](../config/slus_00562.json) and nothing written to the game's memory.
+- **[The picture](picture.md).** Widescreen that shows more of each arena and keeps menus, life bars and text in shape; 2, 4 or 8 times the console's resolution; models that do not tremble; textures in perspective. [picture.c](../src/picture.c) does it, with thirteen wrappers in the [config](../config/slus_00562.json) and nothing written to the game's memory.
 - **A Picture page in both launchers,** and the same options for [setup_game.py](../launcher/setup_game.py) and [build_play.py](../tools/build_play.py) through [tools/picture.py](../tools/picture.py). At first it is 4:3, 4× and **Steady 3D**.
 - **The holograms are whole.** In the character select, the left half of each was missing in v0.3.1. They are made of triangles one pixel high, and the toolkit decided in the middle of a pixel whether it is covered. A console does it at the corner. The toolkit's drawing rules now come from [a console's video memory](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
 - **Movies keep their cinema shape.** v0.3.1 stretched them to nearly twice their height with a graphics driver.

@@ -7,7 +7,7 @@
  *
  * - smooth=1: models, shadows and stars go where the geometry engine put them before it rounded, models with
  *   perspective. When the game shows a copy of its own screen, that copy is sharp.
- * - In the 16:9 view flat pictures keep their shape, and the arena's panorama goes on at both sides.
+ * - In the 16:9 view flat pictures keep their shape. The arena's panorama and the menus' banners go on at both sides.
  *
  * Nothing is written to the game's memory, and no time passes for it. Its state, its timing and the video memory
  * it reads back stay the same. The CPU renderer and the headless runner do not use any of this.
@@ -22,6 +22,8 @@
 #define DRAWN_BUFFER 0x800AAE2Cu        /* 0 or 1: the picture buffer and the packets the game works on */
 #define TURN_KIND    0x800AB4D0u        /* which of its ten transitions the game has picked */
 #define TURN_PACKETS 0x801324E4u        /* the grid of a transition, one set for each buffer */
+#define TEXT_COLORS  0x8008BA5Cu        /* red, green, blue and nothing */
+#define FIGHTERS     0x800ABE30u        /* the faces in character select, as pictures */
 
 enum {
     CORNERS = 72,                       /* a model's are kept in the scratchpad, 66 at most, in threes */
@@ -37,6 +39,10 @@ enum {
     COPY_PAGE = 0x108, COPY_X = 512,    /* that copy: 15-bit colors, half as wide as the screen, at (512,0) */
     SAMPLES = 16,
     PATCHES = 2 * ACROSS * DOWN + 8 * TURN_DOWN,
+    LETTERS = 256, LETTER = 40,         /* of a printed line, and the size of a letter's packet */
+    PRINT_FRAME = 608, PRINT_ROUND = 32, /* print's stack frame, and its flag for a banner */
+    PRINT_EDGE = 20,                    /* a letter further left than this gets no packet */
+    SHOWN_FACES = 9, ALL_FACES = 14, FACE_ACROSS = 56, FACE_X = 4, FACE_Y = 198,
 };
 
 typedef struct corner {
@@ -58,6 +64,15 @@ typedef struct sky {
     corner at[STARS];
 } sky;
 
+typedef struct piece { float x, y; uint8_t u, v, w, h, color[3]; } piece;      /* of a flat picture */
+
+typedef struct banner {
+    range packets;                      /* of the letters that have one */
+    piece first;                        /* the first of those, without a height if there is none */
+    unsigned missing;
+    piece letter[LETTERS];              /* the others, outside 4:3 */
+} banner;
+
 typedef struct picture {
     int smooth, wide;
     float narrow;                       /* 3/4 in the wide view: what 4:3 shows is that much of the width */
@@ -72,6 +87,7 @@ typedef struct picture {
     uint8_t in_scene[WORDS / 8];        /* packets that were projected some other way: they are where they belong */
     sky stars[2];
     range tiles[2];                     /* the panorama's sprites, one set for each buffer */
+    banner banners[2];
     int turning;
     corner turn[2][TURN_CORNERS];
     int turned[2];                      /* is there a grid for this buffer? */
@@ -84,6 +100,8 @@ typedef struct picture {
 static picture *pic;
 
 static uint32_t word_of(uint32_t address) { return (address & (PSX_RAM_SIZE - 1u)) >> 2; }
+
+static uint8_t guest_byte(uint32_t address) { return psx_ram[address & (PSX_RAM_SIZE - 1u)]; }
 
 static uint32_t guest_word(uint32_t address) {
     uint32_t value = 0;
@@ -256,6 +274,45 @@ void motk_panorama(psx_cpu *c, psx_func original, uint32_t pc) {
     }
 }
 
+/* 0x8004FD14 (a0 width, a1 light, a2 color, a3 flags, then x, y, font, format and its values): print. A banner goes
+ * round: its text follows itself again and again. A letter outside 4:3 gets no packet, so note where those belong. */
+void motk_print(psx_cpu *c, psx_func original, uint32_t pc) {
+    uint32_t light = c->r[5] & 0xFF, color = c->r[6], flags = c->r[7], sp = c->r[29], gp = c->r[28];
+    int32_t x = (int32_t)guest_word(sp + 16), y = (int32_t)guest_word(sp + 20), round = 0;
+    uint32_t font = guest_word(sp + 24), before = guest_word(gp + 2552);
+    (void)pc;
+    original(c);
+    if (!pic || !(flags & PRINT_ROUND)) return;
+    uint32_t text = sp - PRINT_FRAME + 16;                         /* what it has printed is still there */
+    uint32_t buffer = guest_word(DRAWN_BUFFER) & 1;
+    uint32_t packets = guest_word(gp + 2348) + LETTER * (before + buffer * guest_word(gp + 2632));
+    banner *b = &pic->banners[buffer];
+    b->packets = (range){packets, packets + LETTER * (guest_word(gp + 2552) - before)};
+    b->first.h = 0;
+    b->missing = 0;
+    for (uint32_t i = 0, sign; i < LETTERS && (sign = guest_byte(text + i)) != 0; i++) {
+        uint32_t index = (sign - 32) & 0xFF, cell = font + 6 * index;
+        if (index <= 200) round += guest_byte(cell + 2) + (int8_t)guest_byte(cell + 4);
+    }
+    if (round <= 0) return;
+    for (uint32_t i = 0, sign; i < LETTERS && (sign = guest_byte(text + i)) != 0; i++) {
+        uint32_t index = (sign - 32) & 0xFF, cell = font + 6 * index;
+        if (index > 200) { color = 223 - index; continue; }        /* not a letter: the next ones have this color */
+        int32_t aside = (int8_t)guest_byte(cell + 4);
+        piece it = {0, (float)(y + (int8_t)guest_byte(cell + 5)), guest_byte(cell), guest_byte(cell + 1),
+                    guest_byte(cell + 2), guest_byte(cell + 3), {0}};
+        for (unsigned k = 0; k < 3; k++) it.color[k] = (uint8_t)(guest_byte(TEXT_COLORS + 4 * color + k) * light >> 7);
+        if (x >= round - PRINT_EDGE) x -= round;
+        for (int32_t at = x - round; it.h && at <= x + round; at += round) {
+            it.x = (float)(at + aside);
+            if (at <= -PRINT_EDGE || at >= SCREEN) {
+                if (b->missing < LETTERS) b->letter[b->missing++] = it;
+            } else if (!b->first.h) b->first = it;
+        }
+        x += it.w + aside;
+    }
+}
+
 /* 0x8005F4B8: whirl the last picture away on a grid while the next screen loads. Returns when that is done. */
 void motk_transition(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
@@ -272,6 +329,7 @@ void motk_new_screen(psx_cpu *c, psx_func original, uint32_t pc) {
     if (!pic) return;
     memset(pic->in_scene, 0, sizeof pic->in_scene);
     memset(pic->tiles, 0, sizeof pic->tiles);
+    pic->banners[0].first.h = pic->banners[1].first.h = 0;
     pic->stars[0].count = pic->stars[1].count = 0;
     pic->turned[0] = pic->turned[1] = 0;
 }
@@ -352,8 +410,33 @@ static int tile_of(uint32_t packet) {
     return -1;
 }
 
+/* What the wide view shows of a flat picture: from which column to which, in the game's own ones. */
+static float sides(const psx_render_edit *e, float *from, float *to) {
+    float left = e->area[0], right = (float)(e->area[2] + 1), middle = 0.5f * (left + right);
+    *from = middle - (middle - left) / pic->narrow;
+    *to = middle + (right - middle) / pic->narrow;
+    return middle;
+}
+
+/* Add half of a piece that the game has not drawn: its corners 0 1 2, or 1 2 3. The renderer draws it before the
+ * triangle `like`, which lends it the page, the palette and the color. */
+static psx_render_patch *add(const psx_render_vertex *like, psx_render_edit *e, const piece *it, unsigned half, float middle) {
+    psx_render_patch *p = new_patch();
+    for (unsigned i = 0; p && i < 3; i++) {
+        unsigned right = (half + i) & 1, lower = (half + i) >> 1;
+        psx_render_vertex *to = &p->corner[i];
+        *to = *like;
+        to->x = middle + (it->x + (float)(right * it->w) - middle) * pic->narrow;
+        to->y = it->y + (float)(lower * it->h);
+        to->u = (float)(it->u + right * it->w);
+        to->v = (float)(it->v + lower * it->h);
+    }
+    e->before = p;
+    return p;
+}
+
 /* The game draws as many columns of the panorama as 4:3 shows. All of it is in memory, so the next ones on each
- * side can follow. The renderer adds a triangle before another one with the same palette. */
+ * side can follow, each before a tile with the same palette. */
 static void go_on(const psx_render_vertex *v, psx_render_edit *e, uint32_t n) {
     float row_y[DOWN], lo = 0, hi = 0;
     unsigned rows = 0, column = 0, across = 0;
@@ -374,29 +457,44 @@ static void go_on(const psx_render_vertex *v, psx_render_edit *e, uint32_t n) {
     }
     if (!rows) return;
     across = (unsigned)((hi - lo) / TILE) + 1;
-    float left = e[host].area[0], right = (float)(e[host].area[2] + 1), middle = 0.5f * (left + right);
-    float from = middle - (middle - left) / pic->narrow, to = middle + (right - middle) / pic->narrow;
+    float from, to, middle = sides(&e[host], &from, &to);
     for (unsigned row = 0; row < DOWN; row++) {
         if (!(rows >> row & 1)) continue;
         for (int k = -(int)(ACROSS - across); k < ACROSS; k++) {
-            float x = lo + (float)(TILE * k), y = row_y[row];
+            float x = lo + (float)(TILE * k);
             if ((k >= 0 && k < (int)across) || x + TILE <= from || x >= to) continue;
             uint32_t look = guest_word(sprites + 16 * (row * ACROSS + ((column + (unsigned)k) & (ACROSS - 1))) + 12);
             if ((look & 0xFFFF) == 0xFFFF) continue;               /* the game's mark for a hole */
+            piece it = {x, row_y[row], look & 0xFF, look >> 8 & 0xFF, TILE, TILE, {0}};
             for (unsigned half = 0; half < 2; half++) {
                 while (host < n && (tile_of(e[host].packet) < 0 || v[3 * host].clut != look >> 16 || e[host].before)) host++;
-                psx_render_patch *p = host < n ? new_patch() : NULL;
-                if (!p) return;
-                for (unsigned i = 0; i < 3; i++) {
-                    unsigned at = i + half;                        /* 0 1 2, then 1 2 3 */
-                    psx_render_vertex *to_draw = &p->corner[i];
-                    *to_draw = v[3 * host];
-                    to_draw->x = middle + (x + (float)(TILE * (at & 1)) - middle) * pic->narrow;
-                    to_draw->y = y + (float)(TILE * (at >> 1));
-                    to_draw->u = (float)((look & 0xFF) + TILE * (at & 1));
-                    to_draw->v = (float)((look >> 8 & 0xFF) + TILE * (at >> 1));
-                }
-                e[host].before = p;
+                if (host == n || !add(&v[3 * host], &e[host], &it, half, middle)) return;
+            }
+        }
+    }
+}
+
+/* The same for the letters of a banner, before those that the game has drawn. */
+static void go_round(const psx_render_vertex *v, psx_render_edit *e, uint32_t n, const banner *b) {
+    uint32_t host = 0;
+    float from, to;
+    while (host < n && e[host].packet != b->packets.from + 4) host++;
+    if (!b->first.h || host == n) return;
+    float x = e[host].origin[0], y = e[host].origin[1], middle = sides(&e[host], &from, &to);
+    if (v[3 * host].x != b->first.x + x || v[3 * host].y != b->first.y + y) return;      /* another text by now */
+    host = 0;
+    for (unsigned k = 0; k < b->missing; k++) {
+        piece it = b->letter[k];
+        it.x += x;
+        it.y += y;
+        for (unsigned half = 0; it.x + it.w > from && it.x < to && half < 2; half++) {
+            while (host < n && (e[host].packet < b->packets.from || e[host].packet >= b->packets.to || e[host].before)) host++;
+            psx_render_patch *p = host < n ? add(&v[3 * host], &e[host], &it, half, middle) : NULL;
+            if (!p) return;
+            for (unsigned i = 0; i < 3; i++) {
+                p->corner[i].r = it.color[0];
+                p->corner[i].g = it.color[1];
+                p->corner[i].b = it.color[2];
             }
         }
     }
@@ -496,6 +594,17 @@ static void background(psx_render_vertex *v, psx_render_edit *e, uint32_t n, flo
     }
 }
 
+/* Is this a face that nobody should see? Character select lines up fourteen, and a console's screen ends after the
+ * ninth. The game never moves the hidden fighters into view, not even when one of them can be chosen. */
+static int hidden_face(uint32_t packet, const psx_render_vertex *v, const psx_render_edit *e) {
+    for (int i = SHOWN_FACES; i < ALL_FACES; i++) {
+        uint32_t at = packet - guest_word(FIGHTERS + 4 * (uint32_t)i);
+        if (at == 8 || at == 48)                                   /* the command in one of its two packets */
+            return v->x == (float)(e->origin[0] + FACE_X + FACE_ACROSS * i) && v->y == (float)(e->origin[1] + FACE_Y);
+    }
+    return 0;
+}
+
 static void arrange(psx_render_vertex *v, psx_render_edit *e, uint32_t n) {
     int num, den, kept = -1;
     psx_gte_get_widescreen(&num, &den);
@@ -504,7 +613,10 @@ static void arrange(psx_render_vertex *v, psx_render_edit *e, uint32_t n) {
     pic->patches = 0;
     psx_render_fills_wide = pic->wide;
     if (!n || (!pic->wide && !pic->smooth)) return;
-    if (pic->wide) go_on(v, e, n);
+    if (pic->wide) {
+        go_on(v, e, n);
+        for (unsigned set = 0; set < 2; set++) go_round(v, e, n, &pic->banners[set]);
+    }
     for (uint32_t i = 0, next; i < n; i = next) {
         /* All triangles of one command. */
         uint32_t packet = e[i].packet;
@@ -541,6 +653,10 @@ static void arrange(psx_render_vertex *v, psx_render_edit *e, uint32_t n) {
         if (!pic->wide || (pic->in_scene[w >> 3] >> (w & 7) & 1)) continue;
 
         /* What is left is flat. */
+        if (hidden_face(packet, v + 3 * i, e + i)) {
+            for (uint32_t k = 3 * i; k < 3 * next; k++) { v[k].x = left; v[k].y = e[i].area[1]; }         /* nothing to draw */
+            continue;
+        }
         float lo = right, hi = left;
         for (uint32_t k = 3 * i; k < 3 * next; k++) {
             if (v[k].x < lo) lo = v[k].x;

@@ -44,9 +44,13 @@ The view gets a third wider, and the height stays. [psyq-recomp](https://github.
 
 - **Flat pictures** (life bars, names, text, portraits, menus) are drawn without the projection, so they would come out a third too wide. They are narrowed around the middle. A picture that goes from edge to edge, such as a fade or a flash, stays that wide.
 - **The panorama** behind an arena is a ring of 64 by 16 tiles, 1,024 pixels around. The game draws only the columns that 4:3 shows. All of them are in memory, so the next ones follow at both sides.
+- **Banners** go round: the line at the top of character select, and the one below the records. The game draws only the letters that 4:3 shows. The next ones follow from its own text and font.
+- **Hidden fighters stay hidden.** Character select lines up fourteen faces, and a console's screen ends after the ninth. The game never moves the others into view, not even when one of them can be chosen. Widescreen leaves them out.
 - **Hits, trails and smoke** are flat pictures with a place in the arena. They are told apart from the flat ones by the routine that draws them, and stay where they belong.
 - **Between two screens** the game copies its picture and whirls it away on a grid, or shows it darkened behind the pause menu. The copy has half the columns and 4:3. The renderer keeps a sharp picture of its own at that moment, and the grid goes on at the sides.
 - **The stars** of the menus fly out of a box that ends just outside 4:3. They keep the console's view, stretched to the width.
+
+One thing still starts at the old edges: the two names before a match fly in from there, for a quarter of a second on black.
 
 ## How it was checked
 
@@ -54,14 +58,15 @@ On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driv
 
 - **The game stays the same.** 4,000 frames of the title, the menus and an Arcade fight, compared every ten frames with the software renderer. In 4:3, at 4× and with Steady 3D on or off, all of the game's memory, all of video memory and the clock are identical at 400 of 400 points. In widescreen the clock is identical too, and the game's memory differs only in its drawing commands, in the lists that string them together, and at times in one word where it measures how long the drawing took.
 - **Every triangle is taken for what it is.** The same frames in 4:3 and in widescreen, triangle by triangle: through the menus into an Arcade fight, in a Practice fight, on the save screen and in all nine arenas with nine opponents. Over a million triangles in the arenas alone. No flat picture was taken for a part of the arena, and none of the arena for a flat picture. Mistakes planted on purpose were found.
+- **Nothing that a console hides.** Every flat picture beside the edges of 4:3 or across them was listed: in the menus, in all modes and in 9,000 frames of random play. Apart from the panorama, these are the banners, the hidden faces, the names before a match, and the power gauges, which stick out by three pixels.
 - **Exact corners.** Of 353,075 triangles of fighters, arena and shadows, in three arenas, all but 81 get their exact corners. Those 81 reach beyond the range of the engine's coordinates.
 - **Online,** two players with different settings but the same shape agree at 59 of 59 points, in 4:3 and in widescreen. Different shapes are refused.
-- **By eye:** every entry of the main menu, all nine arenas, the movies, the change between two screens, the pause menu, a lost match and its continue screen; and F3 pressed in a fight, in the middle of a change of screens and in the pause menu.
+- **By eye:** every entry of the main menu, all nine arenas, the movies, the change between two screens, the pause menu, a lost match and its continue screen; character select with all fighters unlocked in a test build; and F3 pressed in a fight, in the middle of a change of screens and in the pause menu.
 
 **Not checked:** a real graphics card, and Direct3D 12. The shaders are compiled for it, but all of the above ran in Vulkan.
 
 ## For developers
 
-The addresses of the twelve routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/presentation.md).
+The addresses of the thirteen routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/presentation.md).
 
 Texture packs work too. The player takes `--dump-textures DIR` and `--texture-pack DIR` ([how](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#4-what-exists)), and F6 switches a pack on and off. The launcher has no field for one yet, and nobody has made one for this game.
