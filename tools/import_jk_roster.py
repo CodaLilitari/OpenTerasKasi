@@ -152,7 +152,7 @@ def run_import(args: argparse.Namespace) -> int:
     from jk_roster.moves import Fighter
     from jk_roster.sith import SithAssets, load_jk_model, load_jk_model_world_pose
     from jk_roster.styles import build_style
-    from jk_roster.weapons import WEAPONS, load_weapon
+    from jk_roster.weapons import WEAPONS, load_with_stowed
 
     slugs = _parse_slug_filter(args.fighter)
     specs = select_roster(
@@ -196,7 +196,7 @@ def run_import(args: argparse.Namespace) -> int:
             rig = rigs[spec.template]
             jk_model = load_jk_model(assets, spec)
             weapon = WEAPONS[spec.weapon] if spec.weapon else None
-            gun = load_weapon(assets, weapon) if weapon else None
+            gun = load_with_stowed(assets, weapon) if weapon else None
             built = build_fighter_bmds(jk_model, spec, rig, gun, weapon.hold if weapon else "rifle")
             m_stats = validate_bmd(built.model_bmd, is_shadow=False)
             s_stats = validate_bmd(built.shadow_bmd, is_shadow=True)

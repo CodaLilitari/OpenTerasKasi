@@ -1341,10 +1341,11 @@ def _jk_weapon_nodes(
     verts, normals = turned(weapon, held_axes, units)
     held_node = held(weapon, template, units,
                      _split_part_into_mesh_chunks(0x1011, verts, normals, weapon.part.tris, placements))
-    bone, place, axes = stowed_place(weapon, hold, units)
-    verts, normals = turned(weapon, axes, units)
+    away = weapon.stowed or weapon
+    bone, place, axes = stowed_place(away, hold, units)
+    verts, normals = turned(away, axes, units)
     stowed = ParsedBmdNode(0x3000, place, 0, 0, 0, 0, [], [], [], [])
-    hang_mesh(stowed, _split_part_into_mesh_chunks(0x3000, verts, normals, weapon.part.tris, placements), 0x2000)
+    hang_mesh(stowed, _split_part_into_mesh_chunks(0x3000, verts, normals, away.part.tris, placements), 0x2000)
     return {0x100D: [held_node], bone: [stowed]}, {0x1011: held_axes, 0x3000: axes}
 
 
@@ -1377,7 +1378,8 @@ def build_fighter_bmds(
         page1, cluts_wep, wep_remap = _pack_weapon_atlas(rig, spec.saber_rgb)
         weapon_placements: dict[str, AtlasPlacement] = {}
     else:
-        page1, cluts_wep, weapon_placements = _pack_jk_weapon_atlas(weapon.materials)
+        page1, cluts_wep, weapon_placements = _pack_jk_weapon_atlas(
+            {**(weapon.stowed.materials if weapon.stowed else {}), **weapon.materials})
         wep_remap = {}
 
     cluts_full = cluts_body + cluts_wep
