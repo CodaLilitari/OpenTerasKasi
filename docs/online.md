@@ -113,4 +113,4 @@ python3 -B tools/check_online.py \
 
 ## Windows against Linux
 
-The [two packages of v0.4.0](handoff.md#release-v040-for-windows-and-linux) were set up from the disc, the Windows one under Wine, and played the match above against each other, with the same simulated latency: Windows as host and Linux as host, each direct and through the relay. All four matches agreed in 59 of 59 state fingerprints and ended on the same frame, `22def29ce96b1c85...`.
+The [two packages of v0.4.0](handoff.md#release-v040-for-windows-and-linux) were set up from the disc, the Windows one under Wine, and played the match above against each other, with the same simulated latency: Windows as host and Linux as host, each direct and through the relay. All four matches agreed in 59 of 59 state fingerprints and ended on the same frame, `22def29ce96b1c85...`. With the [packages of v0.4.1](handoff.md#release-v041-for-windows-and-linux) they ended the same way, and so did all eight between a v0.4.1 and a v0.4.0.

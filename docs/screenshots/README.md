@@ -38,7 +38,7 @@ The launcher verifies your disc and builds the player locally. **View log** show
 
 ### How these previews were made
 
-The v0.4.0 launchers rendered the 848 × 594 previews offscreen: the [Windows one](../../launcher/Launcher.cs) on the Windows machine where [GitHub built it](../../.github/workflows/packages.yml), the [Linux one](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/tools/linux/launcher.c) from its package. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
+The v0.4.0 launchers rendered the 848 × 594 previews offscreen, and v0.4.1's look the same: the [Windows one](../../launcher/Launcher.cs) on the Windows machine where [GitHub built it](../../.github/workflows/packages.yml), the [Linux one](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/tools/linux/launcher.c) from its package. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
 
 To reproduce them, open the extracted release folder and run the following loop, on Windows in PowerShell:
 
@@ -56,7 +56,7 @@ for state in setup ready; do ./OpenTerasKasi --preview "linux-$state.png" --prev
 
 ## Gameplay and movie captures
 
-The older images below retain their original build information. The [v0.4.0 checks](../handoff.md#release-v040-for-windows-and-linux) cover the current release.
+The older images below retain their original build information. The [v0.4.1 checks](../handoff.md#release-v041-for-windows-and-linux) cover the current release.
 
 Every gameplay and movie screenshot in this directory was captured directly from our native, device-free `OpenTerasKasi` build running over Andrei's US `SLUS-00562` disc, via `tools/check_runs.py` against [data/runs-us.json](../../data/runs-us.json) and `tools/check_online.py` for the 2-player online Versus match, then scaled to PlayStation 4:3 CRT display aspect (`640×480`, and `640×256` for the letterboxed 24-bit `512×128` FMV). Those marked **22** or **29 December** have all eight device models off. The others are from 17 December (`psyq-recomp` `6e0c9f5`, six models off). Since 29 December the software renderer draws [every pixel as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
 

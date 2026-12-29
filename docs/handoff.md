@@ -25,7 +25,7 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 - **Recorded runs:** all eight, on Linux with gcc. **Online:** [direct and through the relay](online.md#end-to-end-verification-29-december-2026), 59 of 59.
 - **Without a graphics driver** the player starts in a window, says so and draws in software.
 - **When you compare drawing lists, take an odd step.** In the recorded Arcade fight the game draws on odd frames only. Every 20th frame shows its menus and not one moment of the fight.
-- **Both packages,** as GitHub built them: [Release v0.4.0](#release-v040-for-windows-and-linux).
+- **Both packages,** as GitHub built them: [Release v0.4.1](#release-v041-for-windows-and-linux) and [Release v0.4.0](#release-v040-for-windows-and-linux).
 - **On a Windows PC with a graphics card:** [below](#on-a-real-windows-pc).
 - **Not checked:** sound output and controllers on either system; Vulkan on a graphics card; two PCs over the internet.
 
@@ -45,6 +45,18 @@ Three things were wrong, in this and in earlier releases:
 2. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
 3. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
 4. **PAL and Japanese discs**, if anyone wants them.
+
+## Release v0.4.1, for Windows and Linux
+
+**How it was built.** Like v0.4.0, in [one run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52500476408) of the [Packages workflow](../.github/workflows/packages.yml). [v0.4.1.sha256](releases/v0.4.1.sha256) has the hashes. The run also opened the Windows launcher: its window was in the middle of the screen, and a button took a click.
+
+**How it was checked,** with those two files and the real disc:
+
+- **Linux** (Ubuntu 24.04) **and Windows** (under Wine 9): one-time setup; an update of a v0.4.0 installation, without the disc and with its save and settings kept; `--smoke-test` and `--verify-reference`; the [recorded runs](../tools/check_runs.py) after the setup and again after the update; every MCP preset. By mouse, from the launcher into the game.
+- **The launcher's window,** v0.4.0's and this one's: on GitHub's Windows machine at 1024 × 768 and 100 %, and at 1920 × 1080 and 150 %; under Wine at nine sizes, from 1024 × 768 at 100 % to 4096 × 2160 at 300 %. The old one was off the middle every time, the new one never. On the Windows machine, every page was also opened by mouse.
+- **F1** from 1× to 8× and round again, on both, and in a fight on Linux, drawn by Mesa's software Vulkan.
+- **Online:** [a Windows against a Linux player](online.md#windows-against-linux), v0.4.1 with itself and with v0.4.0.
+- **Space:** with 485 MB free, setup says that it needs 490, and stops before it copies anything. With 491 it goes through.
 
 ## Release v0.4.0, for Windows and Linux
 
