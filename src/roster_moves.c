@@ -26,6 +26,7 @@
 #include "guest.h"
 #include "roster.h"
 #include "roster_shots.h"
+#include "roster_sounds.h"
 
 enum {
     ADDR_LIBRARY      = 0x800AB2D0u,    /* player 1's, then player 2's */
@@ -87,7 +88,7 @@ enum {
     STEP_BYTES        = 12u,
     ROWS_BYTES        = 32u,
     BUTTONS_BYTES     = 0x120u,
-    STRING_BYTES      = 8u,
+    STRING_BYTES      = 8u,             /* +0 a move, +2 the button, +4 what follows; button 0: a sound that it begins with */
     STRING_STATE      = 0x7F00u,        /* in a side's part of MOVES_SHOTS, which snapshots hold */
 
     FILE_MAGIC        = 0x564F4D4Fu,    /* "OMOV" */
@@ -198,8 +199,8 @@ static void install(psx_cpu *c, side_moves *s, uint32_t player) {
     uint32_t old = guest_u32(player + PLAYER_MOVE_TABLE), old_count = guest_u32(player + PLAYER_MOVES);
     for (uint32_t i = 0; i < s->moves; i++) {
         const uint8_t *r = s->file + s->offset[PART_MOVES] + i * MOVE_RECORD;
-        int16_t kept = (int16_t)(uint16_t)(r[0] | r[1] << 8);
-        unsigned routine = (unsigned)(r[2] | r[3] << 8);
+        int16_t kept = (int16_t)le16(r);
+        uint32_t routine = le16(r + 2);
         uint32_t ours = le32(r + 4), to = s->move_table + i * MOVE_BYTES;
         if (kept >= 0 && (uint32_t)kept >= old_count) ours = 0xFFFFFFFFu;
         for (uint32_t w = 0; w < MOVE_WORDS; w++) {
@@ -311,8 +312,8 @@ void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc) {
         const uint8_t *p = s->file + s->offset[PART_STRINGS];
         uint32_t from = next ? next : begun ? begun : move, to = m + (next ? LATER : NEXT);
         for (uint32_t i = 0; i < s->length[PART_STRINGS] / STRING_BYTES; i++, p += STRING_BYTES) {
-            if ((uint32_t)(p[0] | p[1] << 8) != from || !(pressed & p[2])) continue;
-            put_u32(to, (uint32_t)(p[4] | p[5] << 8));
+            if (le16(p) != from || !(pressed & le16(p + 2))) continue;
+            put_u32(to, le16(p + 4));
             put_u32(pad, guest_u32(pad) & ~PAD_BUTTONS);
             put_u8(player + PLAYER_KEYS, 0);
         }
@@ -331,6 +332,20 @@ void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc) {
     }
 }
 
+/* Every frame of either fighter: has a move begun that has a sound to begin with? */
+static void begins(uint32_t side, uint32_t player) {
+    const side_moves *s = &sides[side];
+    uint32_t last = MOVES_SHOTS + side * MOVES_SHOTS_SIDE + STRING_STATE + 16u;
+    if (!s->file || !s->length[PART_STRINGS] || guest_u32(player + PLAYER_MOVE_TABLE) != s->move_table) return;
+    uint32_t record = guest_u32(player + PLAYER_MOVE), entry = record ? guest_u32(record) : 0u;
+    if (entry == guest_u32(last)) return;
+    put_u32(last, entry);
+    if (entry < s->move_table) return;
+    const uint8_t *p = s->file + s->offset[PART_STRINGS];
+    for (uint32_t i = 0; i < s->length[PART_STRINGS] / STRING_BYTES; i++, p += STRING_BYTES)
+        if (!le16(p + 2) && le16(p) == (entry - s->move_table) / MOVE_BYTES) motk_sounds_play(side, (int32_t)le16(p + 4));
+}
+
 /* Boc's second lightsaber. The game looks for blows at the joints 0x11 to 0x14 when a weapon is in hand; his other
  * blade is 0x15 to 0x17 (tools/jk_roster/bmd.py). */
 static uint32_t second_blade(unsigned side) {
@@ -340,6 +355,7 @@ static uint32_t second_blade(unsigned side) {
 void motk_moves_strikes(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
     uint32_t player = c->r[4], other = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
+    begins(side, player);
     original(c);
     uint32_t tip = second_blade(side), marks = tip ? guest_u32(tip + NODE_MARKS) : 0u;
     if (!tip || !(guest_u32(player + PLAYER_FLAGS) & FLAG_ARMED)) return;

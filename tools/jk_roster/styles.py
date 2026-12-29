@@ -186,8 +186,9 @@ class Style:
             anim.mark(movement, ends if SECOND_BLADE[-1] in joints else ends[:2], max(0, hit[0] - 2), hit[1] + 2, 4)
         anim.mark(movement, joints, hit[0], hit[1], 2)
         anim.bound_until(movement, free)
+        # Nothing touches the victim again until the blow is through him: a long one would land twice.
         given = dict(damage=damage, level=level, reaction=reaction, startup=hit[0], recovery=len(movement) - 1 - hit[1],
-                     push=push, speed=-1, slowing=0, reach=self._reach(movement, joints, hit, push), blend=5, routine=0,
+                     push=push, safe=max(6, hit[1] - hit[0] + 3), speed=-1, slowing=0, reach=self._reach(movement, joints, hit, push), blend=5, routine=0,
                      cancel=max(1, len(movement) - 1 - free))
         if slot is not None:
             like = str(self.m.base.find(slot))
@@ -276,6 +277,12 @@ class Style:
             steps.append(Step(self.m.base.find(after[0]), min(after[1], 127) | side, True))
         self.m.combination(*steps)
 
+    def sounds_as(self, move: int | str, name: str) -> None:
+        """A recording that a move begins with, beside what the game plays for it."""
+        number = self.sounds.number(name)
+        if number >= 0:
+            self.m.starts[self.m.base.find(move)] = number
+
     # -- weapons and Force powers -----------------------------------------------------------------------
     def shot(self, name: str, shot: Shot) -> str:
         self.shots[name] = shot
@@ -293,8 +300,12 @@ class Style:
             movement = anim.join(anim.still(movement, 0, aim), movement)
             now += aim
         now = max(1, min(now, len(movement) - 2))
+        kind = self.shots.get(shot)
+        lasts = kind.life if kind is not None and kind.way == "arc" else 0
+        if lasts:                                           # the hands stay out for as long as it flows
+            movement = anim.part(movement, 0, now) + anim.still(movement, now, lasts - 2) + anim.part(movement, now + 1)
         anim.mark(movement, (HAND if joint is None else joint,), now, now, 8)
-        free = max(1, min(len(movement) - 3, now + 9 if free is None else free))
+        free = max(1, min(len(movement) - 3, now + max(9, lasts + 2) if free is None else free))
         anim.bound_until(movement, free)
         given = dict(speed=-1, slowing=0, blend=4, push=0, cancel=len(movement) - 1 - free)
         return self._place(slot, names.split("|")[0], movement, like, shot, {**given, **values})

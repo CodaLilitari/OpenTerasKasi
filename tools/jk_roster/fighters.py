@@ -18,8 +18,8 @@ BLUE, PALE, WHITE, RED, FIRE = (light(80, 110, 255), light(150, 190, 255), light
                                 light(255, 130, 40))
 
 # ---- the Force -----------------------------------------------------------------------------------------------
-LIGHTNING = Shot("arc", life=24, damage=4, level=2, push=4, radius=0xB80, every=6, blast_damage=12, blast_reaction=49, power=0x58,
-                 joint=HAND, origin=OTHER_HAND, image="along:ligt3", width=0x58, burst="glow", burst_size=0x240, glow=BLUE,
+LIGHTNING = Shot("arc", life=24, damage=4, level=2, push=4, radius=0x1100, every=6, blast_damage=12, blast_reaction=49, power=0x58,
+                 joint=HAND, origin=OTHER_HAND, image="spark:ligt3", width=0x48, burst="glow", burst_size=0x240, glow=BLUE,
                  glow_size=0x160, fire="forcelitning02/forcelightnin01", hit="forcelitning03", empty="forcesee01",
                  flags=BOTH_HANDS | NO_FLASH)
 DESTRUCTION = Shot(speed=0x1C0, life=48, damage=8, level=2, push=12, heavy=1, blast=0x700, blast_damage=34, power=0x60, joint=HAND,
@@ -33,15 +33,15 @@ PULL = Shot("blast", 0x600, 2, 0, level=2, push=10, heavy=1, blast=0xD00, blast_
 BLINDING = Shot("blast", 0x500, 2, 0, level=2, push=1, blast=0xC00, blast_damage=4, blast_reaction=58, power=0x40, joint=HAND, origin=0,
                 glow=WHITE, glow_size=0x900, fire="forceblind01", empty="forcesee01", flags=NO_FLASH)
 SIGHT = Shot("arc", life=40, damage=4, level=2, push=1, radius=0x1400, every=9, blast_damage=14, blast_reaction=43, power=0x80,
-             joint=HAND, origin=OTHER_HAND, burst="detx", burst_size=0x300, glow=RED, fire="forcedsight01", hit="forcedsight02",
+             joint=HAND, origin=OTHER_HAND, burst="glow", burst_size=0x540, glow=RED, fire="forcedsight01", hit="forcedsight02",
              empty="forcesee01", flags=NO_FLASH)
 ROCKS = Shot("straight", speed=0x220, life=40, damage=9, level=2, push=8, count=3, every=5, fan=0x50, power=0x38, joint=HAND, origin=0,
              image="turn:rok_2/turn:rok_1", width=0xA0, burst="glow", burst_size=0x180, glow=light(150, 130, 110),
              fire="forcethrow01", hit="expl_07", empty="forcesee01", flags=NO_FLASH)
 QUAKE = Shot("blast", 0, 2, 0, level=1, push=3, heavy=1, blast=0xC00, blast_damage=16, blast_reaction=51, power=0x20, joint=HAND, origin=0,
              burst="glow", burst_size=0x700, glow=light(150, 120, 80), glow_size=0x600, fire="expl_06", empty="landbasic01", flags=NO_FLASH)
-STATIC = Shot("arc", life=12, damage=5, level=2, push=3, radius=0x700, every=5, blast_damage=10, blast_reaction=57, joint=HAND,
-              origin=OTHER_HAND, image="along:ligt3", width=0x40, burst="glow", burst_size=0x180, glow=BLUE, glow_size=0x100,
+STATIC = Shot("arc", life=12, damage=4, level=2, push=3, radius=0x800, every=5, blast_damage=8, blast_reaction=57, joint=HAND,
+              origin=OTHER_HAND, image="spark:ligt3", width=0x34, burst="glow", burst_size=0x180, glow=BLUE, glow_size=0x100,
               fire="forcelitning03/forcelitning02", flags=BOTH_HANDS | NO_FLASH)
 
 SWINGS = ["ltsaberswing01", "ltsaberswing02", "ltsaberswing03", "ltsaberswing04"]
@@ -96,9 +96,9 @@ def trainer_kyle(s: Style) -> None:
     s.string("DD", one, two, what="cut and thrust")
     s.take(r_kick_to_head="le:r_spin_kick", r_front_low_kick="le:l_front_low_kick", l_front_high_kick="al:r_kick_to_mid")
     s.chain("dv", after="darth_r_saber", armed=True)
-    s.sounds.number("saberthrow")
     s.power("VX>D", "Force push", "kyrepel0", "push", THROW_UP, 40, MIDDLE)
     s.power("VZ<D", "Force pull", "kyfpull0", "pull", PULL, 40, FAR, at=12)
+    s.sounds_as("jedi_blade_throw01", "saberthrow")
     s.tell("<ZVX>D", "throws the saber")
 
 
@@ -117,6 +117,7 @@ def dark_kyle(s: Style) -> None:
            slide="th:slide")
     s.power("VX>D", "lightning", "kyltblt0", "lightning", LIGHTNING, 40, MIDDLE, at=6, pace=0.75)
     s.power("VZ<D", "deadly sight", "kygrip0", "sight", SIGHT, 25, FAR, end=26, at=8)
+    s.sounds_as("jedi_blade_throw01", "saberthrow")
     s.tell("<ZVX>D", "throws the saber")
 
 
@@ -131,6 +132,7 @@ def yun(s: Style) -> None:
     flip = s.blow("forward_flip", "yuflip", 34, 4, 49, pace=1.5, push=150, air=(6, 34, 1500))
     s.press(">D", wide)
     s.on("VX>C", flip, "flips over and strikes from above", power=3, kind=0)
+    s.sounds_as(flip, "forcejump01")
     s.plays(flip, 25, MIDDLE, True, 0)
     s.take(r_kick_to_head="al:r_kick_to_head", l_front_high_kick="al:handspring_kick", r_front_low_kick="al:shin_kicks01",
            darth_saber_uppercut="dv:underhand_saber_turnaround180")
@@ -151,6 +153,7 @@ def sariss(s: Style) -> None:
     leap = s.blow("r_saber_spin_hi_clothesline", "saspattk|kysnap3", 32, 4, 49, pace=1.2, push=160, air=(4, 24, 900))
     s.string("DD", cut, "r_saber_jab", what="cut and thrust")
     s.on("VX>C", leap, "leaps with the blade down", power=3, kind=0)
+    s.sounds_as(leap, "forcejump01")
     s.plays(leap, 25, MIDDLE, True, 0)
     s.take(r_kick_to_head="le:r_kick_to_head", l_front_high_kick="le:crouch_l_kick_uppercut", r_front_low_kick="le:l_front_low_kick",
            figure_8_swing="ls:light_saber_sweep")
@@ -166,6 +169,7 @@ def jerec(s: Style) -> None:
                 s.blow("darth_l_saber", "jeshred|kysabrl1", 30, 3, 41, part=1, pace=1.35))
     s.string("DB", slash, one, what="slash and shred")
     s.string("BD", one, two, what="both halves of the shred")
+    s.sounds_as("darth_force_choke_start", "forcegrip01")
     s.tell("VX>D", "Force grip")
     s.power("VX>C", "lightning", "jebolt|kyltblt0", "lightning", LIGHTNING, 45, MIDDLE, at=9)
     s.power("VZ<D", "Force destruction", "jeforce|kydestr0", "destruction", DESTRUCTION, 35, FAR, at=14)
@@ -181,6 +185,7 @@ def dark_rahn(s: Style) -> None:
     s.take(r_spin_kick_high="ho:r_spin_kick", l_front_high_kick="ho:l_front_kick", r_front_low_kick="ho:spin_low_kicks",
            pistol_whip="ls:luke_precision2_cutting02", r_high_spin_saber="ls:r_saber_spin_hi_clothesline")
     s.chain("ls", after="darth_r_saber", armed=True)
+    s.sounds_as("darth_force_choke_start", "forcegrip01")
     s.tell("VX>D", "Force grip")
     s.power("VX>C", "throws rocks", "kydestr0", "rocks", ROCKS, 45, FAR, pace=0.8)
     s.power("VZ<D", "Force pull", "kyfpull0", "pull", PULL, 35, FAR, at=12)
@@ -204,6 +209,7 @@ def boc(s: Style) -> None:
     leap = s.blow("r_saber_spin_hi_clothesline", "boleap", 34, 4, 49, pace=1.2, hit=(17, 27), push=170, air=(6, 27, 1300),
                   joints=BOTH_BLADES, trail=True)
     s.on("VX>C", leap, "leaps with both blades", power=3, kind=0)
+    s.sounds_as(leap, "forcejump01")
     s.plays(leap, 30, MIDDLE, True, 0)
     s.blow("l_punch", "bocut", 14, 3, part=1, pace=1.7, joints=LEFT_HAND, trail=False)
     s.take(r_kick_to_head="th:r_kick_to_mid", l_front_high_kick="bf:spin_low_kicks", r_front_low_kick="al:shin_kicks01",
@@ -226,6 +232,7 @@ def gorc(s: Style) -> None:
            r_front_kick="ch:walking_knee", r_punch="ch:chew_r_push", l_punch="ch:chew_l_push", r_spin_backhand="ch:gorilla_slap",
            slide="ch:shoulder_slam", l_hammer_punch="ch:l_hammer_punch", r_knee="th:thok_head_rush")
     s.pose(153, "gogrip", end=20, longest=24)           # the grip keeps the game's program and has his arm
+    s.sounds_as("darth_force_choke_start", "forcegrip01")
     s.tell("VX>D", "Force grip")
     s.shot("quake", QUAKE)
     stamp = s.act(None, "goland", "quake", at=6, joint=HAND, like="th:thok_butt_drop_shockwave", damage=0, level=1)
@@ -248,6 +255,7 @@ def pic(s: Style) -> None:
     s.string("DD", one, stab, what="cut and stab")
     leap = s.blow("forward_flip", "pislice", 26, 4, 49, pace=0.9, push=230, hit=(8, 20), air=(1, 22, 1900))
     s.on("VX>C", leap, "jumps over and strikes from above", power=3, kind=0)
+    s.sounds_as(leap, "forcejump01")
     s.plays(leap, 40, MIDDLE, True, 0)
     s.take(r_kick_to_head="le:flip_kick", l_front_high_kick="al:handspring_kick", r_front_low_kick="al:spin_low_kicks",
            r_saber_spin_hi_clothesline="ls:light_saber_sweep", slide="le:dive_roll")
@@ -268,6 +276,7 @@ def maw(s: Style) -> None:
     s.string("BC", three, four, what="spins with the blade out")
     charge = s.blow("deep_thrust_lunge", "macharge", 32, 2, 49, pace=2.2, push=330, hit=(5, 28), legs="deep_thrust_lunge")
     s.on("VX>C", charge, "flies at you", power=3, kind=0)
+    s.sounds_as(charge, "forcespeed01")
     s.plays(charge, 40, FAR, True, 0)
     # Whatever the template does with its feet, he does with his hands.
     s.take(r_spin_kick_high="dv:r_spin_backhand", l_front_high_kick="ch:chew_l_push", r_front_low_kick="hs:l_gutpunch",
@@ -275,6 +284,7 @@ def maw(s: Style) -> None:
            crouch_l_spin_kick_to_knee="dv:crouch_l_punch", crouch_r_kick_to_knee="dv:crouch_r_punch",
            jump_hi_l_kick03="dv:jump_hi_r_punch03", jump_lo_l_kick03="dv:jump_lo_r_punch03", jump_up_r_kick_male="dv:jump_up_r_punch")
     s.pose(153, "magrip", end=20, longest=24, legs="darth_idle")
+    s.sounds_as("darth_force_choke_start", "forcegrip01")
     s.tell("VX>D", "Force grip")
     s.power("VZ<D", "throws rocks", "mathrow", "rocks", ROCKS, 45, FAR, at=20, legs="darth_idle")
     s.pose(75, "mawin", legs="darth_idle")
@@ -577,14 +587,14 @@ def threepio(s: Style) -> None:
     s.take(l_punch="ch:chew_l_push", r_punch="ch:chew_r_push", r_kick_to_head="ch:r_kick_to_mid", l_front_high_kick="ch:l_front_kick",
            handspring_kick="ch:walking_knee", jump_drop_kick="th:shoulder_slam", r_kick_to_mid="ch:r_front_low_kick",
            arden_r_swing_across="ch:chew_r_lower_punches", arden_l_swing_across="ch:chew_l_lower_punches", r_spin_backhand="ch:gorilla_slap")
-    s.chain("ch", armed=False)
+    s.chain("ch", armed=True)
     drop = s.m.add("th:thok_butt_drop_shockwave")
-    s.on("VVVA", drop, "sits down hard", armed=False, kind=0)
-    s.plays(drop, 20, NEAR, False, 0)
+    s.on("VVVA", drop, "sits down hard", kind=0)
+    s.plays(drop, 20, NEAR, True, 0)
     s.shot("static", STATIC)
     shock = s.act(None, "kyltblt0", "static", at=6)
-    s.on("VX>D", shock, "static shock", armed=False)
-    s.plays(shock, 40, MIDDLE, False, 1)
+    s.on("VX>D", shock, "static shock")
+    s.plays(shock, 40, MIDDLE, True, 1)
 
 
 STYLES: dict[str, Callable[[Style], None]] = {

@@ -115,13 +115,30 @@ def bolt_picture(core: tuple[int, int, int], rim: tuple[int, int, int], w: int =
     return out.astype(np.uint8)
 
 
+def spark_picture(noise: np.ndarray, rim: tuple[int, int, int], count: int = 4, w: int = 32, h: int = 16) -> list[np.ndarray]:
+    """Lightning to lay along a strip: a white core that flickers as the games' own picture does, and light around it."""
+    grey = noise[:, :, :3].astype(np.float32).mean(2)
+    y = np.abs((np.arange(h) + 0.5) / h * 2 - 1)[:, None]
+    out = []
+    for i in range(count):
+        row = np.resize(grey[(i * grey.shape[0]) // count], w)
+        flicker = 0.7 + 0.3 * row / max(1.0, float(row.max()))
+        core, inner, outer = np.clip(1 - y / 0.22, 0, 1), np.clip(1 - y / 0.5, 0, 1), np.clip(1 - y, 0, 1) ** 2
+        px = np.zeros((h, w, 4), np.float32)
+        for c in range(3):
+            px[:, :, c] = np.clip((core * 255 + inner * (90 + rim[c] * 0.5) + outer * rim[c] * 0.6) * flicker, 0, 255)
+        px[:, :, 3] = 255
+        out.append(px.astype(np.uint8))
+    return out
+
+
 class Pictures:
     """The square of video memory that a side has for its effects, 512 x 512 in full color.
 
     "glow"          light, always the first
     "bolt:NAME"     a streak in the colors of the projectile NAME.3do
     "turn:NAME"     the model NAME.3do, tumbling
-    "along:NAME"    the texture NAME.mat laid along a strip, as light
+    "spark:NAME"    lightning along a strip, with the flicker of the texture NAME.mat
     "NAME"          the texture NAME.mat, all its pictures; "NAME+" adds its light to what is behind
     "a/b"           b if the archives have no a
     """
@@ -160,9 +177,8 @@ class Pictures:
             return [bolt_picture(side, top)], 1, 2
         if name.startswith("turn:"):
             return self._turning(name[5:]), 2, 0
-        if name.startswith("along:"):
-            picture = _rgba(decode_mat(self.assets.read_mat(name[6:] + ".mat"), self.assets.cmp_rgb, name))
-            return [np.rot90(picture)], 1, 2
+        if name.startswith("spark:"):
+            return spark_picture(_rgba(decode_mat(self.assets.read_mat(name[6:] + ".mat"), self.assets.cmp_rgb, name)), (70, 100, 255)), 1, 2
         adds = name.endswith("+")
         cels = [_rgba(m) for m in _cels(self.assets.read_mat(name.rstrip("+") + ".mat"), self.assets.cmp_rgb, name)]
         return cels, 2, 2 if adds else 0

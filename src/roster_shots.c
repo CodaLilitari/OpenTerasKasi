@@ -89,7 +89,7 @@ enum {
     SHOTS             = 0x2000u,
     SHOT_BYTES        = 0x100u,
     SHOTS_EACH        = 32u,
-    ARC_QUADS         = 12u,
+    ARC_QUADS         = 20u,            /* SHOT_SPRITES has room for 32 */
 };
 
 /* A shot: the game's own layout first, for f_80041338. */
@@ -281,12 +281,13 @@ static void strip(uint32_t sprite, vec from, vec to, vec side, double half) {
     corners(sprite, (const vec[4]){add(from, w), add(to, w), sub(from, w), sub(to, w)});
 }
 
+/* A height in the world is half as long as the same width: round things need half of it. */
 static void size_sprite(uint32_t sprite, unsigned side, unsigned picture, int32_t size) {
     const image *m = &arms[side].image[picture];
     const frame *f = &arms[side].frame[m->first];
     uint32_t q = guest_u32(sprite + 4u), larger = f->w > f->h ? f->w : f->h;
     put_u16(q + 0x8Eu, (uint16_t)((uint32_t)size * f->w / larger));
-    put_u16(q + 0x90u, (uint16_t)((uint32_t)size * f->h / larger));
+    put_u16(q + 0x90u, (uint16_t)((uint32_t)size * f->h / larger / 2u));
 }
 
 /* A picture that plays by itself where it is: explosions, smoke, flashes. */
@@ -371,8 +372,15 @@ static int joint_place(unsigned side, uint32_t joint, vec *out) {
     if (node) *out = guest_vec(node + 0x34u);
     return node != 0;
 }
+/* Where a fighter stands, on the ground. */
 static vec body_place(psx_cpu *c, unsigned side) {
     return guest_vec(call_guest(c, FN_BODY_PLACE, side, 0, 0, 0, NULL, 0));
+}
+/* The middle of his chest, between the top of the back and the neck. */
+static vec chest_place(psx_cpu *c, unsigned side) {
+    vec back, neck;
+    if (joint_place(side, 0x08u, &back) && joint_place(side, 0x09u, &neck)) return times(add(back, neck), 0.5);
+    return add(body_place(c, side), (vec){0, 750, 0});
 }
 
 /* Does the shot touch the opponent, at `place` and that far around it? He then takes `entry`. */
@@ -419,6 +427,7 @@ static void draw_shot(uint32_t shot, unsigned side, const int32_t *k, vec at, ve
     if (second) {
         vec d = unit(speed, (vec){0, 0, 1}), a = unit(cross(d, (vec){0, 1, 0}), (vec){1, 0, 0}), b = cross(d, a);
         vec half = times(d, k[LENGTH] / 2.0);
+        b.y *= 0.5;
         strip(first, sub(at, half), add(at, half), a, k[WIDTH]);
         strip(second, sub(at, half), add(at, half), b, k[WIDTH]);
         show(second, side, (unsigned)k[IMAGE], n);
@@ -454,7 +463,7 @@ static void tick_shot(psx_cpu *c, uint32_t address, uint32_t pc) {
         return;
     }
     if (state == STICKS) {
-        at = body_place(c, guest_u16(victim + PLAYER_SIDE) & 1u);
+        at = chest_place(c, guest_u16(victim + PLAYER_SIDE) & 1u);
         if ((int32_t)age >= life) { land(c, shot, at, 0); end_shot(shot); return; }
         if (age % 6u == 0) motk_sounds_play(side, k[SOUND_FLY]);
     } else if (state == LIES) {
@@ -464,7 +473,7 @@ static void tick_shot(psx_cpu *c, uint32_t address, uint32_t pc) {
         if (age % 15u == 0) motk_sounds_play(side, k[SOUND_FLY]);
     } else {
         if (k[WAY] == WAY_SEEK && k[TURN] > 0) {
-            vec want = unit(sub(body_place(c, guest_u16(victim + PLAYER_SIDE) & 1u), at), speed), now = unit(speed, want);
+            vec want = unit(sub(chest_place(c, guest_u16(victim + PLAYER_SIDE) & 1u), at), speed), now = unit(speed, want);
             vec off = sub(want, now);
             double most = k[TURN] * 6.283185307179586 / 4096.0, l = length(off);
             if (l > most) off = times(off, most / l);
@@ -532,9 +541,11 @@ static uint32_t new_shot(unsigned side, unsigned kind, uint32_t player) {
     return 0;
 }
 
-/* A shot's hit is a move of its own: the one that fired it, with the shot's values. */
+/* A shot's hit is a move of its own: the one that fired it, with the shot's values. After most hits nothing touches
+ * the victim for six frames, so what comes in a row has to say that the next one counts. */
 static void make_entries(unsigned side, unsigned kind, uint32_t player) {
     const int32_t *k = arms[side].shot[kind];
+    int32_t safe = k[EVERY] > 0 ? k[EVERY] - 1 : k[COUNT] > 1 ? 1 : 6;
     uint32_t running = guest_u32(guest_u32(player + PLAYER_MOVE));
     for (int blast = 0; blast < 2; blast++) {
         uint32_t e = entry_of(side, kind, blast);
@@ -542,27 +553,37 @@ static void make_entries(unsigned side, unsigned kind, uint32_t player) {
         uint32_t flags = guest_u32(e) & ~4u;
         put_u32(e, k[HEAVY] ? flags | 4u : flags);
         put_u8(e + 5u, (uint8_t)(int8_t)(blast ? k[BLAST_DAMAGE] : k[DAMAGE]));
-        put_u16(e + 8u, (uint16_t)k[PUSH]);
+        put_u16(e + 8u, (uint16_t)(k[WAY] == WAY_ARC && !blast ? 0 : k[PUSH]));     /* lightning holds him */
+        put_u16(e + 0x0Eu, (uint16_t)(safe > 6 ? 6 : safe));
         put_u16(e + 0x16u, (uint16_t)(blast ? k[BLAST_REACTION] : k[REACTION]));
         put_u8(e + 0x1Au, (uint8_t)k[LEVEL]);
         put_u32(e + 0x10u, 0);
     }
 }
 
-/* Where it leaves from and which way. A gun that points nearly at the opponent points at him. */
+/* Where it leaves from and which way. A gun that points nearly along the line between the two points at the opponent;
+ * one whose muzzle is past him already fires from the hand. */
 static int muzzle(psx_cpu *c, unsigned side, const int32_t *k, uint32_t player, vec *at, vec *way) {
-    vec from;
+    vec from, line, to, victim = body_place(c, guest_u16(guest_u32(player + PLAYER_OPPONENT) + PLAYER_SIDE) & 1u);
     if (!joint_place(side, (uint32_t)k[JOINT], at) && !joint_place(side, 0x0Du, at)) return 0;
-    vec victim = body_place(c, guest_u16(guest_u32(player + PLAYER_OPPONENT) + PLAYER_SIDE) & 1u);
-    vec to = sub(victim, *at);
-    to.y = 0;
-    to = unit(to, (vec){0, 0, 1});
+    line = sub(victim, body_place(c, side));
+    line.y = 0;
+    line = unit(line, (vec){0, 0, 1});
+    for (int near = 0; near < 2; near++) {
+        to = sub(victim, *at);
+        to.y = 0;
+        to = unit(to, line);
+        if (to.x * line.x + to.z * line.z > 0.5) break;
+        if (near || !joint_place(side, 0x0Du, at)) to = line;
+    }
     *way = to;
     if (k[FROM] && joint_place(side, (uint32_t)k[FROM], &from)) {
-        vec barrel = unit(sub(*at, from), to), flat = unit((vec){barrel.x, 0, barrel.z}, to);
-        double pitch = barrel.y, ahead = flat.x * to.x + flat.z * to.z;
+        vec tip;
+        if (!joint_place(side, (uint32_t)k[JOINT], &tip)) return 1;
+        vec barrel = unit(sub(tip, from), to), flat = unit((vec){barrel.x, 0, barrel.z}, to);
+        double pitch = barrel.y, ahead = flat.x * line.x + flat.z * line.z;
         if (fabs(pitch) < 0.25) pitch = 0;              /* 14 degrees */
-        if (ahead > 0.9) flat = to;                     /* 26 degrees */
+        if (ahead > 0.85) flat = to;                    /* 32 degrees */
         double level = sqrt(1.0 - pitch * pitch);
         *way = (vec){flat.x * level, pitch, flat.z * level};
     }
@@ -621,12 +642,14 @@ static void launch(psx_cpu *c, unsigned side, unsigned kind, uint32_t player, in
     draw_shot(shot, side, k, at, speed, 0);
 }
 
-/* Lightning: from the hands to the opponent, another way every frame. */
+/* Lightning: from the hands to the opponent's chest, another way every frame. The strips face the camera, which looks
+ * across the line between the two. */
 static void arc(psx_cpu *c, unsigned side, unsigned kind, uint32_t player, uint32_t shot, int32_t age) {
     const int32_t *k = arms[side].shot[kind];
     uint32_t victim = guest_u32(player + PLAYER_OPPONENT);
-    vec to = body_place(c, guest_u16(victim + PLAYER_SIDE) & 1u);
+    vec to = chest_place(c, guest_u16(victim + PLAYER_SIDE) & 1u);
     unsigned hands = k[FLAGS] & SHOT_BOTH_HANDS ? 2u : 1u, pieces = ARC_QUADS / hands;
+    double reach = k[RADIUS] * (guest_u32(shot + SHOT_STATE) == STICKS ? 1.4 : 1.0);    /* whom it has, it keeps */
     put_u32(shot + SHOT_FED, frames_now());
     for (unsigned h = 0; h < hands; h++) {
         vec from, at;
@@ -634,32 +657,40 @@ static void arc(psx_cpu *c, unsigned side, unsigned kind, uint32_t player, uint3
         vec way = sub(to, from);
         double far = length(way);
         way = unit(way, (vec){0, 0, 1});
-        if (far > k[RADIUS]) far = k[RADIUS];           /* it does not reach him */
-        vec a = unit(cross(way, (vec){0, 1, 0}), (vec){1, 0, 0}), b = cross(way, a);
+        if (far > reach) far = reach;                   /* it does not get to him */
+        vec depth = unit(cross(way, (vec){0, 1, 0}), (vec){1, 0, 0}), up = {0, 0.5, 0};
+        double bend = chance(side) * far * 0.05;        /* the whole of it swings, and each piece strays */
         at = from;
         for (unsigned i = 0; i < pieces; i++) {
             uint32_t s = guest_u32(shot + SHOT_SPRITES + 4u * (h * pieces + i));
-            double end = (double)(i + 1u) / pieces, wide = far * 0.09 * (i + 1u < pieces ? 1.0 : 0.3);
+            double end = (double)(i + 1u) / pieces, stray = i + 1u < pieces ? far * 0.045 : far * 0.015;
             vec next = add(from, times(way, far * end));
-            next = add(next, add(times(a, chance(side) * wide), times(b, chance(side) * wide)));
+            next = add(next, times(up, bend * sin(end * 3.141592653589793) * 2.0 + chance(side) * stray * 2.0));
+            next = add(next, times(depth, chance(side) * stray));
             if (s) {                                    /* none for a power that shows on the victim only */
-                vec across = unit(cross(unit(sub(next, at), way), chance(side) > 0 ? a : b), a);
-                strip(s, at, next, across, k[WIDTH] * (0.7 + 0.3 * chance(side)));
-                show(s, side, (unsigned)k[IMAGE], (unsigned)age % arms[side].image[k[IMAGE]].frames);
-                tint(s, 0x808080u, 0.8 + 0.4 * chance(side));
+                vec d = sub(next, at), flat = {d.x, d.y * 2.0, d.z}, w = unit(cross(flat, depth), up);
+                w.y *= 0.5;
+                strip(s, at, next, w, k[WIDTH] * (0.8 + 0.2 * chance(side)));
+                show(s, side, (unsigned)k[IMAGE], ((unsigned)age + i) % arms[side].image[k[IMAGE]].frames);
+                tint(s, 0x808080u, 1.0 + 0.5 * chance(side));
             }
             at = next;
         }
-        if (k[GLOW] && k[GLOW_SIZE]) puff(c, side, 0, from, (vec){0, 0, 0}, k[GLOW_SIZE], 0, 2, (uint32_t)k[GLOW]);
+        if (k[GLOW] && k[GLOW_SIZE]) {
+            puff(c, side, 0, from, (vec){0, 0, 0}, k[GLOW_SIZE], 0, 2, (uint32_t)k[GLOW]);
+            if (far < reach) puff(c, side, 0, to, (vec){0, 0, 0}, k[GLOW_SIZE] * 2, 0, 2, (uint32_t)k[GLOW]);
+        }
     }
     if (age % (k[EVERY] > 0 ? k[EVERY] : 8) == 1) {
         vec from;
         joint_place(side, (uint32_t)k[JOINT], &from);
         vec way = sub(to, from);
-        if (length(way) <= k[RADIUS]) {
+        if (length(way) <= reach) {
             int last = age + k[EVERY] >= k[LIFE];
-            if (strikes(c, shot, to, times(unit(way, (vec){0, 0, 1}), 256.0), 0x100, entry_of(side, kind, last)))
+            if (strikes(c, shot, to, times(unit(way, (vec){0, 0, 1}), 256.0), 0x100, entry_of(side, kind, last))) {
+                put_u32(shot + SHOT_STATE, STICKS);
                 puff(c, side, k[BURST] >= 0 ? k[BURST] : 0, to, (vec){0, 0, 0}, k[BURST_SIZE], 0, 6, (uint32_t)k[GLOW]);
+            }
         }
     }
 }

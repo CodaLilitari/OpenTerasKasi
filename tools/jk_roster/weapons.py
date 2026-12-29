@@ -252,22 +252,22 @@ def stowed_place(mesh: WeaponMesh, hold: str, units: float) -> tuple[int, tuple[
 WHITE, BLUE, ORANGE = light(200, 220, 255), light(70, 110, 255), light(255, 150, 50)
 GREEN, RED, YELLOW, GRAY = light(120, 255, 90), light(255, 70, 40), light(255, 220, 90), light(120, 120, 120)
 
-_BOLT = Shot(speed=0x240, damage=12, image="bolt:bry0", length=0x380, width=0x60, burst="bryx", burst_size=0x280, glow=ORANGE,
+_BOLT = Shot(speed=0x240, damage=16, image="bolt:bry0", length=0x380, width=0x60, burst="bryx", burst_size=0x280, glow=ORANGE,
              glow_size=0xA0, fire="pistol-1", hit="shothit02", empty="pistout1")
-_TROOPER = replace(_BOLT, speed=0x2C0, damage=11, image="bolt:str0", length=0x480, glow=RED, fire="trprsht2", empty="trprout")
+_TROOPER = replace(_BOLT, speed=0x2C0, damage=15, image="bolt:str0", length=0x480, glow=RED, fire="trprsht2", empty="trprout")
 _RAIL = Shot(speed=0x180, damage=8, level=2, push=6, blast=0x500, blast_damage=30, image="bolt:rld0", length=0x180, width=0x48,
-             trail="glow", trail_size=0x140, trail_life=14, burst="rldx", burst_size=0x900, glow=YELLOW, glow_size=0x90,
+             trail="glow", trail_size=0x140, trail_life=14, burst="rldx", burst_size=0x700, glow=YELLOW, glow_size=0x90,
              fire="railchargefire01", hit="expl_07", empty="railchargeempty01")
 _THROWN = dict(way="lob", joint=HAND, origin=0, speed=0xD0, lift=0xB0, gravity=0x18, bounce=0x90, flags=NO_FLASH)
 
 # What several of them carry besides: thrown and laid charges.
 THERMAL = Shot(life=54, damage=6, level=2, push=8, heavy=1, blast=0x600, blast_damage=32, image="turn:det0", width=0x50, burst="detx",
-               burst_size=0xB00, glow=ORANGE, fire="thermalthrow01", hit="expl_06", fly="thermclick01", **_THROWN)
+               burst_size=0x800, glow=ORANGE, fire="thermalthrow01", hit="expl_06", fly="thermclick01", **_THROWN)
 FLASH = Shot(life=48, damage=2, level=2, push=2, blast=0x900, blast_damage=6, blast_reaction=58, image="turn:fls0", width=0x50,
-             burst="glow", burst_size=0x1800, glow=WHITE, fire="thermalthrow01", hit="cpelletexplo/expl_06",
+             burst="glow", burst_size=0x1200, glow=WHITE, fire="thermalthrow01", hit="cpelletexplo/expl_06",
              fly="thermclick01", **_THROWN)
 CHARGE = Shot("mine", 0x60, 240, 4, joint=HAND, origin=0, gravity=0x18, radius=0x380, level=2, push=8, heavy=1, blast=0x700,
-              blast_damage=34, image="turn:seq0", width=0x70, burst="seqx2", burst_size=0xC00, glow=ORANGE, fire="schargeplace01",
+              blast_damage=34, image="turn:seq0", width=0x70, burst="seqx2", burst_size=0x900, glow=ORANGE, fire="schargeplace01",
               hit="expl_07", fly="schargecountdown02", flags=NO_FLASH)
 
 WEAPONS: dict[str, Weapon] = {w.id: w for w in (
@@ -278,14 +278,14 @@ WEAPONS: dict[str, Weapon] = {w.id: w for w in (
                          length=0x600, width=0x90, burst="conx", burst_size=0x700, glow=WHITE, glow_size=0x180, fire="concuss5",
                          hit="expl_09"),
             "second": Shot("blast", 0x380, 2, 0, power=0x3F, poor="fire", level=2, push=12, heavy=1, blast=0x700, blast_damage=36,
-                           burst="conx", burst_size=0xC00, glow=WHITE, glow_size=0x300, fire="concuss5", hit="expl_09"),
+                           burst="conx", burst_size=0x980, glow=WHITE, glow_size=0x300, fire="concuss5", hit="expl_09"),
         }),
     Weapon("trooper", "E-11 blaster rifle", (("jkdf2", "strp.3do"), ("mots", "strp.3do")), (0.0, -0.11, -0.15), scale=0.66,
-           shots={"fire": _TROOPER, "second": replace(_TROOPER, damage=7, count=3, every=4, fan=40)}),
+           shots={"fire": _TROOPER, "second": replace(_TROOPER, damage=9, count=3, every=4, fan=40)}),
     Weapon("scope", "E-11 with a scope", (("jkdf2", "strp.3do"), ("mots", "strp.3do")), (0.0, -0.11, -0.15), scale=0.72,
            on_top=("scpe.3do", 0.62, (0.0, 0.14, -0.14)),
            shots={"fire": _TROOPER,
-                  "second": replace(_TROOPER, speed=0x1200, damage=36, level=2, push=12, heavy=1, reaction=49, length=0xC00, glow_size=0x100,
+                  "second": replace(_TROOPER, speed=0x1200, damage=40, level=2, push=12, heavy=1, reaction=49, length=0xC00, glow_size=0x100,
                                     burst_size=0x400, power=0x20, poor="fire", life=12)}),
     Weapon("repeater", "Imperial repeater", (("jkdf2", "rptp.3do"), ("mots", "rptp.3do")), (0.0, -0.08, -0.025), scale=0.95,
            shots={"fire": replace(_BOLT, speed=0x2E0, damage=5, count=5, every=3, fan=36, image="bolt:rpt0", length=0x1C0, width=0x50,
@@ -293,7 +293,7 @@ WEAPONS: dict[str, Weapon] = {w.id: w for w in (
                   "second": replace(_BOLT, speed=0x2E0, damage=9, count=3, fan=0x50, image="bolt:rpt0", length=0x1C0, width=0x50,
                                     burst="rptx", glow=YELLOW, glow_size=0x70, fire="repeat-1", hit="shothit01", empty="trprout")}),
     Weapon("bowcaster", "Bowcaster", (("jkdf2", "bowp.3do"), ("mots", "bowp.3do")), (0.0, 0.07, -0.15), scale=0.82,
-           shots={"fire": replace(_BOLT, speed=0x2A0, damage=18, level=2, push=6, image="bolt:bow0", length=0x500, width=0x70, burst="bowx",
+           shots={"fire": replace(_BOLT, speed=0x2A0, damage=23, level=2, push=6, image="bolt:bow0", length=0x500, width=0x70, burst="bowx",
                                   burst_size=0x600, glow=GREEN, glow_size=0xE0, fire="bcfire01", hit="shothit01", empty="trprout"),
                   "second": replace(_BOLT, speed=0x2A0, damage=12, level=2, push=8, heavy=1, count=5, fan=0x60, power=0x30, poor="fire",
                                     image="bolt:bow1", length=0x400, width=0x60, burst="bowx", burst_size=0x480, glow=GREEN, glow_size=0xB0,
@@ -306,20 +306,20 @@ WEAPONS: dict[str, Weapon] = {w.id: w for w in (
                   "second": replace(_RAIL, way="seek", speed=0x130, life=80, turn=0x48, blast_damage=18, count=3, every=5, fan=0x90, power=0x3F,
                                     poor="fire")}, instead="rail"),
     Weapon("carbonite", "Carbonite gun", (("mots", "cbnp.3do"),), (0.0, -0.09, -0.175), scale=1.0,
-           shots={"fire": Shot(speed=0x2C0, life=16, damage=6, reaction=57, level=2, push=2, radius=0xC0, image="turn:cbn0", width=0x40,
+           shots={"fire": Shot(speed=0x2C0, life=16, damage=10, reaction=57, level=2, push=2, radius=0xC0, image="turn:cbn0", width=0x40,
                                trail="glow", trail_size=0x200, trail_life=9, burst="glow", burst_size=0x700, glow=BLUE, glow_size=0x180,
                                fire="cgunfire", hit="cpelletexplo/shothit02", empty="trprout"),
                   "second": Shot("blast", 0x300, 2, 0, power=0x30, poor="fire", level=2, push=2, blast=0x600, blast_damage=16, blast_reaction=59,
                                  burst="glow", burst_size=0xE00, glow=BLUE, glow_size=0x300, fire="cgunfire", hit="cpelletexplo/shothit02")},
            instead="concussion"),
     Weapon("bryar", "Bryar pistol", (("jkdf2", "bryp.3do"), ("mots", "bryp.3do")), (0.0, -0.05, -0.245), "pistol", scale=0.8,
-           shots={"fire": _BOLT, "second": replace(_BOLT, damage=9, count=2, every=5, fan=20)}, draw="df_bry_ready"),
+           shots={"fire": _BOLT, "second": replace(_BOLT, damage=12, count=2, every=5, fan=20)}, draw="df_bry_ready"),
     Weapon("blastech", "BlasTech DL-44", (("mots", "blsp.3do"),), (0.0, -0.04, -0.145), "pistol", scale=1.05,
-           shots={"fire": replace(_BOLT, damage=14, glow=RED, fire="hsblaster"),
-                  "second": replace(_BOLT, damage=8, count=3, every=4, fan=30, glow=RED, fire="hsblaster")}, draw="df_bry_ready",
+           shots={"fire": replace(_BOLT, damage=19, glow=RED, fire="hsblaster"),
+                  "second": replace(_BOLT, damage=10, count=3, every=4, fan=30, glow=RED, fire="hsblaster")}, draw="df_bry_ready",
            instead="bryar"),
     Weapon("officer", "Officer's pistol", (("jkdf2", "io.3do"),), (0.0, -0.04, -0.20), "pistol", scale=1.0, materials=("conv", "strv"),
-           points_down=True, shots={"fire": replace(_TROOPER, damage=10, image="bolt:bry1", length=0x380, glow=GREEN, fire="trprsht1"),
-                                    "second": replace(_TROOPER, damage=8, image="bolt:bry1", length=0x380, glow=GREEN, fire="trprsht1", count=2,
+           points_down=True, shots={"fire": replace(_TROOPER, damage=14, image="bolt:bry1", length=0x380, glow=GREEN, fire="trprsht1"),
+                                    "second": replace(_TROOPER, damage=11, image="bolt:bry1", length=0x380, glow=GREEN, fire="trprsht1", count=2,
                                                       every=6, fan=20)}, draw="df_bry_ready"),
 )}
