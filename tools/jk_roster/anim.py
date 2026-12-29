@@ -1,0 +1,517 @@
+"""Animations: the game's libraries read and written, and Jedi Knight's .key files turned into them.
+
+A fighter's file carries one animation library, at +0x3C800 of the .plr. Worked out from SLUS_005.62
+(f_80026DCC takes a library in, f_8001C9DC and f_8001CAE4 unpack a frame):
+
+  u32 offset of the frame data, u32 offset of the sequence table, s16 joints, s16 frames, s16 sequences, s16 0
+  sequence, 16 bytes: u32 offset in the frame data, s16 first, s16 last frame (counted through the library), 0...
+
+A sequence starts with a whole frame: the root's place as four s16 (x, y, z, marks), then every joint's
+rotation, packed. The frames after it hold differences, the root's included. An angle has 4096 steps and a
+joint turns by Rz * Ry * Rx. Marks: on a joint 1 = it carries a weapon, 2 = it strikes, 8 = "now" (a shot, a
+throw); on the root 0x115 while the move is bound to run, 0x315 from the frame on that another may cut it off.
+
+Only the standard library is used. Nothing here holds game data: it reads what the player's own discs have.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import math
+import struct
+from typing import Iterable, Sequence as Seq
+
+from .sith import JK_NODE_TO_TK_BONE, JKU_TO_METERS, Mat3, Vec3, _arm_tpose_matrix, _clean_3do_lines, jk_to_tk
+
+LIBRARY_OFFSET = 0x3C800            # in a .plr
+STAY = 0x5AA5                       # what the unpacker writes for "no marks here": the earlier ones stay
+ROOT_BOUND, ROOT_FREE = 0x115, 0x315
+FULL_TURN = 4096
+
+Angles = tuple[int, int, int]
+
+
+def _signed(value: int, bits: int) -> int:
+    value &= (1 << bits) - 1
+    return value - (1 << bits) if value >> (bits - 1) else value
+
+
+# ---- one packed rotation -------------------------------------------------------------------------
+def unpack_angles(data: bytes, at: int, root: bool = False) -> tuple[Angles, int, int]:
+    """One packed triple -> (values, marks or STAY, offset after it)."""
+    first = data[at]
+    at += 1
+    kind, low = first & 0x70, first & 0x0F
+    if kind == 0x00:
+        out = (0, 0, 0)
+    elif kind in (0x10, 0x20, 0x30):
+        one = [0, 0, 0]
+        one[(kind >> 4) - 1] = _signed(low, 4)
+        out = (one[0], one[1], one[2])
+    elif kind == 0x40:
+        out = (_signed(low, 4), _signed(data[at] >> 4, 4), _signed(data[at], 4))
+        at += 1
+    elif kind == 0x50:
+        word = low << 16 | data[at] << 8 | data[at + 1]
+        out = (_signed(word >> 13, 7), _signed(word >> 7, 6), _signed(word, 7))
+        at += 2
+    elif kind == 0x60:
+        word = low << 24 | data[at] << 16 | data[at + 1] << 8 | data[at + 2]
+        out = (_signed(word >> 19, 9), _signed(word >> 10, 9), _signed(word >> 1, 9))
+        at += 3
+    else:
+        word = low << 32 | int.from_bytes(data[at:at + 4], "big")
+        out = (_signed(word >> 24, 12), _signed(word >> 12, 12), _signed(word, 12))
+        at += 4
+    marks = STAY
+    if first & 0x80:
+        marks = data[at]
+        at += 1
+        if root:
+            marks |= data[at] << 8
+            at += 1
+    return out, marks, at
+
+
+def pack_angles(values: Angles, marks: int = STAY, root: bool = False) -> bytes:
+    """The shortest way to write a triple of 12 bit values."""
+    x, y, z = (_signed(v, 12) for v in values)
+
+    def fits(value: int, bits: int) -> bool:
+        return -(1 << (bits - 1)) <= value < 1 << (bits - 1)
+
+    if not (x or y or z):
+        out = bytearray((0x00,))
+    elif not (y or z) and fits(x, 4):
+        out = bytearray((0x10 | x & 15,))
+    elif not (x or z) and fits(y, 4):
+        out = bytearray((0x20 | y & 15,))
+    elif not (x or y) and fits(z, 4):
+        out = bytearray((0x30 | z & 15,))
+    elif fits(x, 4) and fits(y, 4) and fits(z, 4):
+        out = bytearray((0x40 | x & 15, (y & 15) << 4 | z & 15))
+    elif fits(x, 7) and fits(y, 6) and fits(z, 7):
+        word = (x & 127) << 13 | (y & 63) << 7 | z & 127
+        out = bytearray((0x50 | word >> 16, word >> 8 & 255, word & 255))
+    elif fits(x, 9) and fits(y, 9) and fits(z, 9):
+        word = (x & 511) << 19 | (y & 511) << 10 | (z & 511) << 1
+        out = bytearray((0x60 | word >> 24, word >> 16 & 255, word >> 8 & 255, word & 255))
+    else:
+        word = (x & 4095) << 24 | (y & 4095) << 12 | z & 4095
+        out = bytearray((0x70 | word >> 32,)) + word.to_bytes(5, "big")[1:]
+    if marks != STAY:
+        out[0] |= 0x80
+        out.append(marks & 255)
+        if root:
+            out.append(marks >> 8 & 255)
+    return bytes(out)
+
+
+# ---- sequences and libraries ---------------------------------------------------------------------
+@dataclass
+class Frame:
+    """One picture of a movement. Joint n of `turns` is the game's bone 0x1000 + n."""
+
+    root: tuple[int, int, int]
+    turns: list[Angles]
+    marks: list[int] = field(default_factory=list)      # per joint, STAY for unchanged
+    root_marks: int = STAY
+
+
+Movement = list[Frame]
+
+
+@dataclass
+class _Entry:
+    data: bytes
+    frames: int
+
+
+class Library:
+    """The sequences of one fighter, as they stand in the file; new ones can be put behind them."""
+
+    def __init__(self, joints: int, entries: list[_Entry]) -> None:
+        self.joints = joints
+        self._entries = entries
+
+    @classmethod
+    def read(cls, data: bytes, at: int = 0) -> "Library":
+        frames_at, table_at, joints, frame_count, count, _zero = struct.unpack_from("<IIhhhh", data, at)
+        if not (0 < joints <= 24 and 0 < count <= 256 and frames_at < len(data) - at and table_at < len(data) - at):
+            raise ValueError("not an animation library")
+        rows = [struct.unpack_from("<Ihh", data, at + table_at + 16 * i) for i in range(count)]
+        entries: list[_Entry] = []
+        for offset, first, last in rows:
+            start = at + frames_at + offset
+            end = _walk(data, start, joints, last - first + 1)
+            entries.append(_Entry(bytes(data[start:end]), last - first + 1))
+        if sum(entry.frames for entry in entries) != frame_count:
+            raise ValueError("the animation library's frames do not add up")
+        return cls(joints, entries)
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def frames(self, index: int) -> int:
+        return self._entries[index].frames
+
+    def movement(self, index: int) -> Movement:
+        entry = self._entries[index]
+        return decode_movement(entry.data, self.joints, entry.frames)
+
+    def add(self, movement: Movement) -> int:
+        """Put a movement behind the others; returns its number."""
+        if len(self._entries) >= 255:
+            raise ValueError("an animation library holds at most 255 sequences")     # the move table has a byte
+        self._entries.append(_Entry(encode_movement(movement, self.joints), len(movement)))
+        return len(self._entries) - 1
+
+    def write(self) -> bytes:
+        table = bytearray()
+        frames = bytearray()
+        count = 0
+        for entry in self._entries:
+            table += struct.pack("<IhhII", len(frames), count, count + entry.frames - 1, 0, 0)
+            frames += entry.data
+            count += entry.frames
+        if count > 32767:
+            raise ValueError(f"{count} frames are more than an animation library can count")
+        header = struct.pack("<IIhhhh", 20 + len(table), 20, self.joints, count, len(self._entries), 0)
+        out = header + b"\0" * (20 - len(header)) + bytes(table) + bytes(frames)
+        return out + b"\0" * (-len(out) & 3)
+
+
+def _walk(data: bytes, at: int, joints: int, frames: int) -> int:
+    """Where a sequence ends."""
+    at += 8
+    for _ in range(joints):
+        at = unpack_angles(data, at)[2]
+    for _ in range(frames - 1):
+        at = unpack_angles(data, at, root=True)[2]
+        for _ in range(joints):
+            at = unpack_angles(data, at)[2]
+    return at
+
+
+def decode_movement(data: bytes, joints: int, frames: int) -> Movement:
+    x, y, z, root_marks = struct.unpack_from("<hhhH", data, 0)
+    at = 8
+    turns: list[Angles] = []
+    marks: list[int] = []
+    for _ in range(joints):
+        value, mark, at = unpack_angles(data, at)
+        turns.append(value)
+        marks.append(mark)
+    out = [Frame((x, y, z), turns, marks, root_marks)]
+    for _ in range(frames - 1):
+        last = out[-1]
+        step, root_marks, at = unpack_angles(data, at, root=True)
+        root = tuple(_signed(last.root[i] + step[i], 16) for i in range(3))
+        turns, marks = [], []
+        for joint in range(joints):
+            step, mark, at = unpack_angles(data, at)
+            turns.append(tuple(_signed(last.turns[joint][i] + step[i], 12) for i in range(3)))  # type: ignore[misc]
+            marks.append(mark)
+        out.append(Frame(root, turns, marks, root_marks))  # type: ignore[arg-type]
+    return out
+
+
+def encode_movement(movement: Movement, joints: int) -> bytes:
+    first = movement[0]
+    out = bytearray(struct.pack("<hhhH", *first.root, first.root_marks))
+
+    def turn(frame: Frame, joint: int) -> Angles:
+        return frame.turns[joint] if joint < len(frame.turns) else (0, 0, 0)
+
+    def mark(frame: Frame, joint: int) -> int:
+        return frame.marks[joint] if joint < len(frame.marks) else STAY
+
+    for joint in range(joints):
+        value = mark(first, joint)
+        out += pack_angles(turn(first, joint), 0 if value == STAY else value)
+    for last, frame in zip(movement, movement[1:]):
+        step = tuple(frame.root[i] - last.root[i] for i in range(3))
+        if any(not -2048 <= v < 2048 for v in step):
+            raise ValueError("the root moves farther in one frame than a difference can say")
+        out += pack_angles(step, frame.root_marks, root=True)  # type: ignore[arg-type]
+        for joint in range(joints):
+            now, before = turn(frame, joint), turn(last, joint)
+            out += pack_angles(tuple(now[i] - before[i] for i in range(3)), mark(frame, joint))  # type: ignore[arg-type]
+    return bytes(out)
+
+
+# ---- turns ---------------------------------------------------------------------------------------
+def _mul(a: Mat3, b: Mat3) -> Mat3:
+    return tuple(tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)) for i in range(3))  # type: ignore
+
+
+def _transpose(a: Mat3) -> Mat3:
+    return tuple(tuple(a[j][i] for j in range(3)) for i in range(3))  # type: ignore[return-value]
+
+
+def _apply(a: Mat3, v: Vec3) -> Vec3:
+    return tuple(sum(a[i][k] * v[k] for k in range(3)) for i in range(3))  # type: ignore[return-value]
+
+
+_IDENTITY: Mat3 = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+
+def turn_matrix(angles: Seq[float]) -> Mat3:
+    """The game's Rz * Ry * Rx."""
+    (sx, cx), (sy, cy), (sz, cz) = ((math.sin(a * math.tau / FULL_TURN), math.cos(a * math.tau / FULL_TURN)) for a in angles)
+    return ((cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx),
+            (sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx),
+            (-sy, cy * sx, cy * cx))
+
+
+def matrix_turn(m: Mat3, near: Angles | None = None) -> Angles:
+    """The angles of a turn; of the two ways to say it, the one closer to `near`."""
+    sy = max(-1.0, min(1.0, -m[2][0]))
+    y = math.asin(sy)
+    if abs(sy) < 0.99999:
+        x, z = math.atan2(m[2][1], m[2][2]), math.atan2(m[1][0], m[0][0])
+    else:                                                       # x and z turn about the same line
+        x, z = math.atan2(-m[1][2], m[1][1]), 0.0
+    ways = [(x, y, z), (x + math.pi, math.pi - y, z + math.pi)]
+    steps = [tuple(_signed(round(a * FULL_TURN / math.tau), 12) for a in way) for way in ways]
+    if near is None:
+        return steps[0]  # type: ignore[return-value]
+    return min(steps, key=lambda s: sum(abs(_signed(s[i] - near[i], 12)) for i in range(3)))  # type: ignore
+
+
+# ---- Jedi Knight's .key files --------------------------------------------------------------------
+@dataclass(frozen=True)
+class KeyEntry:
+    frame: float
+    pos: Vec3
+    turn: Vec3                      # pitch, yaw, roll in degrees
+    pos_step: Vec3                  # what a frame adds until the next entry
+    turn_step: Vec3
+
+
+@dataclass
+class Key:
+    """One Jedi Knight animation."""
+
+    fps: float
+    frames: int
+    markers: list[tuple[float, int]]
+    nodes: dict[str, list[KeyEntry]]                    # by lower case mesh name; the two dummies as #0 and #1
+
+    def at(self, node: str, frame: float) -> tuple[Vec3, Vec3] | None:
+        entries = self.nodes.get(node)
+        if not entries:
+            return None
+        entry = entries[0]
+        for candidate in entries:
+            if candidate.frame > frame:
+                break
+            entry = candidate
+        t = max(0.0, frame - entry.frame)
+        return (tuple(p + d * t for p, d in zip(entry.pos, entry.pos_step)),  # type: ignore[return-value]
+                tuple(p + d * t for p, d in zip(entry.turn, entry.turn_step)))
+
+
+def parse_key(data: bytes) -> Key:
+    lines = _clean_3do_lines(data.decode("latin-1", "replace"))
+    fps, frames = 15.0, 0
+    markers: list[tuple[float, int]] = []
+    nodes: dict[str, list[KeyEntry]] = {}
+    dummies = 0
+    section = ""
+    name = ""
+    i = 0
+    while i < len(lines):
+        words = lines[i].split()
+        i += 1
+        head = words[0].upper()
+        if head == "SECTION:":
+            section = " ".join(words[1:]).upper()
+        elif section == "HEADER":
+            if head == "FPS":
+                fps = float(words[1])
+            elif head == "FRAMES":
+                frames = int(words[1])
+        elif section == "MARKERS":
+            if head != "MARKERS":
+                markers.append((float(words[0]), int(words[1])))
+        elif section.startswith("KEYFRAME"):
+            if head == "MESH":
+                name = words[-1].lower()
+                if name.startswith("$$$"):
+                    name = f"#{dummies}"
+                    dummies += 1
+            elif head == "ENTRIES":
+                entries = []
+                for _ in range(int(words[1])):
+                    row, step = lines[i].split(), lines[i + 1].split()
+                    i += 2
+                    value = [float(v) for v in row[3:9]]
+                    delta = [float(v) for v in step[:6]]
+                    entries.append(KeyEntry(float(row[1]), tuple(value[:3]), tuple(value[3:]),  # type: ignore[arg-type]
+                                            tuple(delta[:3]), tuple(delta[3:])))  # type: ignore[arg-type]
+                nodes[name] = entries
+    if frames <= 0 or not nodes:
+        raise ValueError("not a Jedi Knight animation")
+    return Key(fps, frames, markers, nodes)
+
+
+# The player skeleton that all of Jedi Knight's characters share: node -> parent.
+_JK_PARENT = {"#0": "", "#1": "#0", "k_hip": "#0", "k_torso": "#1", "k_neck": "k_torso", "k_head": "k_neck",
+              "k_rshouldr": "k_torso", "k_rforearm": "k_rshouldr", "k_rhand": "k_rforearm",
+              "k_lshouldr": "k_torso", "k_lforearm": "k_lshouldr", "k_lhand": "k_lforearm",
+              "k_rthigh": "k_hip", "k_rcalf": "k_rthigh", "k_rfoot": "k_rcalf",
+              "k_lthigh": "k_hip", "k_lcalf": "k_lthigh", "k_lfoot": "k_lcalf"}
+_JK_INDEX = {"k_hip": 2, "k_lcalf": 3, "k_lfoot": 4, "k_lforearm": 5, "k_lhand": 6, "k_lshouldr": 7, "k_lthigh": 8,
+             "k_rcalf": 9, "k_rfoot": 10, "k_rforearm": 11, "k_rhand": 12, "k_rshouldr": 13, "k_rthigh": 14,
+             "k_head": 15, "k_neck": 16, "k_torso": 17}
+# Joint -> parent joint in the game's skeleton (0x1007, the waist, never turns here).
+TK_PARENT = {0: -1, 1: 0, 2: 1, 3: 2, 4: 0, 5: 4, 6: 5, 7: 0, 8: 7, 9: 8, 10: 9, 11: 8, 12: 11, 13: 12, 14: 8, 15: 14, 16: 15}
+UPPER_BODY = frozenset({7, 8, 9, 10, 11, 12, 13, 14, 15, 16})
+
+
+def _jk_turn(pitch: float, yaw: float, roll: float) -> Mat3:
+    """Jedi Knight's angles as a turn in the game's axes: roll about forward, then pitch about right, then yaw about up."""
+    (sp, cp), (sy, cy), (sr, cr) = ((math.sin(math.radians(a)), math.cos(math.radians(a))) for a in (pitch, yaw, roll))
+    about_up: Mat3 = ((cy, 0.0, sy), (0.0, 1.0, 0.0), (-sy, 0.0, cy))
+    about_right: Mat3 = ((1.0, 0.0, 0.0), (0.0, cp, sp), (0.0, -sp, cp))        # right is -X here
+    about_front: Mat3 = ((cr, -sr, 0.0), (sr, cr, 0.0), (0.0, 0.0, 1.0))
+    return _mul(about_up, _mul(about_right, about_front))
+
+
+@dataclass
+class Pose:
+    """Where every body part of the game's skeleton points, in the world, and how far the pelvis is off its rest."""
+
+    world: dict[int, Mat3]
+    pelvis: Vec3                    # metres
+
+
+def key_pose(key: Key, frame: float) -> Pose:
+    turns: dict[str, Mat3] = {}
+    places: dict[str, Vec3] = {}
+    for node, parent in _JK_PARENT.items():
+        found = key.at(node, frame)
+        pos, angles = found if found else ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        local = _jk_turn(*angles)
+        at = tuple(c * JKU_TO_METERS for c in jk_to_tk(*pos))
+        if parent:
+            turns[node] = _mul(turns[parent], local)
+            moved = _apply(turns[parent], at)  # type: ignore[arg-type]
+            places[node] = tuple(places[parent][i] + moved[i] for i in range(3))  # type: ignore[assignment]
+        else:
+            turns[node], places[node] = local, at  # type: ignore[assignment]
+    world: dict[int, Mat3] = {}
+    for node, index in _JK_INDEX.items():
+        # The importer turns the arms of every mesh into the game's rest pose; take that out again.
+        world[JK_NODE_TO_TK_BONE[index] & 0xFFF] = _mul(turns[node], _transpose(_arm_tpose_matrix(index)))
+    world[7] = world[0]
+    rest = jk_to_tk(0.0, 0.0013, -0.0178)                       # k_hip in all of the stock player models
+    pelvis = tuple(places["k_hip"][i] - rest[i] * JKU_TO_METERS for i in range(3))
+    return Pose(world, pelvis)  # type: ignore[arg-type]
+
+
+def movement_pose(frame: Frame, scale: float) -> Pose:
+    """The same for a frame of the game's own."""
+    world: dict[int, Mat3] = {}
+    for joint, parent in TK_PARENT.items():
+        local = turn_matrix(frame.turns[joint])
+        world[joint] = local if parent < 0 else _mul(world[parent], local)
+    return Pose(world, tuple(c / scale for c in frame.root))  # type: ignore[arg-type]
+
+
+def pose_frame(pose: Pose, scale: float, before: Frame | None = None, joints: int = 20) -> Frame:
+    turns: list[Angles] = []
+    for joint in range(joints):
+        near = before.turns[joint] if before else None
+        if joint not in TK_PARENT:
+            turns.append(near or (0, 0, 0))
+            continue
+        parent = TK_PARENT[joint]
+        local = pose.world[joint] if parent < 0 else _mul(_transpose(pose.world[parent]), pose.world[joint])
+        turns.append(matrix_turn(local, near))
+    root = tuple(round(c * scale) for c in pose.pelvis)
+    return Frame(root, turns, [STAY] * joints)  # type: ignore[arg-type]
+
+
+def key_movement(key: Key, scale: float, fps: float = 30.0, start: float = 0.0, end: float | None = None,
+                 joints: int = 20) -> Movement:
+    """A whole .key file at the game's speed. `scale`: the game's units in a metre."""
+    last = key.frames - 1 if end is None else end
+    count = max(1, round((last - start) * fps / key.fps)) + 1
+    out: Movement = []
+    for i in range(count):
+        frame = start + (last - start) * i / max(1, count - 1)
+        out.append(pose_frame(key_pose(key, frame), scale, out[-1] if out else None, joints))
+    return out
+
+
+def mark(movement: Movement, joints: Iterable[int], first: int, last: int, bits: int = 2) -> None:
+    """Set marks on joints from frame `first` to `last`: 2 strikes, 4 draws the blade's trail, 8 is "now"."""
+    count = len(movement)
+    for joint in joints:
+        running = 0
+        values = []
+        for frame in movement:                          # what each frame has, spelled out
+            if joint < len(frame.marks) and frame.marks[joint] != STAY:
+                running = frame.marks[joint]
+            values.append(running)
+        for i in range(max(0, first), min(count - 1, last) + 1):
+            values[i] |= bits
+        before = 0
+        for i, frame in enumerate(movement):
+            frame.marks[joint] = values[i] if values[i] != before or i == 0 else STAY
+            before = values[i]
+
+
+def bound_until(movement: Movement, frame: int) -> None:
+    """From this frame on another move may follow."""
+    movement[0].root_marks = ROOT_BOUND if frame > 0 else ROOT_FREE
+    for i, picture in enumerate(movement[1:], 1):
+        picture.root_marks = ROOT_FREE if i == frame else STAY
+
+
+def resample(movement: Movement, count: int) -> Movement:
+    """The same movement in another number of frames; marks are left out."""
+    if count < 2:
+        raise ValueError("a movement needs two frames")
+    out: Movement = []
+    joints = len(movement[0].turns)
+    for i in range(count):
+        at = i * (len(movement) - 1) / (count - 1)
+        low = min(int(at), len(movement) - 2) if len(movement) > 1 else 0
+        t = at - low
+        a, b = movement[low], movement[min(low + 1, len(movement) - 1)]
+        root = tuple(round(p + (q - p) * t) for p, q in zip(a.root, b.root))
+        turns = [tuple(_signed(round(p + _signed(q - p, 12) * t), 12) for p, q in zip(a.turns[j], b.turns[j]))
+                 for j in range(joints)]
+        out.append(Frame(root, turns, [STAY] * joints))  # type: ignore[arg-type]
+    return out
+
+
+def layer(upper: Movement, lower: Movement, lean: float = 0.0) -> Movement:
+    """The arms, chest and head of one movement on the hips and legs of another, as long as the first is.
+
+    What the upper body shows in the world stays as it was; `lean` (0 to 1) lets it follow the other's hips.
+    """
+    legs = resample(lower, len(upper)) if len(lower) != len(upper) else lower
+    out: Movement = []
+    joints = max(len(upper[0].turns), 20)
+    for up, down in zip(upper, legs):
+        over, under = movement_pose(up, 1.0), movement_pose(down, 1.0)
+        world = dict(under.world)
+        for joint in UPPER_BODY - {7}:
+            world[joint] = over.world[joint]
+        before = out[-1] if out else None
+        frame = pose_frame(Pose(world, (0.0, 0.0, 0.0)), 1.0, before, joints)
+        frame.turns[7] = down.turns[7]
+        if frame.turns[7] != (0, 0, 0):                 # the waist turns too: hang the chest on it
+            waist = _mul(under.world[0], turn_matrix(frame.turns[7]))
+            frame.turns[8] = matrix_turn(_mul(_transpose(waist), world[8]), before.turns[8] if before else None)
+        if lean:
+            frame.turns[8] = tuple(  # type: ignore[assignment]
+                _signed(round(a + _signed(b - a, 12) * lean), 12) for a, b in zip(frame.turns[8], down.turns[8]))
+        frame.root = down.root
+        for joint in range(17, min(joints, len(up.turns))):
+            frame.turns[joint] = up.turns[joint]
+        out.append(frame)
+    return out

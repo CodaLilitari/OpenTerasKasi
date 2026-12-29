@@ -430,6 +430,13 @@ class SithAssets:
                     return arch.read(member)
         raise KeyError(f"Missing MAT {filename!r} (prefer={prefer})")
 
+    def read_key(self, filename: str, prefer: str = "jkdf2") -> bytes:
+        member = f"3do/key/{filename.lower().removesuffix('.key')}.key"
+        for arch in self._ordered_res(prefer):
+            if arch.has(member):
+                return arch.read(member)
+        raise KeyError(f"Missing KEY {member!r} (prefer={prefer})")
+
     def read_snd(self, filename: str, prefer: str = "jkdf2") -> bytes:
         member = filename if "/" in filename.replace("\\", "/") else f"misc/snd/{filename}"
         for arch in self._ordered_res(prefer):

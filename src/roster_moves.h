@@ -1,0 +1,32 @@
+/* OpenTerasKasi: movesets of the roster's fighters (moves.bin of the pack, "OMOV" version 1).
+ *
+ * A console has 2 MB, and both fighters' files fill what the game sets aside for them. The port has room for
+ * more, so a roster fighter's animations and tables live in a second pair of megabytes, where nothing of the
+ * game's is. Without a roster the memory stays as large as the console's.
+ */
+#ifndef MOTK_ROSTER_MOVES_H
+#define MOTK_ROSTER_MOVES_H
+
+#include "runtime.h"
+
+enum {
+    MOVES_MEMORY      = 0x80200000u,    /* two sides, MOVES_SIDE_SIZE each */
+    MOVES_SIDE_SIZE   = 0x00080000u,
+    MOVES_SHOTS       = 0x80300000u,    /* what the native routines keep: src/roster_shots.c */
+};
+
+void motk_moves_init(void);
+
+/* Read a side's moves.bin before the game loads the match; path NULL for a fighter of the game's own. */
+void motk_moves_load(int side, const char *path);
+
+/* For src/roster_shots.c: which of the fighter's shots a running move (its entry) sends out, and whether its
+ * animation says "now" on the weapon or a hand. */
+uint32_t motk_moves_shot(unsigned side, uint32_t entry);
+int motk_moves_mark(unsigned side);
+
+/* Wrappers registered in config/slus_00562.json. */
+void motk_moves_fighter(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x8002a36c: a fighter's record set up */
+void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc);   /* 0x8004f484: the computer's repertoire */
+
+#endif

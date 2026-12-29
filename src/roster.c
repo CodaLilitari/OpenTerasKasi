@@ -16,6 +16,10 @@
 #include <string.h>
 
 #include "devices.h"
+#include "guest.h"
+#include "roster_moves.h"
+#include "roster_shots.h"
+#include "roster_sounds.h"
 
 /* ---- Guest addresses verified in US SLUS_005.62 ($gp = 0x800AAE04) ----------------------------- */
 enum {
@@ -184,34 +188,6 @@ typedef struct roster_state {
 static roster_state *roster;
 
 /* ---- Guest RAM helpers ------------------------------------------------------------------------- */
-static uint8_t guest_u8(uint32_t addr) {
-    return psx_ram[addr & (PSX_RAM_SIZE - 1u)];
-}
-
-static void put_u8(uint32_t addr, uint8_t v) {
-    psx_ram[addr & (PSX_RAM_SIZE - 1u)] = v;
-}
-
-static uint16_t guest_u16(uint32_t addr) {
-    uint16_t v = 0;
-    memcpy(&v, psx_ram + (addr & (PSX_RAM_SIZE - 2u)), 2);
-    return v;
-}
-
-static void put_u16(uint32_t addr, uint16_t v) {
-    memcpy(psx_ram + (addr & (PSX_RAM_SIZE - 2u)), &v, 2);
-}
-
-static uint32_t guest_u32(uint32_t addr) {
-    uint32_t v = 0;
-    memcpy(&v, psx_ram + (addr & (PSX_RAM_SIZE - 4u)), 4);
-    return v;
-}
-
-static void put_u32(uint32_t addr, uint32_t v) {
-    memcpy(psx_ram + (addr & (PSX_RAM_SIZE - 4u)), &v, 4);
-}
-
 static void put_cstr(uint32_t addr, const char *s, size_t max_len) {
     size_t n = strlen(s);
     if (n >= max_len) n = max_len - 1u;
@@ -721,27 +697,6 @@ static int load_roster_pack(roster_state *r, const char *dir) {
     return 1;
 }
 
-/* ---- Nested ABI-safe guest call helper --------------------------------------------------------- */
-static void call_guest(psx_cpu *c, uint32_t addr, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
-                       const uint32_t *stack_args, unsigned n_stack_args) {
-    psx_func fn = psx_find_function(addr);
-    if (!fn) return;
-    uint32_t saved_r[32];
-    memcpy(saved_r, c->r, sizeof saved_r);
-    uint32_t frame = 16u + n_stack_args * 4u;
-    frame = (frame + 15u) & ~15u;
-    c->r[29] -= frame;
-    for (unsigned i = 0; i < n_stack_args; i++)
-        put_u32(c->r[29] + 16u + i * 4u, stack_args[i]);
-    c->r[4] = a0;
-    c->r[5] = a1;
-    c->r[6] = a2;
-    c->r[7] = a3;
-    c->r[31] = 0x80010000u;
-    fn(c);
-    memcpy(c->r, saved_r, sizeof saved_r);
-}
-
 /* ---- Character Select helpers ------------------------------------------------------------------ */
 static int16_t hovered_custom_for_player(uint32_t player, uint8_t *out_c2) {
     if (!roster) return -1;
@@ -1009,6 +964,7 @@ int motk_roster_active(void) {
 void motk_roster_init(psx_cpu *c) {
     (void)c;
     const char *dir = psx_game_option("roster");
+    (void)psx_game_option("roster_fight");              /* known, or the player would refuse it */
     if (!dir || !dir[0]) return;
 
     roster_state *r = calloc(1, sizeof *r);
@@ -1030,6 +986,7 @@ void motk_roster_init(psx_cpu *c) {
         return;
     }
     roster = r;
+    motk_moves_init();
     fprintf(stderr, "roster: loaded %u enhanced fighters across %u pages from %s\n",
             r->count, r->num_pages, r->dir);
 }
@@ -1376,6 +1333,51 @@ void motk_roster_char_text(psx_cpu *c, psx_func original, uint32_t pc) {
     roster->in_internal_print = 0;
 }
 
+/* For trying things: --option roster_fight=bossk,kyle_katarn sends these two into any match, whatever was picked.
+ * "-" or nothing leaves a side as it is, and a third word is the arena's number. @FILE looks them up in a file at
+ * each match. */
+static void put_up_a_test_fight(psx_cpu *c) {
+    const char *at = psx_game_option("roster_fight");
+    char line[128] = "";
+    if (at && *at == '@') {
+        FILE *list = fopen(at + 1, "r");
+        if (list) {
+            if (!fgets(line, sizeof line, list)) line[0] = '\0';
+            fclose(list);
+        }
+        line[strcspn(line, "\r\n")] = '\0';
+        at = line;
+    }
+    for (uint32_t side = 0; at && *at && side < 3u; side++) {
+        size_t n = strcspn(at, ",");
+        if (side == 2u) {
+            c->r[6] = (uint32_t)strtoul(at, NULL, 0);
+        } else {
+            uint32_t idx = guest_u8(side == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
+            for (uint32_t i = 0; idx < 4u && i < roster->count; i++) {
+                const custom_fighter *f = &roster->fighters[i];
+                if (strlen(f->id) != n || strncmp(f->id, at, n) != 0) continue;
+                roster->team_custom[side][idx] = (int16_t)i;
+                roster->team_costume2[side][idx] = 0u;
+                put_u8((side == 0u ? ADDR_TEAM_P1 : ADDR_TEAM_P2) + idx, f->template_code);
+                c->r[4u + side] = f->template_code;
+            }
+        }
+        at += n + (at[n] == ',');
+    }
+}
+
+/* A roster fighter's moves, weapons and sounds; id NULL for one of the game's own. */
+static void load_own_files(int side, const char *id) {
+    char moves[MAX_PATH_LEN + 64u], shots[MAX_PATH_LEN + 64u], sounds[MAX_PATH_LEN + 64u];
+    int own = id && fighter_file_path(moves, sizeof moves, roster->dir, id, "moves.bin") &&
+              fighter_file_path(shots, sizeof shots, roster->dir, id, "arms.bin") &&
+              fighter_file_path(sounds, sizeof sounds, roster->dir, id, "sounds.bin");
+    motk_moves_load(side, own ? moves : NULL);
+    motk_shots_load(side, own ? shots : NULL);
+    motk_sounds_load(side, own ? sounds : NULL);
+}
+
 /* 0x80053e78: Match loader (a0 = p1_code, a1 = p2_code, a2 = arena_id). */
 void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
@@ -1388,9 +1390,13 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
         roster->active_custom[1] = -1;
         roster->active_costume2[0] = 0u;
         roster->active_costume2[1] = 0u;
+        load_own_files(0, NULL);
+        load_own_files(1, NULL);
         original(c);
         return;
     }
+
+    put_up_a_test_fight(c);
 
     for (uint32_t side = 0; side < 2u; side++) {
         uint32_t idx = guest_u8(side == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
@@ -1423,6 +1429,10 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
     }
 
     write_match_names_to_scratch();
+    for (int side = 0; side < 2; side++) {
+        int16_t cid = roster->active_custom[side];
+        load_own_files(side, cid >= 0 ? roster->fighters[cid].id : NULL);
+    }
 
     roster->in_match_load = 1;
     roster->ambient_side = -1;
@@ -1720,6 +1730,16 @@ void motk_roster_play_sfx(psx_cpu *c, psx_func original, uint32_t pc) {
                 return;
             }
         }
+    }
+    /* A roster fighter's own recording in place of one of his template's; the caller gets a channel that is idle,
+     * because some ask it whether the sound still plays. */
+    if (roster && (c->r[4] == 2u || c->r[4] == 3u) &&
+        motk_sounds_instead(c->r[4] - 2u, c->r[5], (int32_t)c->r[6], (int32_t)c->r[7])) {
+        uint32_t idle = 11u;
+        for (uint32_t ch = 0; ch < 12u; ch++)
+            if (guest_u32(0x800BAAE8u + ch * 36u) == 0u) { idle = ch; break; }
+        c->r[2] = idle;
+        return;
     }
     original(c);
 }

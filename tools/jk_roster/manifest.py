@@ -439,6 +439,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kybossk.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_BOSSK,
+        weapon="concussion",
     ),
     FighterSpec(
         id="greedo",

@@ -1,0 +1,16 @@
+/* OpenTerasKasi: the roster's sounds, played beside the game's own. */
+#ifndef MOTK_ROSTER_SOUNDS_H
+#define MOTK_ROSTER_SOUNDS_H
+
+#include <stdint.h>
+
+/* Read a side's sounds.bin before the game loads the match; path NULL for a fighter of the game's own. */
+void motk_sounds_load(int side, const char *path);
+
+/* One of the sounds that the fighter brings for his weapons and powers; -1 for none. */
+void motk_sounds_play(unsigned side, int32_t number);
+
+/* The game wants a sound of the fighter's bank: 1 if there is another in its place, and it plays. */
+int motk_sounds_instead(unsigned side, uint32_t slot, int32_t pan, int32_t less);
+
+#endif

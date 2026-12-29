@@ -1,0 +1,79 @@
+"""The roster's sounds: Jedi Knight's recordings as they are, for the port to play beside the game's own.
+
+sounds.bin has a table and 16-bit samples; src/roster_sounds.c plays them. A slot below 128 stands in for that
+sound of the template's own bank, so the game's program calls for it as ever. The slots from 128 on belong to the
+fighter's weapons and powers, which name their sounds in arms.bin by number.
+"""
+from __future__ import annotations
+
+import struct
+
+import numpy as np
+
+from .audio import read_wav_mono_f32
+from .sith import SithAssets
+
+MAGIC, VERSION, OWN = b"OSND", 1, 128
+FULL = 128                          # the volume of most of the game's own sounds
+LOUDEST = 0.89                      # where the peaks are brought to, as Vespera's voice clips had it
+
+
+def _samples(data: bytes) -> tuple[bytes, int]:
+    pcm, rate = read_wav_mono_f32(data)
+    loud = np.nonzero(np.abs(pcm) > 0.004)[0]
+    if len(loud):                                       # silence at the ends only costs time
+        pcm = pcm[max(0, int(loud[0]) - rate // 200):int(loud[-1]) + rate // 50]
+    peak = float(np.abs(pcm).max()) if len(pcm) else 0.0
+    if peak > 0:
+        pcm = pcm * (LOUDEST / peak)
+    return np.clip(np.rint(pcm * 32767), -32768, 32767).astype("<i2").tobytes(), rate
+
+
+class Sounds:
+    """What one fighter brings. `prefer` says which game's recording counts if both have one of that name."""
+
+    def __init__(self, assets: SithAssets, prefer: str) -> None:
+        self.assets, self.prefer = assets, prefer
+        self.table: list[tuple[int, int, bytes, int, int]] = []     # slot, rate, samples, volume, how many in turn
+        self._numbers: dict[str, int] = {}
+
+    def _read(self, name: str) -> bytes | None:
+        name = name.lower()
+        return self.assets.read_wav(name if name.endswith(".wav") else name + ".wav", prefer=self.prefer)
+
+    def _put(self, slot: int, found: list[bytes], volume: int) -> None:
+        for i, data in enumerate(found):
+            samples, rate = _samples(data)
+            self.table.append((slot, rate, samples, volume, len(found) - i))
+
+    def number(self, name: str, volume: int = FULL) -> int:
+        """The number of a weapon's sound, -1 if the archives do not have it. `a|b` takes turns; `a:90` is quieter."""
+        if not name:
+            return -1
+        if name not in self._numbers:
+            plain, _, loud = name.partition(":")
+            found = [data for data in map(self._read, plain.split("|")) if data is not None]
+            if not found:
+                self._numbers[name] = -1
+                return -1
+            number = sum(1 for n in self._numbers.values() if n >= 0)
+            self._put(OWN + number, found, int(loud) if loud else volume)
+            self._numbers[name] = number
+        return self._numbers[name]
+
+    def instead(self, slot: int, names: list[str], volume: int = FULL, turns: bool = False) -> bool:
+        """Put a recording in place of a sound of the template's: the first there is, or all of them in turn."""
+        found = [data for data in map(self._read, names) if data is not None]
+        if not found:
+            return False
+        self.table = [entry for entry in self.table if entry[0] != slot]
+        self._put(slot, found if turns else found[:1], volume)
+        return True
+
+    def write(self) -> bytes:
+        at = 16 + 24 * len(self.table)
+        rows, body = b"", b""
+        for slot, rate, samples, volume, turns in self.table:
+            rows += struct.pack("<6I", slot, rate, len(samples) // 2, volume, at + len(body), turns)
+            body += samples
+        return MAGIC + struct.pack("<3I", VERSION, at + len(body), len(self.table)) + rows + body

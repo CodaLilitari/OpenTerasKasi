@@ -49,7 +49,7 @@ TEMPLATE_WSF_IDS: dict[str, int] = {
     "dv": 8,
 }
 
-SUPPORTED_TEMPLATES: tuple[str, ...] = ("hs", "al", "ch", "ho", "ls", "bf", "le", "dv")
+SUPPORTED_TEMPLATES: tuple[str, ...] = ("hs", "al", "ch", "th", "ho", "ls", "bf", "le", "dv")
 BODY_BONE_IDS: frozenset[int] = frozenset(range(0x1000, 0x1011))
 # Cosmetic character-specific nodes (e.g. dv/le/bf cloth cape/skirt, th pauldrons).
 # Overlays (ovl_dv_a, ovl_le_a, ovl_bf_a) look up 0x3002 via f_800409B8(0x2002)

@@ -21,6 +21,7 @@ from .tk_disc import (
     ParsedPolyGroup,
     TemplateRig,
     TemplateWeaponTile,
+    _strip_node_mesh,
     decode_psx16_to_rgba,
     parse_bmd_bytes,
 )
@@ -36,6 +37,7 @@ from .types import (
     MeshPart,
     TriFace,
 )
+from .weapons import HOLDS, WeaponMesh, gun_axes, hang_mesh, held, stowed_place, turned
 
 # Canonical 17-bone body hierarchy (parent -> ordered children).
 # 0x1007 WAIST is an empty passthrough pivot between PELVIS and CHEST.
@@ -694,6 +696,72 @@ def _pack_weapon_atlas(
     return bytes(page1), weapon_cluts, remap
 
 
+def _pack_jk_weapon_atlas(
+    materials: dict[str, MatTexture],
+) -> tuple[bytes, list[tuple[int, ...]], dict[str, AtlasPlacement]]:
+    """Put a Jedi Knight weapon's textures on tpage 1 (256x128 of it are uploaded), with CLUTs 24..31.
+
+    A gun has up to twelve small textures and there are eight palettes, so the ones closest in colour share.
+    """
+    mats = {name: _shrink_solid_mat(mat) for name, mat in materials.items()}
+    for _ in range(4):
+        rects = [(name, m.width, m.height) for name, m in mats.items()]
+        pad = 1
+        packed = _pack_shelves(rects, 256, 128, pad=1)
+        if packed is None:
+            pad = 0
+            packed = _pack_shelves(rects, 256, 128, pad=0)
+        if packed is not None:
+            break
+        largest = max(mats, key=lambda name: mats[name].width * mats[name].height)
+        mats[largest] = _halve_mat(mats[largest])
+    if packed is None:
+        raise ValueError("the weapon's textures do not fit on tpage 1")
+
+    def mean(mat: MatTexture) -> tuple[float, float, float]:
+        n = mat.width * mat.height
+        return tuple(sum(mat.rgba[c::4]) / n for c in range(3))  # type: ignore[return-value]
+
+    groups: list[list[str]] = [[name] for name in sorted(mats)]
+    while len(groups) > 8:
+        centres = [tuple(sum(mean(mats[n])[c] for n in g) / len(g) for c in range(3)) for g in groups]
+        i, j = min(((i, j) for i in range(len(groups)) for j in range(i + 1, len(groups))),
+                   key=lambda ij: sum((centres[ij[0]][c] - centres[ij[1]][c]) ** 2 for c in range(3))
+                   * (len(groups[ij[0]]) + len(groups[ij[1]])))
+        groups[i] += groups.pop(j)
+
+    page = bytearray(0x8000)
+    cluts: list[tuple[int, ...]] = []
+    placements: dict[str, AtlasPlacement] = {}
+    for group in groups:
+        # One picture of all of the group's pixels gets the palette for them.
+        pixels = b"".join(mats[name].rgba for name in group)
+        indices, clut = quantize_mat_to_4bpp(MatTexture("+".join(group), len(pixels) // 4, 1, pixels))
+        at = 0
+        for name in group:
+            mat = mats[name]
+            count = mat.width * mat.height
+            u0, v0 = packed[name]
+            _blit_4bpp_tile(page, indices[at:at + count], mat.width, mat.height, u0, v0, pad)
+            placements[name] = AtlasPlacement(name, 1, 24 + len(cluts), u0, v0, mat.width, mat.height, pad > 0)
+            at += count
+        cluts.append(clut)
+    cluts += [(0x8000,) * 16] * (8 - len(cluts))
+    return bytes(page), cluts, placements
+
+
+def _halve_mat(mat: MatTexture) -> MatTexture:
+    w, h = max(1, mat.width // 2), max(1, mat.height // 2)
+    out = bytearray(w * h * 4)
+    for y in range(h):
+        for x in range(w):
+            spots = [((y * 2 + dy) * mat.width + x * 2 + dx) * 4 for dy in (0, 1) for dx in (0, 1)
+                     if y * 2 + dy < mat.height and x * 2 + dx < mat.width]
+            for c in range(4):
+                out[(y * w + x) * 4 + c] = sum(mat.rgba[o + c] for o in spots) // len(spots)
+    return MatTexture(mat.name, w, h, bytes(out), mat.is_solid)
+
+
 def _remap_attachment_subtree(
     node: ParsedBmdNode,
     remap: dict[tuple[int, int], tuple[int, int, int, int]],
@@ -1045,8 +1113,17 @@ def _split_part_into_mesh_chunks(
 
 def _build_shadow_box_mesh(
     pts: Sequence[tuple[int, int, int]],
+    axes: tuple[tuple[float, float, float], ...] | None = None,
 ) -> tuple[list[tuple[int, int, int]], list[int], list[ParsedPolyGroup]]:
-    """Build a 9-vertex (8 AABB corners + 1 pad), 6-quad shadow prism (flags=0x1C00)."""
+    """Build a 9-vertex (8 AABB corners + 1 pad), 6-quad shadow prism (flags=0x1C00).
+
+    With `axes` (a turn, its columns the box's own directions) the box lies along them and not along the bone's.
+    """
+    if axes is not None and pts:
+        own = [tuple(round(sum(axes[k][i] * p[k] for k in range(3))) for i in range(3)) for p in pts]
+        verts, norms, groups = _build_shadow_box_mesh(own)  # type: ignore[arg-type]
+        return ([tuple(round(sum(axes[i][k] * v[k] for k in range(3))) for i in range(3)) for v in verts],  # type: ignore
+                norms, groups)
     if not pts:
         return [], [], []
     xs = [p[0] for p in pts]
@@ -1252,12 +1329,36 @@ def validate_bmd(data: bytes, is_shadow: bool = False) -> dict[str, int]:
     return stats
 
 
+def _jk_weapon_nodes(
+    weapon: WeaponMesh,
+    hold: str,
+    template: str,
+    units: float,
+    placements: dict[str, AtlasPlacement],
+) -> tuple[dict[int, list[ParsedBmdNode]], dict[int, tuple[tuple[float, float, float], ...]]]:
+    """The gun in the palm and the one that is put away: bone -> nodes, and node id -> how its box lies."""
+    held_axes = gun_axes(*HOLDS[template])
+    verts, normals = turned(weapon, held_axes, units)
+    held_node = held(weapon, template, units,
+                     _split_part_into_mesh_chunks(0x1011, verts, normals, weapon.part.tris, placements))
+    bone, place, axes = stowed_place(weapon, hold, units)
+    verts, normals = turned(weapon, axes, units)
+    stowed = ParsedBmdNode(0x3000, place, 0, 0, 0, 0, [], [], [], [])
+    hang_mesh(stowed, _split_part_into_mesh_chunks(0x3000, verts, normals, weapon.part.tris, placements), 0x2000)
+    return {0x100D: [held_node], bone: [stowed]}, {0x1011: held_axes, 0x3000: axes}
+
+
 def build_fighter_bmds(
     model: LoadedJkModel,
     spec: FighterSpec,
     rig: TemplateRig,
+    weapon: WeaponMesh | None = None,
+    hold: str = "rifle",
 ) -> BuiltFighterBmd:
-    """Build validated model.bmd, model2.bmd, and shadow.bmd for one fighter."""
+    """Build validated model.bmd, model2.bmd, and shadow.bmd for one fighter.
+
+    With `weapon` he carries that instead of what the template has in its hand and on its back.
+    """
     # Collect all actually referenced material names across all parts
     used_mats_set: set[str] = set()
     for bone_id, part in model.parts.items():
@@ -1271,8 +1372,13 @@ def build_fighter_bmds(
         model.materials, used_mats, spec.alt_tint_rgb
     )
 
-    # 2. Pack transplanted template weapons onto tpage 1 (v <= 127, CLUTs 24..31)
-    page1, cluts_wep, wep_remap = _pack_weapon_atlas(rig, spec.saber_rgb)
+    # 2. Pack the weapons onto tpage 1 (v <= 127, CLUTs 24..31)
+    if weapon is None:
+        page1, cluts_wep, wep_remap = _pack_weapon_atlas(rig, spec.saber_rgb)
+        weapon_placements: dict[str, AtlasPlacement] = {}
+    else:
+        page1, cluts_wep, weapon_placements = _pack_jk_weapon_atlas(weapon.materials)
+        wep_remap = {}
 
     cluts_full = cluts_body + cluts_wep
     cluts_full_alt = cluts_body_alt + cluts_wep  # Weapons & lightsaber blade unchanged on Costume 2!
@@ -1303,6 +1409,20 @@ def build_fighter_bmds(
             if tp == 0:
                 used_body_cluts_set.add(cl)
 
+    # The template's gadgets keep their nodes, which its program may look for, but a fighter with a weapon of
+    # Jedi Knight's shows none of them.
+    attachments = rig.attachments
+    weapon_axes: dict[int, tuple[tuple[float, float, float], ...]] = {}
+    if weapon is not None:
+        nodes, weapon_axes = _jk_weapon_nodes(weapon, hold, spec.template, base_scale, weapon_placements)
+        attachments = {}
+        for bone_id, atts in rig.attachments.items():
+            kept = [_strip_node_mesh(att) if att.id not in COSMETIC_STUB_IDS else att
+                    for att in atts if att.id not in (0x1011, 0x3000)]
+            attachments[bone_id] = kept
+        for bone_id, atts in nodes.items():
+            attachments[bone_id] = [*atts, *attachments.get(bone_id, [])]
+
     # 4. Assemble main .bmd node tree and shadow *S.bmd node tree
     def build_main_node(bone_id: int) -> ParsedBmdNode:
         pos = skeleton.bone_pos[bone_id]
@@ -1320,7 +1440,7 @@ def build_fighter_bmds(
             children.append(build_main_node(child_bone))
 
         # Transplanted weapon & VFX attachment subtrees for this bone
-        for att in rig.attachments.get(bone_id, ()):
+        for att in attachments.get(bone_id, ()):
             children.append(_remap_attachment_subtree(att, wep_remap))
 
         # Static 0x00XX child sub-meshes for extra MATs / >66-vert splits
@@ -1358,6 +1478,9 @@ def build_fighter_bmds(
         # Omit glowing lightsaber blade & invisible cosmetic cloth stubs from cast shadow
         if (nd.id == 0x1014 and rig.template in ("ls", "dv")) or nd.id in COSMETIC_STUB_IDS:
             sv, sn, sg = [], [], []
+        elif nd.id in weapon_axes:
+            own = [v for part in (nd, *(ch for ch in nd.children if ch.id < 0x1000)) for v in part.verts]
+            sv, sn, sg = _build_shadow_box_mesh(own, weapon_axes[nd.id])
         elif nd.verts and nd.groups:
             sv, sn, sg = _build_shadow_box_mesh(nd.verts)
         else:
@@ -1372,7 +1495,7 @@ def build_fighter_bmds(
             verts=sv,
             normals=sn,
             groups=sg,
-            children=[build_shadow_att(ch) for ch in nd.children],
+            children=[build_shadow_att(ch) for ch in nd.children if not (nd.id in weapon_axes and ch.id < 0x1000)],
         )
 
     def build_shadow_node(bone_id: int) -> ParsedBmdNode:
@@ -1380,7 +1503,7 @@ def build_fighter_bmds(
         pts = fitted_verts.get(bone_id, [])
         sv, sn, sg = _build_shadow_box_mesh(pts)
         children = [build_shadow_node(cb) for cb in BODY_TREE_CHILDREN[bone_id]]
-        for att in rig.attachments.get(bone_id, ()):
+        for att in attachments.get(bone_id, ()):
             children.append(build_shadow_att(att))
         return ParsedBmdNode(
             id=bone_id,

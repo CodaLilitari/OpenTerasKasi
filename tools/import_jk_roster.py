@@ -149,7 +149,10 @@ def run_import(args: argparse.Namespace) -> int:
     from jk_roster.audio import build_owsf_voice_bin
     from jk_roster.manifest import select_roster
     from jk_roster.portraits import render_fighter_tims
+    from jk_roster.moves import Fighter
     from jk_roster.sith import SithAssets, load_jk_model, load_jk_model_world_pose
+    from jk_roster.styles import build_style
+    from jk_roster.weapons import WEAPONS, load_weapon
 
     slugs = _parse_slug_filter(args.fighter)
     specs = select_roster(
@@ -182,11 +185,19 @@ def run_import(args: argparse.Namespace) -> int:
 
     with TkDiscExtractor(args.disc) as extractor:
         rigs = extractor.extract_templates(needed_templates)
+        known: dict[str, Fighter] = {}
+
+        def fighters(stem: str) -> Fighter:
+            if stem not in known:
+                known[stem] = Fighter(stem, extractor.read_wff_file(f"{stem}.plr"))
+            return known[stem]
 
         for idx, spec in enumerate(specs, start=1):
             rig = rigs[spec.template]
             jk_model = load_jk_model(assets, spec)
-            built = build_fighter_bmds(jk_model, spec, rig)
+            weapon = WEAPONS[spec.weapon] if spec.weapon else None
+            gun = load_weapon(assets, weapon) if weapon else None
+            built = build_fighter_bmds(jk_model, spec, rig, gun, weapon.hold if weapon else "rifle")
             m_stats = validate_bmd(built.model_bmd, is_shadow=False)
             s_stats = validate_bmd(built.shadow_bmd, is_shadow=True)
 
@@ -207,6 +218,8 @@ def run_import(args: argparse.Namespace) -> int:
                 voice_bytes = build_owsf_voice_bin(assets, spec, rig.wsf_voice_budget)
             has_voice = len(voice_bytes) > 0
 
+            style = build_style(spec, assets, fighters)
+
             png_count = 0
             if not args.dry_run and out_dir is not None:
                 fdir = out_dir / "fighters" / spec.id
@@ -218,6 +231,10 @@ def run_import(args: argparse.Namespace) -> int:
                     (fdir / fname).write_bytes(payload)
                 if has_voice:
                     (fdir / "voice.bin").write_bytes(voice_bytes)
+                if style is not None:
+                    (fdir / "moves.bin").write_bytes(style.moves)
+                    (fdir / "arms.bin").write_bytes(style.arms)
+                    (fdir / "sounds.bin").write_bytes(style.sounds)
 
                 if not args.no_texture_pack:
                     emitted = emit_fighter_texpack(

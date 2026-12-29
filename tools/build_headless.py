@@ -206,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     binary = build / ("motk-headless.exe" if platform.system() == "Windows" else "motk-headless")
     link = [cc, *[str(obj) for _, obj, _ in jobs], "-o", str(binary)]
     if platform.system() == "Linux":
-        link.append("-rdynamic")
+        link += ["-rdynamic", "-lm"]
     elif platform.system() == "Windows":
         link.append("-lws2_32")
     subprocess.run(link, check=True)

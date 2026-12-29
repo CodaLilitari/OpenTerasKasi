@@ -1,0 +1,243 @@
+/* OpenTerasKasi: movesets of the roster's fighters. tools/jk_roster/moves.py writes the file and has its format.
+ *
+ * Where the game takes them from (SLUS_005.62):
+ *   0x800AB2D0, 0x800AB2D4  the two animation libraries, handed to f_80026C8C and f_80026DCC
+ *   f_8002A36C              sets a player's record up and calls the fighter's own entry routine, which registers
+ *                           the tables: +0x130 number of moves, +0x134 moves, +0x138 commands, +0x13C the stance's
+ *                           moves, +0x140... the buttons; the routine writes its code's addresses into the moves
+ *   f_8002F8E8, f_8002F9DC  take a move table and a command list into use
+ *   f_8004F484              looks up the commands behind the computer's combinations (+0x1D0, +0x1D4)
+ *
+ * The entry routine runs as ever. What it registered is then exchanged, and moves that stay are copied with
+ * all that it wrote into them. The button tables stay where they are: drawing a weapon switches between two
+ * sets of them by address.
+ */
+#include "roster_moves.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "guest.h"
+#include "roster_shots.h"
+
+enum {
+    ADDR_LIBRARY      = 0x800AB2D0u,    /* player 1's, then player 2's */
+    LIBRARY_P1        = 0x80159000u,
+    LIBRARY_P2        = 0x801AF800u,
+
+    ADDR_JOINTS       = 0x8008A200u,    /* a node for each joint, 128 bytes a side */
+
+    FN_TAKE_MOVES     = 0x8002F8E8u,
+    FN_TAKE_COMMANDS  = 0x8002F9DCu,
+
+    PLAYER_MOVES      = 0x130u,
+    PLAYER_MOVE_TABLE = 0x134u,
+    PLAYER_COMMANDS   = 0x138u,
+    PLAYER_ROWS       = 0x13Cu,
+    PLAYER_BUTTONS    = 0x140u,
+    PLAYER_KEEP_NEAR  = 0x198u,
+    PLAYER_KEEP_FAR   = 0x19Au,
+    PLAYER_COMBOS     = 0x1D0u,
+    PLAYER_COMBOS_N   = 0x1D4u,
+
+    MOVE_BYTES        = 76u,
+    MOVE_WORDS        = 19u,
+    MOVE_ROUTINE      = 0x10u,
+    MOVE_PUSH_WORD    = 7u,             /* f_8002F8E8 scales it, so it starts as the file has it */
+    MOVE_RECORD       = 8u + MOVE_BYTES,
+    COMMAND_BYTES     = 60u,
+    STEP_BYTES        = 12u,
+    ROWS_BYTES        = 32u,
+    BUTTONS_BYTES     = 0x120u,
+
+    FILE_MAGIC        = 0x564F4D4Fu,    /* "OMOV" */
+    FILE_VERSION      = 1u,
+    PARTS             = 7u,
+    HEADER_BYTES      = 12u + 16u + 8u + PARTS * 8u,
+
+    NATIVE_ENTRY      = 0x803F0000u,    /* no memory of the game's: names for native functions */
+};
+
+enum { PART_LIBRARY, PART_MOVES, PART_COMMANDS, PART_ROWS, PART_BUTTONS, PART_COMBOS, PART_STEPS };
+
+typedef struct side_moves {
+    uint8_t *file;
+    size_t   size;
+    uint32_t moves, commands, combos, steps;
+    uint32_t near_far[2];
+    uint32_t offset[PARTS], length[PARTS];
+    uint32_t library, move_table, command_list, combo_list;     /* in the game's memory */
+    uint32_t entry;                                             /* the fighter's own routine */
+} side_moves;
+
+static side_moves sides[2];
+
+static uint32_t le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint8_t *read_file(const char *path, size_t *size) {
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return NULL;
+    uint8_t *data = NULL;
+    long length = 0;
+    if (fseek(fp, 0, SEEK_END) == 0 && (length = ftell(fp)) > 0 && length <= (long)MOVES_SIDE_SIZE &&
+        fseek(fp, 0, SEEK_SET) == 0 && (data = malloc((size_t)length)) != NULL &&
+        fread(data, 1, (size_t)length, fp) != (size_t)length) {
+        free(data);
+        data = NULL;
+    }
+    fclose(fp);
+    if (data) *size = (size_t)length;
+    return data;
+}
+
+/* What the file says of itself has to add up before any of it reaches the game. */
+static int sound(side_moves *s) {
+    const uint8_t *f = s->file;
+    if (s->size < HEADER_BYTES || le32(f) != FILE_MAGIC || le32(f + 4) != FILE_VERSION || le32(f + 8) != s->size) return 0;
+    s->moves = le32(f + 12);
+    s->commands = le32(f + 16);
+    s->combos = le32(f + 20);
+    s->steps = le32(f + 24);
+    s->near_far[0] = le32(f + 28);
+    s->near_far[1] = le32(f + 32);
+    for (unsigned i = 0; i < PARTS; i++) {
+        s->offset[i] = le32(f + 36 + 8 * i);
+        s->length[i] = le32(f + 40 + 8 * i);
+        if ((s->offset[i] & 3u) || s->offset[i] > s->size || s->length[i] > s->size - s->offset[i]) return 0;
+    }
+    if (s->moves < 79u || s->moves > 255u || s->commands > 512u || s->combos < 4u || s->combos > 128u || s->steps > 2048u) return 0;
+    if (s->length[PART_LIBRARY] < 20u || s->length[PART_MOVES] != s->moves * MOVE_RECORD ||
+        s->length[PART_COMMANDS] != (s->commands + 1u) * COMMAND_BYTES || s->length[PART_ROWS] != ROWS_BYTES ||
+        s->length[PART_BUTTONS] != BUTTONS_BYTES || s->length[PART_COMBOS] != s->combos * 8u ||
+        s->length[PART_STEPS] != s->steps * STEP_BYTES) return 0;
+    for (uint32_t i = 0; i < s->combos; i++) {
+        const uint8_t *p = f + s->offset[PART_COMBOS] + 8u * i;
+        if (le32(p) > s->steps || le32(p + 4) > s->steps - le32(p)) return 0;
+    }
+    uint32_t end = MOVES_MEMORY;
+    s->library = end;
+    end += (s->length[PART_LIBRARY] + 15u) & ~15u;
+    s->move_table = end;
+    end += (s->moves * MOVE_BYTES + 15u) & ~15u;
+    s->command_list = end;
+    end += (s->length[PART_COMMANDS] + 15u) & ~15u;
+    s->combo_list = end;
+    end += s->combos * 12u + s->length[PART_STEPS];
+    return end - MOVES_MEMORY <= MOVES_SIDE_SIZE;
+}
+
+void motk_moves_load(int side, const char *path) {
+    side_moves *s = &sides[side];
+    free(s->file);
+    memset(s, 0, sizeof *s);
+    put_u32(ADDR_LIBRARY + 4u * (uint32_t)side, side ? LIBRARY_P2 : LIBRARY_P1);
+    if (!path) return;
+    s->file = read_file(path, &s->size);
+    if (!s->file) return;                               /* a pack made before there were movesets */
+    if (!sound(s)) {
+        fprintf(stderr, "roster: %s is not a moveset this version can use; the template's moves stay\n", path);
+        free(s->file);
+        memset(s, 0, sizeof *s);
+        return;
+    }
+    uint32_t shift = side ? MOVES_SIDE_SIZE : 0u;
+    s->library += shift;
+    s->move_table += shift;
+    s->command_list += shift;
+    s->combo_list += shift;
+    psx_guest_write(s->library, s->file + s->offset[PART_LIBRARY], s->length[PART_LIBRARY]);
+    put_u32(ADDR_LIBRARY + 4u * (uint32_t)side, s->library);
+}
+
+/* The entry routine has registered the template's tables; put this fighter's in their place. */
+static void install(psx_cpu *c, side_moves *s, uint32_t player) {
+    uint32_t old = guest_u32(player + PLAYER_MOVE_TABLE), old_count = guest_u32(player + PLAYER_MOVES);
+    for (uint32_t i = 0; i < s->moves; i++) {
+        const uint8_t *r = s->file + s->offset[PART_MOVES] + i * MOVE_RECORD;
+        int16_t kept = (int16_t)(uint16_t)(r[0] | r[1] << 8);
+        unsigned routine = (unsigned)(r[2] | r[3] << 8);
+        uint32_t ours = le32(r + 4), to = s->move_table + i * MOVE_BYTES;
+        if (kept >= 0 && (uint32_t)kept >= old_count) ours = 0xFFFFFFFFu;
+        for (uint32_t w = 0; w < MOVE_WORDS; w++) {
+            int live = kept >= 0 && !(ours >> w & 1u) && w != MOVE_PUSH_WORD;
+            put_u32(to + 4u * w, live ? guest_u32(old + (uint32_t)kept * MOVE_BYTES + 4u * w) : le32(r + 8 + 4u * w));
+        }
+        if (routine) put_u32(to + MOVE_ROUTINE, motk_shots_routine(routine & 0xFFu));   /* and the shot in the high byte */
+    }
+    psx_guest_write(s->command_list, s->file + s->offset[PART_COMMANDS], s->length[PART_COMMANDS]);
+    psx_guest_write(guest_u32(player + PLAYER_ROWS), s->file + s->offset[PART_ROWS], ROWS_BYTES);
+    psx_guest_write(guest_u32(player + PLAYER_BUTTONS), s->file + s->offset[PART_BUTTONS], BUTTONS_BYTES);
+    put_u32(player + PLAYER_MOVES, s->moves);
+    put_u32(player + PLAYER_MOVE_TABLE, s->move_table);
+    put_u32(player + PLAYER_COMMANDS, s->command_list);
+    call_guest(c, FN_TAKE_MOVES, player, 0, 0, 0, NULL, 0);
+    call_guest(c, FN_TAKE_COMMANDS, player, 0, 0, 0, NULL, 0);
+}
+
+/* Stands in for a fighter's entry routine: a0 is the player's record. */
+static void enter(psx_cpu *c, uint32_t address, uint32_t pc) {
+    side_moves *s = &sides[(address - NATIVE_ENTRY) >> 2 & 1u];
+    uint32_t player = c->r[4];
+    psx_call(c, s->entry, pc);
+    if (s->file) install(c, s, player);
+}
+
+void motk_moves_fighter(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    uint32_t side = guest_u32(c->r[4] + 4u);
+    if (side < 2u && sides[side].file) {
+        sides[side].entry = c->r[5];
+        c->r[5] = NATIVE_ENTRY + 4u * side;
+    }
+    original(c);
+}
+
+void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    uint32_t player = c->r[4];
+    side_moves *s = &sides[guest_u16(player + 0x78u) & 1u];
+    if (s->file && guest_u32(player + PLAYER_COMMANDS) == s->command_list) {
+        uint32_t steps = s->combo_list + s->combos * 12u;
+        for (uint32_t i = 0; i < s->combos; i++) {
+            const uint8_t *p = s->file + s->offset[PART_COMBOS] + 8u * i;
+            put_u32(s->combo_list + 12u * i, steps + le32(p) * STEP_BYTES);
+            put_u32(s->combo_list + 12u * i + 4u, le32(p + 4));
+            put_u32(s->combo_list + 12u * i + 8u, 100u);
+        }
+        psx_guest_write(steps, s->file + s->offset[PART_STEPS], s->length[PART_STEPS]);
+        put_u32(player + PLAYER_COMBOS, s->combo_list);
+        put_u32(player + PLAYER_COMBOS_N, s->combos);
+        if (s->near_far[1]) {
+            put_u16(player + PLAYER_KEEP_NEAR, (uint16_t)s->near_far[0]);
+            put_u16(player + PLAYER_KEEP_FAR, (uint16_t)s->near_far[1]);
+        }
+    }
+    original(c);
+}
+
+uint32_t motk_moves_shot(unsigned side, uint32_t entry) {
+    side_moves *s = &sides[side & 1u];
+    uint32_t i = (entry - s->move_table) / MOVE_BYTES;
+    if (!s->file || entry < s->move_table || i >= s->moves) return 0xFFFFFFFFu;
+    return s->file[s->offset[PART_MOVES] + i * MOVE_RECORD + 3u];
+}
+
+int motk_moves_mark(unsigned side) {
+    static const uint8_t joints[] = {0x11, 0x0D, 0x10};
+    for (unsigned i = 0; i < sizeof joints; i++) {
+        uint32_t node = guest_u32(ADDR_JOINTS + (side & 1u) * 128u + joints[i] * 4u);
+        if (node && guest_u32(node + 0x8Cu) & 8u) return 1;
+    }
+    return 0;
+}
+
+void motk_moves_init(void) {
+    psx_memory_set_ram_4mb(1);
+    psx_register_native(NATIVE_ENTRY, enter);
+    psx_register_native(NATIVE_ENTRY + 4u, enter);
+    motk_shots_init();
+}
