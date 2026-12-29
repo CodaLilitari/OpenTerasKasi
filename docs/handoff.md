@@ -2,7 +2,7 @@
 
 ## Pick up here (29 December 2026)
 
-Red moved the game to the current toolkit and gave it the picture it can have on today's screens. Until it is merged, all of it is on the branch `picture`. It is not in a release yet. **v0.4.0 would be the release with it.**
+Red moved the game to the current toolkit and gave it the picture it can have on today's screens. **v0.4.0 is the release with it.**
 
 ### New since v0.3.1
 
@@ -15,7 +15,7 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 
 ### On the current toolkit
 
-- **The pin is [`4cbb9b8`](https://github.com/CodaLilitari/psyq-recomp/tree/4cbb9b848a59299eb776fc6a8a1f11a95748a86f).** It is on the toolkit's branch `presentation-packets` until that is merged into its `main`. It needs `audio_pack.c` among the runtime sources, here for [build_headless.py](../tools/build_headless.py).
+- **The pin is [`4cbb9b8`](https://github.com/CodaLilitari/psyq-recomp/tree/4cbb9b848a59299eb776fc6a8a1f11a95748a86f).** It needs `audio_pack.c` among the runtime sources, here for [build_headless.py](../tools/build_headless.py).
 - **Seven of the eight references were recorded again,** after looking at each. Only their pictures changed. Cycles, sound and all other counters are v0.3.1's, to the last digit.
 - **Look at a new toolkit's pictures before recording them.** `python -B tools/check_runs.py` leaves each frame in `build/check-runs/`.
 
@@ -30,11 +30,10 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 
 ### Next, in order
 
-1. **Merge, then release v0.4.0.** First the toolkit's branch `presentation-packets` into its `main`, then `picture` into `main` here, then the [release steps](releasing.md).
-2. **Real hardware.** Graphics cards, physical controllers, and a match between two PCs over the internet.
-3. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
-4. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
-5. **PAL and Japanese discs**, if anyone wants them.
+1. **Real hardware.** Graphics cards, physical controllers, and a match between two PCs over the internet.
+2. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
+3. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
+4. **PAL and Japanese discs**, if anyone wants them.
 
 ## v0.3.1 (22 December 2026)
 

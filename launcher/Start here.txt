@@ -1,4 +1,4 @@
-OpenTerasKasi   /   US   /   Windows x64   /   v0.3.1
+OpenTerasKasi   /   US   /   Windows x64   /   v0.4.0
 
 Extract this entire ZIP into a writable folder. Open OpenTerasKasi.exe.
 Select your original US Masters of Teras Kasi CUE (SLUS-00562). Keep all
@@ -8,7 +8,8 @@ Extract any compressed disc archive first.
 
 Leave the launcher open while it verifies the disc and builds the player.
 The tools are bundled, so setup works offline. Open the same EXE to play
-again. Use the controls page for keyboard and SDL3 gamepad mappings.
+again. Use the controls page for keyboard and SDL3 gamepad mappings, and
+the picture page for widescreen and sharpness.
 
 Setup, saves and the latest setup.log live under
 %LOCALAPPDATA%\OpenTerasKasi\us
@@ -29,5 +30,5 @@ Add the printed entry only to a trusted client. It can receive game frames.
 No MCP service or client registration is enabled by default.
 
 Guide and source
-https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.3.1/docs/windows-launcher.md
+https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.4.0/docs/windows-launcher.md
 Credits and licenses are under app\notices.
