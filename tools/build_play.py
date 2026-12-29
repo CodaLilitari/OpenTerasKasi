@@ -210,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
         command += ["--disable-device", args.disable_device]
     if args.instant_cd:
         command += ["--instant-cd"]
-    if args.roster:
+    if args.roster and not online:
         command += ["--option", f"roster={args.roster}"]
         if not args.texture_pack:
             auto_tex = Path(args.roster) / "textures"

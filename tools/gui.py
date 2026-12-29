@@ -454,9 +454,10 @@ def build_action_command(action: str, cfg: dict, disc: Path, exe: Path) -> list[
         if cfg.get("mute"):
             cmd.append("--mute")
         if action == "play":
-            if cfg.get("roster_dir", "").strip():
+            online_flags = build_online_flags(cfg)
+            if cfg.get("roster_dir", "").strip() and not online_flags:
                 cmd += ["--roster", cfg["roster_dir"].strip()]
-            cmd += local_pad_flags(cfg) + build_online_flags(cfg)
+            cmd += local_pad_flags(cfg) + online_flags
             cmd.append("--run")
         return cmd
     raise ValueError(f"Unknown action: {action}")

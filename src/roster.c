@@ -128,13 +128,13 @@ typedef struct custom_fighter {
     /* Required UI assets cached in host memory (small: ~33 KB per fighter). */
     uint8_t  strip[TIM_STRIP_BYTES];
     uint8_t  strip2[TIM_STRIP_BYTES];
-    uint8_t  has_strip2;
     uint8_t  portrait[TIM_PORTRAIT_BYTES];
     uint8_t  portrait2[TIM_PORTRAIT_BYTES];
-    uint8_t  has_portrait2;
     uint8_t  holo[TIM_HOLO_BYTES];
 
-    /* Optional binary paths loaded on demand at match start. */
+    /* Optional binary presence flags (grouped after TIM buffers for alignment hygiene). */
+    uint8_t  has_strip2;
+    uint8_t  has_portrait2;
     uint8_t  has_model2;
     uint8_t  has_voice;
 } custom_fighter;
@@ -247,6 +247,20 @@ static void vram_upload_rect(uint16_t x, uint16_t y, uint16_t w_hw, uint16_t h, 
     }
 }
 
+static void vram_upload_rect_bytes(uint16_t x, uint16_t y, uint16_t w_hw, uint16_t h, const uint8_t *src) {
+    uint32_t total = (uint32_t)w_hw * (uint32_t)h;
+    uint32_t words = (total + 1u) >> 1;
+    psx_gpu_finish_list();
+    psx_gpu_gp0(0xA0000000u);
+    psx_gpu_gp0(((uint32_t)y << 16) | (uint32_t)x);
+    psx_gpu_gp0(((uint32_t)h << 16) | (uint32_t)w_hw);
+    for (uint32_t i = 0; i < words; i++) {
+        uint32_t lo = rd_le16(src + (size_t)(2u * i) * 2u);
+        uint32_t hi = (2u * i + 1u < total) ? rd_le16(src + (size_t)(2u * i + 1u) * 2u) : 0u;
+        psx_gpu_gp0(lo | (hi << 16));
+    }
+}
+
 /* Upload a validated PlayStation TIM buffer directly to explicit VRAM (cx,cy) & (px,py). */
 static void vram_upload_tim(const uint8_t *tim, size_t len, uint16_t cx, uint16_t cy, uint16_t px, uint16_t py) {
     if (len < 20u || rd_le32(tim) != 0x00000010u) return;
@@ -258,7 +272,7 @@ static void vram_upload_tim(const uint8_t *tim, size_t len, uint16_t cx, uint16_
         uint16_t cw = rd_le16(tim + pos + 8u);
         uint16_t ch = rd_le16(tim + pos + 10u);
         if (bnum < 12u || pos + bnum > len || (size_t)cw * ch * 2u > bnum - 12u) return;
-        vram_upload_rect(cx, cy, cw, ch, (const uint16_t *)(tim + pos + 12u));
+        vram_upload_rect_bytes(cx, cy, cw, ch, tim + pos + 12u);
         pos += bnum;
     }
     if (pos + 12u > len) return;
@@ -266,7 +280,7 @@ static void vram_upload_tim(const uint8_t *tim, size_t len, uint16_t cx, uint16_
     uint16_t pw = rd_le16(tim + pos + 8u);
     uint16_t ph = rd_le16(tim + pos + 10u);
     if (bnum < 12u || pos + bnum > len || (size_t)pw * ph * 2u > bnum - 12u) return;
-    vram_upload_rect(px, py, pw, ph, (const uint16_t *)(tim + pos + 12u));
+    vram_upload_rect_bytes(px, py, pw, ph, tim + pos + 12u);
 }
 
 static void front_icon_coords(uint32_t idx, uint16_t *cx, uint16_t *cy, uint16_t *px, uint16_t *py) {
@@ -1126,12 +1140,14 @@ void motk_roster_char_select(psx_cpu *c, psx_func original, uint32_t pc) {
                 roster->team_costume2[p][s] = 0u;
             }
     } else if (flags & 0x0400u) {
-        /* Rematch / winner stays: preserve winner's slot 0, clear loser's slots. */
-        uint8_t hside = guest_u8(ADDR_HUMAN_SIDE); /* 1=P1 won, 2=P2 won */
-        uint32_t loser = (hside == 1u) ? 1u : 0u;
-        for (int s = 0; s < 4; s++) {
-            roster->team_custom[loser][s] = -1;
-            roster->team_costume2[loser][s] = 0u;
+        /* Rematch / Continue / Winner-Stays: flags & 0x03u marks the player(s) actively
+         * re-selecting (0x0403 = both in 2P VS rematch; 0x0409/0x0406 = continuing player). */
+        for (uint32_t p = 0; p < 2u; p++) {
+            if (!(flags & (1u << p))) continue;
+            for (int s = 0; s < 4; s++) {
+                roster->team_custom[p][s] = -1;
+                roster->team_costume2[p][s] = 0u;
+            }
         }
     } else {
         for (int p = 0; p < 2; p++)
@@ -1203,12 +1219,14 @@ void motk_roster_vram_queue(psx_cpu *c, psx_func original, uint32_t pc) {
             if (cid >= 0) c2 = roster->team_costume2[p][0];
         } else {
             cid = hovered_custom_for_player(p, NULL);
-            if (cid < 0 && (cflags & 0x40u)) {
-                /* Team mode portrait queued right during confirm_pick (slot 4 RANDOM resolved!). */
+            if (cid < 0 && (cflags & 0x40u) && roster->cur_page > 0u) {
+                /* Team mode RANDOM portrait queued during confirm_pick after retail f_80057814
+                 * already incremented ADDR_TEAM_IDX (0..3 -> 1..4). Guard cur_page > 0 so hovering
+                 * a retail fighter on Page 0 never pulls a prior custom team pick's portrait. */
                 uint32_t tslot = guest_u8(p == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
-                if (tslot < 4u) {
-                    cid = team_custom_at(p, tslot);
-                    if (cid >= 0) c2 = roster->team_costume2[p][tslot];
+                if (tslot >= 1u && tslot <= 4u) {
+                    cid = team_custom_at(p, tslot - 1u);
+                    if (cid >= 0) c2 = roster->team_costume2[p][tslot - 1u];
                 }
             }
         }
@@ -1315,7 +1333,9 @@ void motk_roster_cancel_pick(psx_cpu *c, psx_func original, uint32_t pc) {
         roster->team_custom[player][0] = -1;
         roster->team_costume2[player][0] = 0u;
     }
-    if (roster->cur_page > 0u) sync_page_slots_and_vram(c);
+    /* Sync unconditionally (including Page 0) so cancelling a custom pick never leaves its
+     * retail template_code slot (e.g. locked secret Vader slot 9) erroneously unlocked/re-enabled. */
+    sync_page_slots_and_vram(c);
 }
 
 /* 0x80057180: Back out of 2P / char select (a0 = player 0|1). */
@@ -1329,7 +1349,7 @@ void motk_roster_back_out(psx_cpu *c, psx_func original, uint32_t pc) {
         roster->team_custom[player][s] = -1;
         roster->team_costume2[player][s] = 0u;
     }
-    if (roster->cur_page > 0u) sync_page_slots_and_vram(c);
+    sync_page_slots_and_vram(c);
 }
 
 /* 0x80058b54: Character Select names & mode/arena text + our centered Roster Page banner. */
@@ -1372,12 +1392,28 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
         return;
     }
 
-    uint32_t idx0 = guest_u8(ADDR_TEAM_IDX_P1);
-    uint32_t idx1 = guest_u8(ADDR_TEAM_IDX_P2);
-    roster->active_custom[0] = (idx0 < 4u) ? roster->team_custom[0][idx0] : -1;
-    roster->active_custom[1] = (idx1 < 4u) ? roster->team_custom[1][idx1] : -1;
-    roster->active_costume2[0] = (idx0 < 4u) ? roster->team_costume2[0][idx0] : ((c->r[4] & 0x10u) ? 1u : 0u);
-    roster->active_costume2[1] = (idx1 < 4u) ? roster->team_costume2[1][idx1] : ((c->r[5] & 0x10u) ? 1u : 0u);
+    for (uint32_t side = 0; side < 2u; side++) {
+        uint32_t idx = guest_u8(side == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
+        uint32_t arg_code = c->r[4u + side];
+        uint8_t base_code = (uint8_t)(arg_code & 0x2Fu);
+        int16_t cid = (idx < 4u) ? roster->team_custom[side][idx] : -1;
+
+        /* Verify the incoming .plr template matches the custom fighter's template_code so a stale
+         * team_custom entry (e.g. after 2P Arcade Join-In returns to 1P CPU ladder without calling
+         * f_80056764) can never overlay a mismatched .bmd onto another fighter's .plr. */
+        if (cid >= 0 && (uint32_t)cid < roster->count &&
+            roster->fighters[cid].template_code == base_code) {
+            roster->active_custom[side] = cid;
+            roster->active_costume2[side] = roster->team_costume2[side][idx];
+        } else {
+            if (cid >= 0 && idx < 4u) {
+                roster->team_custom[side][idx] = -1;
+                roster->team_costume2[side][idx] = 0u;
+            }
+            roster->active_custom[side] = -1;
+            roster->active_costume2[side] = (arg_code & 0x10u) ? 1u : 0u;
+        }
+    }
 
     /* True mirror match of the same custom fighter: ensure P2 gets Costume 2 visual distinction. */
     if (roster->active_custom[0] >= 0 && roster->active_custom[0] == roster->active_custom[1] &&

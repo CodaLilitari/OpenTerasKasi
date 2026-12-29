@@ -8,6 +8,7 @@ Exercises:
 """
 from __future__ import annotations
 
+import io
 import json
 import re
 import struct
@@ -16,10 +17,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import build_headless  # noqa: E402
+import build_play  # noqa: E402
 import gui  # noqa: E402
 import package_windows  # noqa: E402
 
@@ -96,7 +99,13 @@ void psx_game_option_reject(const char *name) {
     (void)name;
     g_rejected = 1;
 }
-psx_func psx_find_function(uint32_t address) { (void)address; return NULL; }
+static int g_init_slots_calls = 0;
+static void stub_init_slots(psx_cpu *c) { (void)c; g_init_slots_calls++; }
+
+psx_func psx_find_function(uint32_t address) {
+    if (address == 0x80055C58u) return stub_init_slots;
+    return NULL;
+}
 void psx_guest_read(uint32_t address, void *out, uint32_t size) {
     memcpy(out, psx_ram + (address & (PSX_RAM_SIZE - 1u)), size);
 }
@@ -137,7 +146,13 @@ static int g_rejected = 0;
 
 const char *psx_game_option(const char *name) { return strcmp(name, "roster") == 0 ? g_opt_roster : NULL; }
 void psx_game_option_reject(const char *name) { (void)name; g_rejected = 1; }
-psx_func psx_find_function(uint32_t address) { (void)address; return NULL; }
+static int g_init_slots_calls = 0;
+static void stub_init_slots(psx_cpu *c) { (void)c; g_init_slots_calls++; }
+
+psx_func psx_find_function(uint32_t address) {
+    if (address == 0x80055C58u) return stub_init_slots;
+    return NULL;
+}
 void psx_guest_read(uint32_t address, void *out, uint32_t size) { memcpy(out, psx_ram + (address & (PSX_RAM_SIZE - 1u)), size); }
 void psx_guest_write(uint32_t address, const void *data, uint32_t size) { memcpy(psx_ram + (address & (PSX_RAM_SIZE - 1u)), data, size); }
 static uint16_t g_vram_row480[512];
@@ -194,6 +209,49 @@ static void char_select_body(psx_cpu *c) {
     motk_roster_char_input(c, noop, 0);
     c->r[4] = 0u; /* P1 confirm */
     motk_roster_confirm_pick(c, noop, 0);
+}
+
+static uint16_t g_q_after_team_rand = 0, g_q_after_page0_hover = 0;
+static int g_init_slots_after_p0_cancel = 0, g_init_slots_after_p0_back = 0;
+
+static void team_qa_body(psx_cpu *c) {
+    put32(0x800AB8B4u, 0x0041u);
+    put32(0x800AB8B0u, 0x0000u);
+    put32(0x800AB788u, 4u); /* RANDOM */
+    put16(0x800AB880u, 0x4000u); /* DOWN -> Page 1 */
+    motk_roster_char_input(c, noop, 0);
+    put16(0x800AB880u, 0x0000u);
+    motk_roster_char_input(c, noop, 0);
+    psx_ram[0x800AC270u & (PSX_RAM_SIZE - 1u)] = 0u;
+    c->r[4] = 0u;
+    motk_roster_confirm_pick(c, noop, 0);
+    psx_ram[0x800AC270u & (PSX_RAM_SIZE - 1u)] = 1u; /* retail increments 0 -> 1 */
+    /* Queue P1 portrait (slot 0) and hologram (slot 2) to exercise vram_upload_tim under UBSan. */
+    put16(0x8008F8D8u + 0u, 14u); put16(0x8008F8D8u + 2u, 0u); put16(0x8008F8D8u + 4u, 510u);
+    put16(0x8008F8D8u + 6u, 512u); put16(0x8008F8D8u + 8u, 0u);
+    put16(0x8008F8D8u + 20u, 0u); put16(0x8008F8D8u + 22u, 224u); put16(0x8008F8D8u + 24u, 511u);
+    put16(0x8008F8D8u + 26u, 768u); put16(0x8008F8D8u + 28u, 0u);
+    motk_roster_vram_queue(c, noop, 0);
+    g_q_after_team_rand = get16(0x8008F8D8u + 0u);
+
+    /* Return to Page 0 (UP) and hover retail slot 0 -> must NOT hijack retail portrait! */
+    put16(0x800AB880u, 0x1000u); /* PAD_UP -> Page 0 */
+    motk_roster_char_input(c, noop, 0);
+    put32(0x800AB788u, 0u);
+    put16(0x8008F8D8u + 0u, 0u);
+    motk_roster_vram_queue(c, noop, 0);
+    g_q_after_page0_hover = get16(0x8008F8D8u + 0u);
+
+    /* Regression 3A: cancel_pick & back_out on Page 0 MUST invoke FN_INIT_SLOTS! */
+    g_init_slots_calls = 0;
+    c->r[4] = 0u;
+    motk_roster_cancel_pick(c, noop, 0);
+    g_init_slots_after_p0_cancel = g_init_slots_calls;
+
+    g_init_slots_calls = 0;
+    c->r[4] = 0u;
+    motk_roster_back_out(c, noop, 0);
+    g_init_slots_after_p0_back = g_init_slots_calls;
 }
 
 static void match_load_body(psx_cpu *c) {
@@ -267,6 +325,49 @@ int main(int argc, char **argv) {
            p1_code, spu_tbl, s0_off, s0_sz, s0_rate, s1_off, s1_sz, marker, bmd_blocks, p1_name,
            get16(p1_quad + 18u), get16(p1_quad + 58u), get16(p2_quad + 18u),
            g_vram_row511[224 + 0], g_vram_row511[224 + 7], g_vram_row511[224 + 15]);
+
+    /* Regression 1 (UBSan alignment): exercise vram_upload_tim on portrait/portrait2/holo +
+     * Regression 3A/3B (Team Mode RANDOM tslot-1 portrait upload, Page-0 hover guard, Page-0 cancel/back sync). */
+    cpu.r[4] = 0x0041u;
+    motk_roster_char_select(&cpu, team_qa_body, 0);
+
+    /* Regression 2A & 2B: Rematch flags & 0x0400u clears ONLY re-selecting sides, and
+     * motk_roster_load_match rejects stale team_custom on mismatched template_code! */
+    psx_ram[0x800AC270u & (PSX_RAM_SIZE - 1u)] = 0u;
+    psx_ram[0x800AC288u & (PSX_RAM_SIZE - 1u)] = 0u;
+    cpu.r[4] = 1u;
+    motk_roster_char_select(&cpu, char_select_body, 0); /* P1 picked Kyle (ls=5) */
+
+    /* 1P Continue where P2 re-selects (0x0406: bit 1 set, bit 0 clear): P1 Kyle MUST survive! */
+    cpu.r[4] = 0x0406u;
+    motk_roster_char_select(&cpu, noop, 0);
+    put32(0x800D1000u, 0x21212121u);
+    cpu.r[4] = 5u; cpu.r[5] = 0u; cpu.r[6] = 0u;
+    motk_roster_load_match(&cpu, noop, 0);
+    int p1_kept_on_0406 = (memcmp(psx_ram + (0x800D1000u & (PSX_RAM_SIZE - 1u)), "KYLE KATARN", 11) == 0);
+
+    /* Mismatched template_code in load_match (e.g. Arcade ladder Chewbacca=2 vs stale Kyle=5):
+     * MUST NOT arm Kyle or overwrite scratch name! */
+    put32(0x800D1000u, 0x21212121u);
+    cpu.r[4] = 2u; cpu.r[5] = 0u; cpu.r[6] = 0u;
+    motk_roster_load_match(&cpu, noop, 0);
+    int mismatch_rejected = (get32(0x800D1000u) == 0x21212121u);
+
+    /* 2P VS rematch (0x0403: both bits 0 & 1 set): P1 Kyle MUST be cleared! */
+    cpu.r[4] = 1u;
+    motk_roster_char_select(&cpu, char_select_body, 0);
+    cpu.r[4] = 0x0403u;
+    motk_roster_char_select(&cpu, noop, 0);
+    put32(0x800D1000u, 0x21212121u);
+    cpu.r[4] = 5u; cpu.r[5] = 0u; cpu.r[6] = 0u;
+    motk_roster_load_match(&cpu, noop, 0);
+    int p1_cleared_on_0403 = (get32(0x800D1000u) == 0x21212121u);
+
+    printf("team_rand_q=%#x page0_q=%#x p0_cancel_sync=%d p0_back_sync=%d "
+           "rematch_0406=%d mismatch_rej=%d rematch_0403=%d\n",
+           g_q_after_team_rand, g_q_after_page0_hover,
+           g_init_slots_after_p0_cancel, g_init_slots_after_p0_back,
+           p1_kept_on_0406, mismatch_rejected, p1_cleared_on_0403);
     return 0;
 }
 """
@@ -301,7 +402,46 @@ class TestRosterRuntime(unittest.TestCase):
         cfg["roster_dir"] = "/tmp/my-roster"
         cmd_on = gui.build_action_command("play", cfg, Path("game.cue"), Path("SLUS_005.62"))
         self.assertEqual(cmd_on[cmd_on.index("--roster") + 1], "/tmp/my-roster")
+        # Online modes MUST omit --roster so psyq-recomp's online option guard never aborts launch.
+        for omode in ("host_direct", "join_direct", "host_relay", "join_relay"):
+            cfg["online_mode"] = omode
+            cmd_net = gui.build_action_command("play", cfg, Path("game.cue"), Path("SLUS_005.62"))
+            self.assertNotIn("--roster", cmd_net, f"online mode {omode} must omit --roster")
         self.assertIn('id="roster_dir"', gui.WEB_HTML)
+        # Verify build_play.py also omits --option roster=... when online flags are supplied.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "data" / "disc-us.json").write_bytes((ROOT / "data" / "disc-us.json").read_bytes())
+            (root / "runtime").mkdir()
+            (root / "runtime" / "test.h").touch()
+            exe = root / "test.exe"
+            exe.touch()
+            rdir = root / "roster_pack"
+            (rdir / "textures").mkdir(parents=True)
+            run = mock.Mock(return_value=0)
+            with (mock.patch.object(build_play, "ROOT", root),
+                  mock.patch.object(build_play.headless, "toolkit", return_value=root),
+                  mock.patch.object(build_play.headless, "overlays", return_value=[]),
+                  mock.patch.object(build_play.headless, "compile_one", return_value=None),
+                  mock.patch.object(build_play.headless, "runner_tools", return_value=mock.Mock(run_guest=run)),
+                  mock.patch.object(build_play, "find_sdl", return_value=([], [], None)),
+                  mock.patch.object(build_play.subprocess, "run"),
+                  mock.patch.object(build_play.sys, "stdout", new=io.StringIO())):
+                self.assertEqual(build_play.main([
+                    "--run", "--force", "--exe", str(exe), "--cc", "cc", "--jobs", "1",
+                    "--roster", str(rdir),
+                ]), 0)
+                offline_cmd = run.call_args.args[0]
+                self.assertIn(f"roster={rdir}", offline_cmd)
+                self.assertIn("--texture-pack", offline_cmd)
+                self.assertEqual(build_play.main([
+                    "--run", "--force", "--exe", str(exe), "--cc", "cc", "--jobs", "1",
+                    "--roster", str(rdir), "--join", "127.0.0.1:7845",
+                ]), 0)
+                online_cmd = run.call_args.args[0]
+                self.assertNotIn(f"roster={rdir}", online_cmd)
+                self.assertNotIn("--texture-pack", online_cmd)
         # Verify docs/roster.md and the 3 documented screenshots exist and are indexed.
         roster_doc = (ROOT / "docs" / "roster.md").read_text(encoding="utf-8")
         shot_readme = (ROOT / "docs" / "screenshots" / "README.md").read_text(encoding="utf-8")
@@ -386,12 +526,22 @@ class TestRosterRuntime(unittest.TestCase):
                 r = subprocess.run([str(h_bin), "init", str(path)], capture_output=True, text=True)
                 self.assertIn("active=0 rejected=1", r.stdout, f"expected reject for {label}: {r.stdout} {r.stderr}")
 
-            # 4. Virtual .plr patching + OWSF v1 partial vocal overlay + Hz normalization harness!
+            # 4. Virtual .plr patching + OWSF v1 + saber trail + UBSan + rematch/Team regressions!
             v_src = tmp / "voice_harness.c"
             v_bin = tmp / "voice_harness"
             v_src.write_text(HARNESS_VOICE_C, encoding="utf-8")
+            ubsan_flags: list[str] = []
+            probe_src = tmp / "ubsan_probe.c"
+            probe_bin = tmp / "ubsan_probe"
+            probe_src.write_text("int main(void){return 0;}\n", encoding="utf-8")
+            if subprocess.run(
+                [cc, "-std=c11", "-fsanitize=undefined", "-fno-sanitize-recover=all",
+                 str(probe_src), "-o", str(probe_bin)],
+                capture_output=True,
+            ).returncode == 0:
+                ubsan_flags = ["-fsanitize=undefined", "-fno-sanitize-recover=all"]
             res = subprocess.run([
-                cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", *ubsan_flags,
                 "-I", str(kit_rt), "-I", str(ROOT / "src"),
                 str(ROOT / "src" / "roster.c"), str(v_src), "-o", str(v_bin),
             ], capture_output=True, text=True)
@@ -401,7 +551,7 @@ class TestRosterRuntime(unittest.TestCase):
             make_valid_fighter_dir(p_one, "kyle_katarn", with_optionals=True)
             write_roster_tsv(p_one, [("kyle_katarn", "KYLE KATARN", "JKDF2", "ls", "141420", "FFE028", "0x7")])
             r = subprocess.run([str(v_bin), str(p_one)], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.returncode, 0, f"harness failed (rc={r.returncode}):\n{r.stderr}")
             self.assertIn("p1_code=5", r.stdout)
             self.assertIn("spu_tbl=0x800d1200", r.stdout)
             # Slot 0 replaced by 32 B custom ADPCM with 0x0400 normalized -> 11025 Hz; Slot 1 compacted to off=32 keeping 0x5A!
@@ -416,6 +566,12 @@ class TestRosterRuntime(unittest.TestCase):
             # (31, 27, 5, stp=1) = 0x8000 | 31 | (27<<5) | (5<<10) = 0x977f
             self.assertIn("pal7=0x977f", r.stdout)
             self.assertIn("pal15=0", r.stdout)
+            # Team Mode RANDOM tslot-1 portrait consumed, Page-0 hover untouched, Page-0 cancel/back syncs slots,
+            # 0x0406 preserves P1, mismatched template rejected, 0x0403 clears P1!
+            self.assertIn("team_rand_q=0xffff", r.stdout)
+            self.assertIn("page0_q=0", r.stdout)
+            self.assertIn("p0_cancel_sync=2 p0_back_sync=2", r.stdout)
+            self.assertIn("rematch_0406=1 mismatch_rej=1 rematch_0403=1", r.stdout)
 
 
 if __name__ == "__main__":

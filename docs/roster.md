@@ -82,7 +82,7 @@ Press **F6** in-game to toggle the HD texture pack on or off.
 
 ### Via the source GUI (`tools/gui.py`)
 
-Set **Roster Pack Folder (optional)** to your generated `<out>` directory and click **Launch Game**; the GUI forwards `--roster <dir>` to `tools/build_play.py`. Leave the field blank for vanilla retail *Masters of Teräs Käsi*.
+Set **Roster Pack Folder (optional)** to your generated `<out>` directory and click **Launch Game**; the GUI forwards `--roster <dir>` to `tools/build_play.py` for offline/local modes and automatically omits it for online sessions. Leave the field blank for vanilla retail *Masters of Teräs Käsi*.
 
 ## Character Select & combat behavior
 
@@ -90,7 +90,7 @@ Set **Roster Pack Folder (optional)** to your generated `<out>` directory and cl
 - **Random pick:** Center slot 4 (`?`) remains **RANDOM** on every page; on custom pages it picks from the custom roster while avoiding duplicate picks in Team mode.
 - **Costume 2 & mirror matches:** Hold **L1** when confirming a fighter (or pick the same custom fighter on both sides) to select Costume 2 (`model2.bmd`, `strip2.tim`, `portrait2.tim`). Lightsaber blades and swing trails stay true to each Jedi's signature color in both costumes.
 - **In-game presentation:** Custom fighters get rendered strip icons, 80×128 portraits, 10-frame spinning green 3D holograms, VS-screen and fight-HUD names, victory banners, recolored lightsaber blades and swing trails (`0x8003a3fc`), dynamic shadows (`shadow.bmd`), and optional `OWSF` v1 SPU vocal patches.
-- **Retail default & online safety:** The roster is registered through `psx_game_option("roster")`. With no roster option, all 18 wrappers in `src/roster.c` pass straight through untouched. In online matches, `psyq-recomp` checks game options at handshake so mismatched roster configurations are caught rather than silently desyncing.
+- **Retail default & online safety:** The roster is registered through `psx_game_option("roster")`. With no roster option, all 18 wrappers in `src/roster.c` pass straight through untouched. Because `psyq-recomp` refuses `--option roster=...` at startup when launching online modes (`--host`, `--join`, `--relay`), online matches always stay vanilla retail and cannot desync; both `tools/build_play.py` and `tools/gui.py` automatically omit `--roster` when online flags are active.
 
 ## Complete 30-fighter roster
 
