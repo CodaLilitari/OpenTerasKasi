@@ -91,6 +91,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--card2", help="with --run: memory card image for slot 2")
     parser.add_argument("--disable-device", help="with --run: comma-separated device models to switch off")
     parser.add_argument("--instant-cd", action="store_true", help="with --run: skip drive latency on non-streaming direct-disc CD reads")
+    parser.add_argument("--roster", help="with --run: optional enhanced fighter roster pack directory")
+    parser.add_argument("--texture-pack", help="with --run: optional HD RGBA PNG texture-pack directory")
+    parser.add_argument("--option", action="append", default=[], help="with --run: pass --option NAME=VALUE to the game")
     parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
     args = parser.parse_args(argv)
     online = any(value is not None for value in (args.host, args.join, args.relay))
@@ -133,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
              for name in RUNTIME_SOURCES]
     jobs += [(source, objects_dir / f"src_{source.stem}.o", flags + ["-O2", "-Wall"])
              for source in sorted((ROOT / "src").glob("*.c"))]
-    headers = [*(kit / "runtime").glob("*.h"), *generated.glob("*.h")]
+    headers = [*(kit / "runtime").glob("*.h"), *generated.glob("*.h"), *(ROOT / "src").glob("*.h")]
     newest_header = max(h.stat().st_mtime for h in headers)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         messages = [m for m in pool.map(lambda j: headless.compile_one(cc, j[2], j[0], j[1], newest_header), jobs) if m]
@@ -207,6 +210,16 @@ def main(argv: list[str] | None = None) -> int:
         command += ["--disable-device", args.disable_device]
     if args.instant_cd:
         command += ["--instant-cd"]
+    if args.roster:
+        command += ["--option", f"roster={args.roster}"]
+        if not args.texture_pack:
+            auto_tex = Path(args.roster) / "textures"
+            if auto_tex.is_dir():
+                command += ["--texture-pack", str(auto_tex)]
+    if args.texture_pack:
+        command += ["--texture-pack", args.texture_pack]
+    for opt in args.option:
+        command += ["--option", opt]
     report = Path(args.report) if args.report else None
     return headless.runner_tools().run_guest(command, report, windowed=True)
 

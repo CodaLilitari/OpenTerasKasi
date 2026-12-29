@@ -17,6 +17,7 @@
 
 #include "devices.h"
 #include "presentation.h"
+#include "roster.h"
 #include "runtime.h"
 
 #define DRAWN_BUFFER 0x800AAE2Cu        /* 0 or 1: the picture buffer and the packets the game works on */
@@ -229,9 +230,10 @@ void motk_scene_picture(psx_cpu *c, psx_func original, uint32_t pc) {
 void motk_trail(psx_cpu *c, psx_func original, uint32_t pc) {
     uint32_t it = c->r[4], size = 52 * 2 * (guest_word(it + 144) >> 16);
     (void)pc;
-    if (!pic) { original(c); return; }
+    if (!pic) { original(c); motk_roster_after_trail(it); return; }
     listen(pic->loose, 4 * PIECES);
     original(c);
+    motk_roster_after_trail(it);
     remember_loose(guest_word(it + 136 + 4 * (guest_word(DRAWN_BUFFER) & 1)), heard() / 4, 52);
     for (unsigned set = 0; set < 2; set++) {
         uint32_t packets = guest_word(it + 136 + 4 * set);
@@ -281,6 +283,7 @@ void motk_print(psx_cpu *c, psx_func original, uint32_t pc) {
     int32_t x = (int32_t)guest_word(sp + 16), y = (int32_t)guest_word(sp + 20), round = 0;
     uint32_t font = guest_word(sp + 24), before = guest_word(gp + 2552);
     (void)pc;
+    motk_roster_before_print(c);
     original(c);
     if (!pic || !(flags & PRINT_ROUND)) return;
     uint32_t text = sp - PRINT_FRAME + 16;                         /* what it has printed is still there */
