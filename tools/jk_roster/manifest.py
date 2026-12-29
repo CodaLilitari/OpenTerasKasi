@@ -1,0 +1,865 @@
+"""Canonical 30-fighter deduplicated stock JKDF2 & MotS MP roster manifest.
+
+Excludes all characters/species already present in Star Wars: Masters of Teras Kasi
+(Luke Skywalker, Darth Vader, Mara Jade / Dark Mara, Boba Fett / Jodo Kast,
+Stormtrooper, Tusken Raider / Hoar) and CTF team color variants, yielding 30 unique
+fighters (19 JKDF2 + 11 MotS-exclusive).
+
+Zero copyrighted game bytes live here — only identifiers, moveset/color metadata,
+and relative member paths inside the user's own local JKDF2 / MotS archives.
+"""
+from __future__ import annotations
+
+from .types import FighterSpec
+
+# Roster entry flag bits matching OTK-ROSTER v1 (`src/roster.c`).
+FLAG_HAS_MODEL2 = 0x01
+FLAG_HAS_VOICE = 0x02
+FLAG_IS_JEDI_SABER = 0x04
+
+# Neutral ambient tint matching retail human fighters.
+_AMBIENT_DEFAULT = (24, 24, 28)
+_AMBIENT_DARK = (26, 20, 26)
+_AMBIENT_WARM = (28, 24, 20)
+_AMBIENT_COOL = (20, 24, 30)
+
+# Teras Kasi WSF vocal slot indices 0..7:
+#   0: FX_SHORT_ATTACK   1: FX_MED_ATTACK    2: FX_LONG_ATTACK
+#   3: FX_PAIN_1         4: FX_PAIN_2        5: FX_VICTORY_1
+#   6: FX_VICTORY_2      7: FX_EXERTION
+# Each slot lists [primary_wav, fallback_wav] so MotS-only users fall back cleanly
+# to verified JKMSNDLO.GOO clips when JKDF2 Res1hi.gob is absent.
+
+_VOICE_KYLE_JK: dict[int, list[str]] = {
+    0: ["sound/kyljpd.wav", "voice/kk60090.wav"],
+    1: ["sound/kylgtsa.wav", "voice/kk60005.wav"],
+    2: ["sound/kyljpa.wav", "voice/kk60094.wav"],
+    3: ["sound/kylgtsb.wav", "voice/kk60003.wav"],
+    4: ["sound/kylgtsc.wav", "voice/kk60004.wav"],
+    5: ["voice/i00ky19z.wav", "voice/kk60009.wav"],
+    6: ["voice/i00ky86z.wav", "voice/kk60097.wav"],
+    7: ["sound/kylgtla.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_DARK_KYLE: dict[int, list[str]] = {
+    0: ["sound/kyljpa.wav", "voice/kk60090.wav"],
+    1: ["sound/kylgtsa.wav", "voice/kk60005.wav"],
+    2: ["voice/i00ky28z.wav", "voice/kk60094.wav"],
+    3: ["sound/kylgtlb.wav", "voice/kk60003.wav"],
+    4: ["sound/kylgtlc.wav", "voice/kk60004.wav"],
+    5: ["voice/i00ky28z.wav", "voice/kk60008.wav"],
+    6: ["voice/i00ic21z.wav", "voice/kk60097.wav"],
+    7: ["sound/kyljpd.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_TRAINER_KYLE: dict[int, list[str]] = {
+    0: ["sound/kyljpd.wav", "voice/kk60090.wav"],
+    1: ["sound/kylgtsa.wav", "voice/kk60005.wav"],
+    2: ["sound/kylgtla.wav", "voice/kk60094.wav"],
+    3: ["sound/kylgtsb.wav", "voice/kk60003.wav"],
+    4: ["sound/kylgtsc.wav", "voice/kk60004.wav"],
+    5: ["voice/i00ky01z.wav", "voice/kk60009.wav"],
+    6: ["voice/i00o209z.wav", "voice/kk60098.wav"],
+    7: ["sound/kyljpa.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_DARK_RAHN: dict[int, list[str]] = {
+    0: ["sound/kylgtsa.wav", "voice/kk60090.wav"],
+    1: ["sound/kyljpa.wav", "voice/kk60005.wav"],
+    2: ["voice/i00bo03z.wav", "voice/kk60093.wav"],
+    3: ["sound/kylgtlb.wav", "voice/kk60003.wav"],
+    4: ["sound/kylgtlc.wav", "voice/kk60004.wav"],
+    5: ["voice/i00bo03z.wav", "voice/kk60008.wav"],
+    6: ["voice/i00je03z.wav", "voice/kk60097.wav"],
+    7: ["sound/kyljpd.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_SARISS: dict[int, list[str]] = {
+    0: ["sound/i00sa05z.wav", "voice/mj61003.wav"],
+    1: ["sound/i00sa07z.wav", "voice/mj61092.wav"],
+    2: ["sound/i00sa08z.wav", "voice/mj61089.wav"],
+    3: ["sound/i00sa01z.wav", "voice/mj61005.wav"],
+    4: ["sound/i00sa02z.wav", "voice/mj61086.wav"],
+    5: ["sound/i00sa06z.wav", "voice/mj61085.wav"],
+    6: ["sound/i00sa11z.wav", "voice/mj61084.wav"],
+    7: ["sound/i00sa09z.wav", "voice/mj61091.wav"],
+}
+
+_VOICE_YUN: dict[int, list[str]] = {
+    0: ["sound/i00yu10z.wav", "voice/kk60090.wav"],
+    1: ["sound/i00yu12z.wav", "voice/kk60005.wav"],
+    2: ["voice/i00yu03z.wav", "voice/kk60094.wav"],
+    3: ["sound/i00yu05z.wav", "voice/kk60003.wav"],
+    4: ["sound/i00yu06z.wav", "voice/kk60004.wav"],
+    5: ["sound/i00yu11z.wav", "voice/kk60009.wav"],
+    6: ["sound/i00yu09z.wav", "voice/kk60097.wav"],
+    7: ["sound/i00yu13z.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_JEREC: dict[int, list[str]] = {
+    # Note: deliberately uses kyjerec.snd death `i00je03z.wav` (1.5s), NOT 13.2s `i00je04z.wav`.
+    0: ["sound/kyljpd.wav", "voice/kk60090.wav"],
+    1: ["sound/kylgtsa.wav", "voice/kk60005.wav"],
+    2: ["voice/i00je02z.wav", "voice/kk60093.wav"],
+    3: ["sound/kylgtsb.wav", "voice/kk60003.wav"],
+    4: ["sound/kylgtlc.wav", "voice/kk60004.wav"],
+    5: ["voice/i00je01z.wav", "voice/kk60008.wav"],
+    6: ["voice/i00je03z.wav", "voice/kk60097.wav"],
+    7: ["sound/kylgtlb.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_JAN_ORS: dict[int, list[str]] = {
+    0: ["sound/i00sa09z.wav", "voice/mj61003.wav"],
+    1: ["sound/i00sa08z.wav", "voice/mj61092.wav"],
+    2: ["sound/i00sa07z.wav", "voice/mj61087.wav"],
+    3: ["sound/i00sa03z.wav", "voice/mj61005.wav"],
+    4: ["sound/i00sa04z.wav", "voice/mj61091.wav"],
+    5: ["sound/i00sa06z.wav", "voice/mj61085.wav"],
+    6: ["sound/i00sa11z.wav", "voice/mj61084.wav"],
+    7: ["sound/i00sa05z.wav", "voice/mj61086.wav"],
+}
+
+_VOICE_BOSSK: dict[int, list[str]] = {
+    0: ["sound/bossk-1.wav", "sound/bs50063.wav"],
+    1: ["sound/bossk-1.wav", "sound/bs50056.wav"],
+    2: ["sound/bossk-1.wav", "sound/bs50064.wav"],
+    3: ["sound/bossk-3.wav", "sound/bs50059.wav"],
+    4: ["sound/bossk-3.wav", "sound/bs50060.wav"],
+    5: ["sound/bossk-1.wav", "sound/bs50063.wav"],
+    6: ["sound/bosskdie.wav", "sound/bs50061.wav"],
+    7: ["sound/bossk-3.wav", "sound/bs50062.wav"],
+}
+
+_VOICE_C3PO: dict[int, list[str]] = {
+    0: ["sound/ptcldroidtalk01.wav"],
+    1: ["sound/ptcldroidtalk01.wav"],
+    2: ["sound/ptcldroidtalk01.wav"],
+    3: ["sound/ptcldroidgethit01.wav"],
+    4: ["sound/ptcldroidgethit01.wav"],
+    5: ["sound/ptcldroidtalk01.wav"],
+    6: ["sound/ptcldroiddie01.wav"],
+    7: ["sound/ptcldroidgethit01.wav"],
+}
+
+_VOICE_GREEDO: dict[int, list[str]] = {
+    0: ["sound/i00gr02z.wav", "sound/gr50030.wav"],
+    1: ["sound/i00gr03z.wav", "sound/gr50032.wav"],
+    2: ["sound/i00gr08z.wav", "sound/gr50020.wav"],
+    3: ["sound/i00gr04z.wav", "sound/gr50021.wav"],
+    4: ["sound/i00gr05z.wav", "sound/gr50022.wav"],
+    5: ["sound/i00gr01t.wav", "sound/gr50018.wav"],
+    6: ["sound/i00gr12z.wav", "sound/gr50023.wav"],
+    7: ["sound/i00gr06z.wav", "sound/gr50034.wav"],
+}
+
+_VOICE_IMP_COMMANDO: dict[int, list[str]] = {
+    0: ["voice/i00ic13z.wav", "voice/ic50112.wav"],
+    1: ["voice/i00ic10z.wav", "voice/ic50102.wav"],
+    2: ["voice/i00ic04z.wav", "voice/ic50115.wav"],
+    3: ["voice/i00ic17z.wav", "voice/ic50116.wav"],
+    4: ["voice/i00ic18z.wav", "voice/ic50117.wav"],
+    5: ["voice/i00ic03z.wav", "voice/ic50103.wav"],
+    6: ["voice/i00ic19z.wav", "voice/ic50118.wav"],
+    7: ["voice/i00ic02z.wav", "voice/ic50119.wav"],
+}
+
+_VOICE_IMP_OFFICER: dict[int, list[str]] = {
+    0: ["voice/i00o201z.wav", "voice/io60138.wav"],
+    1: ["voice/i00o205z.wav", "voice/io60137.wav"],
+    2: ["voice/i00o204z.wav", "voice/io50124.wav"],
+    3: ["voice/i00o317z.wav", "voice/ic50116.wav"],
+    4: ["voice/i00o318z.wav", "voice/ic50117.wav"],
+    5: ["voice/i00o204z.wav", "voice/io60142.wav"],
+    6: ["voice/i00o209z.wav", "voice/io50128.wav"],
+    7: ["voice/i00o319z.wav", "voice/ic50119.wav"],
+}
+
+_VOICE_ADMIRAL: dict[int, list[str]] = {
+    0: ["voice/i00o101z.wav", "voice/io60138.wav"],
+    1: ["voice/i00o105z.wav", "voice/io50124.wav"],
+    2: ["voice/i00o104z.wav", "voice/io60137.wav"],
+    3: ["voice/i00ic17z.wav", "voice/ic50116.wav"],
+    4: ["voice/i00ic18z.wav", "voice/ic50117.wav"],
+    5: ["voice/i00o104z.wav", "voice/io60142.wav"],
+    6: ["voice/i00o109z.wav", "voice/io50128.wav"],
+    7: ["voice/i00o101z.wav", "voice/ic50118.wav"],
+}
+
+_VOICE_MP1: dict[int, list[str]] = {
+    0: ["sound/kylgtsa.wav", "voice/kk60090.wav"],
+    1: ["sound/kyljpd.wav", "voice/kk60005.wav"],
+    2: ["voice/i00ic04z.wav", "voice/kk60094.wav"],
+    3: ["sound/kylgtsb.wav", "voice/kk60003.wav"],
+    4: ["sound/kylgtlc.wav", "voice/kk60004.wav"],
+    5: ["voice/i00ic01z.wav", "voice/kk60009.wav"],
+    6: ["voice/i00ic19z.wav", "voice/kk60097.wav"],
+    7: ["sound/kylgtla.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_MP2: dict[int, list[str]] = {
+    0: ["sound/kyljpa.wav", "voice/kk60090.wav"],
+    1: ["sound/kylgtsa.wav", "voice/kk60005.wav"],
+    2: ["voice/i00ic02z.wav", "voice/kk60094.wav"],
+    3: ["sound/kylgtsb.wav", "voice/kk60003.wav"],
+    4: ["sound/kylgtlc.wav", "voice/kk60004.wav"],
+    5: ["voice/i00ic03z.wav", "voice/kk60008.wav"],
+    6: ["voice/i00ic21z.wav", "voice/kk60098.wav"],
+    7: ["sound/kylgtlb.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_MP4: dict[int, list[str]] = {
+    0: ["sound/kyljpd.wav", "voice/kk60090.wav"],
+    1: ["sound/kylgtsa.wav", "voice/kk60005.wav"],
+    2: ["voice/i00o105z.wav", "voice/kk60094.wav"],
+    3: ["sound/kylgtlb.wav", "voice/kk60003.wav"],
+    4: ["sound/kylgtsc.wav", "voice/kk60004.wav"],
+    5: ["voice/i00ic04z.wav", "voice/kk60009.wav"],
+    6: ["voice/i00o109z.wav", "voice/kk60097.wav"],
+    7: ["sound/kylgtlc.wav", "voice/kk60095.wav"],
+}
+
+_VOICE_WEEQUAY: dict[int, list[str]] = {
+    0: ["sound/wq50095.wav"],
+    1: ["sound/wq50079.wav"],
+    2: ["sound/wq50076.wav"],
+    3: ["sound/wq50079.wav"],
+    4: ["sound/wq50095.wav"],
+    5: ["sound/wq50076.wav"],
+    6: ["sound/wq50080.wav"],
+    7: ["sound/wq50084.wav"],
+}
+
+_VOICE_PIRATE_1: dict[int, list[str]] = {
+    0: ["voice/pr64135.wav"],
+    1: ["voice/pr64136.wav"],
+    2: ["voice/pr64130.wav"],
+    3: ["voice/st50173.wav"],
+    4: ["voice/st50174.wav"],
+    5: ["voice/pr64132.wav"],
+    6: ["voice/st50175.wav"],
+    7: ["voice/pr64135.wav"],
+}
+
+_VOICE_PIRATE_2: dict[int, list[str]] = {
+    0: ["voice/pr64136.wav"],
+    1: ["voice/pr64135.wav"],
+    2: ["voice/pr64131.wav"],
+    3: ["voice/st50174.wav"],
+    4: ["voice/st50173.wav"],
+    5: ["voice/pr64131.wav"],
+    6: ["voice/st50176.wav"],
+    7: ["voice/pr64130.wav"],
+}
+
+_VOICE_ABRON: dict[int, list[str]] = {
+    0: ["voice/kk60090.wav"],
+    1: ["voice/pr64136.wav"],
+    2: ["voice/pr64130.wav"],
+    3: ["voice/kk60003.wav"],
+    4: ["voice/kk60004.wav"],
+    5: ["voice/pr64132.wav"],
+    6: ["voice/kk60097.wav"],
+    7: ["voice/kk60005.wav"],
+}
+
+_VOICE_KAEROBANI: dict[int, list[str]] = {
+    0: ["voice/kk60005.wav"],
+    1: ["voice/kk60090.wav"],
+    2: ["voice/pr64131.wav"],
+    3: ["voice/kk60003.wav"],
+    4: ["voice/kk60004.wav"],
+    5: ["voice/pr64131.wav"],
+    6: ["voice/kk60098.wav"],
+    7: ["voice/kk60095.wav"],
+}
+
+_VOICE_SCOUT: dict[int, list[str]] = {
+    0: ["voice/st50168.wav"],
+    1: ["voice/st50159.wav"],
+    2: ["voice/st50165.wav"],
+    3: ["voice/st50173.wav"],
+    4: ["voice/st50174.wav"],
+    5: ["voice/st50156.wav"],
+    6: ["voice/st50175.wav"],
+    7: ["voice/st50177.wav"],
+}
+
+_VOICE_TIE_PILOT: dict[int, list[str]] = {
+    0: ["voice/st50168.wav"],
+    1: ["voice/st50165.wav"],
+    2: ["voice/st50148.wav"],
+    3: ["voice/st50174.wav"],
+    4: ["voice/st50173.wav"],
+    5: ["voice/st50158.wav"],
+    6: ["voice/st50176.wav"],
+    7: ["voice/st50177.wav"],
+}
+
+_VOICE_ATAT_PILOT: dict[int, list[str]] = {
+    0: ["voice/st50168.wav"],
+    1: ["voice/st50157.wav"],
+    2: ["voice/st60123.wav"],
+    3: ["voice/st50173.wav"],
+    4: ["voice/st50174.wav"],
+    5: ["voice/st60132.wav"],
+    6: ["voice/st50175.wav"],
+    7: ["voice/st50178.wav"],
+}
+
+_VOICE_REBEL_1: dict[int, list[str]] = {
+    0: ["voice/kk60090.wav"],
+    1: ["voice/rc61123.wav"],
+    2: ["voice/rc61121.wav"],
+    3: ["voice/rc61124.wav"],
+    4: ["voice/rc61125.wav"],
+    5: ["voice/rc61121.wav"],
+    6: ["voice/rc61126.wav"],
+    7: ["voice/kk60005.wav"],
+}
+
+_VOICE_REBEL_2: dict[int, list[str]] = {
+    0: ["voice/kk60090.wav"],
+    1: ["voice/rc61123.wav"],
+    2: ["voice/rc61122.wav"],
+    3: ["voice/rc61124.wav"],
+    4: ["voice/rc61125.wav"],
+    5: ["voice/rc61122.wav"],
+    6: ["voice/rc61138.wav"],
+    7: ["voice/kk60003.wav"],
+}
+
+_VOICE_REBEL_3: dict[int, list[str]] = {
+    0: ["voice/kk60090.wav"],
+    1: ["voice/rc61123.wav"],
+    2: ["voice/rc61121.wav"],
+    3: ["voice/rc61125.wav"],
+    4: ["voice/rc61124.wav"],
+    5: ["voice/rc61121.wav"],
+    6: ["voice/rc61139.wav"],
+    7: ["voice/kk60004.wav"],
+}
+
+
+ROSTER_SPECS: list[FighterSpec] = [
+    # -----------------------------------------------------------------------
+    # JKDF2 (19 fighters — present in both JKDF2 Res2.gob and MotS JKMRES.GOO)
+    # -----------------------------------------------------------------------
+    FighterSpec(
+        id="kyle_katarn",
+        name="KYLE KATARN",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="ky.3do",
+        template="ls",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DEFAULT,
+        alt_tint_rgb=(195, 220, 255),
+        saber_rgb=(255, 224, 40),
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE | FLAG_IS_JEDI_SABER,
+        snd_primary="ky.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_KYLE_JK,
+    ),
+    FighterSpec(
+        id="jerec",
+        name="JEREC",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyA19.3do",
+        template="dv",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DARK,
+        alt_tint_rgb=(220, 175, 255),
+        saber_rgb=(255, 24, 24),
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE | FLAG_IS_JEDI_SABER,
+        snd_primary="kyJerec.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_JEREC,
+    ),
+    FighterSpec(
+        id="sariss",
+        name="SARISS",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyA9.3do",
+        template="ls",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_COOL,
+        alt_tint_rgb=(255, 195, 220),
+        saber_rgb=(72, 152, 255),
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE | FLAG_IS_JEDI_SABER,
+        snd_primary="kyfemale.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_SARISS,
+    ),
+    FighterSpec(
+        id="yun",
+        name="YUN",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyA18.3do",
+        template="ls",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(185, 240, 225),
+        saber_rgb=(255, 208, 32),
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE | FLAG_IS_JEDI_SABER,
+        snd_primary="kyYun.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_YUN,
+    ),
+    FighterSpec(
+        id="jan_ors",
+        name="JAN ORS",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyA10.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DEFAULT,
+        alt_tint_rgb=(255, 210, 180),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyfemale.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_JAN_ORS,
+    ),
+    FighterSpec(
+        id="bossk",
+        name="BOSSK",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyI14.3do",
+        template="ch",
+        scale_mul=1.07,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(190, 235, 190),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kybossk.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_BOSSK,
+    ),
+    FighterSpec(
+        id="greedo",
+        name="GREEDO",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyA17.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DEFAULT,
+        alt_tint_rgb=(255, 205, 175),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kygreedo.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_GREEDO,
+    ),
+    FighterSpec(
+        id="c3po",
+        name="C-3PO",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyA16.3do",
+        template="al",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(195, 215, 240),  # Silver/TC-14 Costume 2!
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="ky3po.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_C3PO,
+    ),
+    FighterSpec(
+        id="dark_kyle",
+        name="DARK KYLE",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyE6.3do",
+        template="dv",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DARK,
+        alt_tint_rgb=(255, 185, 185),
+        saber_rgb=(255, 80, 16),
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE | FLAG_IS_JEDI_SABER,
+        snd_primary="kyMP2.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_DARK_KYLE,
+    ),
+    FighterSpec(
+        id="dark_rahn",
+        name="DARK RAHN",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyJ1.3do",
+        template="dv",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DARK,
+        alt_tint_rgb=(205, 190, 255),
+        saber_rgb=(176, 64, 255),
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE | FLAG_IS_JEDI_SABER,
+        snd_primary="kyJerec.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_DARK_RAHN,
+    ),
+    FighterSpec(
+        id="trainer_kyle",
+        name="TRAINER KYLE",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyD0.3do",
+        template="ls",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DEFAULT,
+        alt_tint_rgb=(185, 230, 255),
+        saber_rgb=(40, 255, 64),
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE | FLAG_IS_JEDI_SABER,
+        snd_primary="kyMP3.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_TRAINER_KYLE,
+    ),
+    FighterSpec(
+        id="imp_commando",
+        name="IMP COMMANDO",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyA11.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_COOL,
+        alt_tint_rgb=(235, 195, 195),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyMP1.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_IMP_COMMANDO,
+    ),
+    FighterSpec(
+        id="imp_officer",
+        name="IMP OFFICER",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyA12.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_COOL,
+        alt_tint_rgb=(220, 225, 245),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyMP3.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_IMP_OFFICER,
+    ),
+    FighterSpec(
+        id="admiral",
+        name="ADMIRAL",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyG7.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_COOL,
+        alt_tint_rgb=(245, 225, 195),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyMP3.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_ADMIRAL,
+    ),
+    FighterSpec(
+        id="krugon",
+        name="KRUGON",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyB3.3do",
+        template="al",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_COOL,
+        alt_tint_rgb=(255, 200, 185),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyMP4.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_MP4,
+    ),
+    FighterSpec(
+        id="one_eye",
+        name="ONE-EYE",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyC5.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(190, 225, 255),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyMP1.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_MP1,
+    ),
+    FighterSpec(
+        id="veamon",
+        name="VEAMON",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyF2.3do",
+        template="le",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_COOL,
+        alt_tint_rgb=(235, 210, 255),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyMP1.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_MP1,
+    ),
+    FighterSpec(
+        id="santiago",
+        name="SANTIAGO",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyK7.3do",
+        template="al",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(195, 235, 210),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyMP2.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_MP2,
+    ),
+    FighterSpec(
+        id="rugar",
+        name="RUGAR",
+        group="JKDF2",
+        source_game="jkdf2",
+        model_3do="kyL8.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(205, 220, 255),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyMP4.snd",
+        snd_game="jkdf2",
+        voice_clips=_VOICE_MP4,
+    ),
+    # -----------------------------------------------------------------------
+    # MotS-Exclusive (11 fighters — in MotS JKMRES.GOO / JKMSNDLO.GOO)
+    # -----------------------------------------------------------------------
+    FighterSpec(
+        id="scout_trooper",
+        name="SCOUT TROOPER",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kyst.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DEFAULT,
+        alt_tint_rgb=(215, 235, 200),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyst.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_SCOUT,
+    ),
+    FighterSpec(
+        id="tie_pilot",
+        name="TIE PILOT",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kytp.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_COOL,
+        alt_tint_rgb=(240, 195, 195),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyst.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_TIE_PILOT,
+    ),
+    FighterSpec(
+        id="atat_pilot",
+        name="AT-AT PILOT",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kyap.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_COOL,
+        alt_tint_rgb=(205, 225, 245),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="kyst.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_ATAT_PILOT,
+    ),
+    FighterSpec(
+        id="weequay",
+        name="WEEQUAY",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kywq.3do",
+        template="ho",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(205, 230, 255),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="wqstr.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_WEEQUAY,
+    ),
+    FighterSpec(
+        id="rebel_soldier",
+        name="REBEL SOLDIER",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kyrc.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DEFAULT,
+        alt_tint_rgb=(240, 220, 190),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="rc.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_REBEL_1,
+    ),
+    FighterSpec(
+        id="rebel_officer",
+        name="REBEL OFFICER",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kyro.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DEFAULT,
+        alt_tint_rgb=(205, 235, 240),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="rc.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_REBEL_2,
+    ),
+    FighterSpec(
+        id="rebel_commander",
+        name="REBEL COMDR",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kyrm.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_DEFAULT,
+        alt_tint_rgb=(245, 210, 210),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="rc.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_REBEL_3,
+    ),
+    FighterSpec(
+        id="kaerobani",
+        name="KAEROBANI",
+        group="MOTS",
+        source_game="mots",
+        model_3do="KYkb.3do",
+        template="le",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(200, 225, 255),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="ky.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_KAEROBANI,
+    ),
+    FighterSpec(
+        id="abron_mar",
+        name="ABRON MAR",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kyab.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(215, 240, 210),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="ky.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_ABRON,
+    ),
+    FighterSpec(
+        id="pirate_raider_1",
+        name="PIRATE RAIDER",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kyPR.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(195, 215, 250),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="pr.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_PIRATE_1,
+    ),
+    FighterSpec(
+        id="pirate_raider_2",
+        name="PIRATE RAIDER2",
+        group="MOTS",
+        source_game="mots",
+        model_3do="kyp2.3do",
+        template="hs",
+        scale_mul=1.0,
+        ambient_rgb=_AMBIENT_WARM,
+        alt_tint_rgb=(235, 200, 245),
+        saber_rgb=None,
+        flags=FLAG_HAS_MODEL2 | FLAG_HAS_VOICE,
+        snd_primary="prstr.snd",
+        snd_game="mots",
+        voice_clips=_VOICE_PIRATE_2,
+    ),
+]
+
+
+def select_roster(
+    has_jkdf2: bool,
+    has_mots: bool,
+    slugs: list[str] | None = None,
+) -> list[FighterSpec]:
+    """Return the available roster specs for the supplied game install(s).
+
+    - Both JKDF2 & MotS -> all 30 fighters (22 kHz JKDF2 voices for #1..#19, MotS for #20..#30)
+    - MotS only         -> all 30 fighters (MotS JKMRES.GOO contains all 28 JKDF2 3DOs/MATs)
+    - JKDF2 only        -> 19 JKDF2 fighters
+    """
+    if has_mots:
+        available = list(ROSTER_SPECS)
+    elif has_jkdf2:
+        available = [spec for spec in ROSTER_SPECS if spec.source_game == "jkdf2"]
+    else:
+        available = []
+
+    if slugs is None:
+        return available
+
+    wanted = [s.strip().lower() for s in slugs if s.strip()]
+    by_id = {spec.id: spec for spec in available}
+    all_ids = {spec.id for spec in ROSTER_SPECS}
+    selected: list[FighterSpec] = []
+    for slug in wanted:
+        if slug in by_id:
+            selected.append(by_id[slug])
+        elif slug in all_ids:
+            raise ValueError(f"Fighter {slug!r} requires Mysteries of the Sith (--mots)")
+        else:
+            raise ValueError(f"Unknown fighter slug: {slug!r}")
+    return selected
