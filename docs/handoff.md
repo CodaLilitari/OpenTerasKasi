@@ -57,6 +57,7 @@ Three things were wrong, in this and in earlier releases:
 - **F1** from 1× to 8× and round again, on both, and in a fight on Linux, drawn by Mesa's software Vulkan.
 - **Online:** [a Windows against a Linux player](online.md#windows-against-linux), v0.4.1 with itself and with v0.4.0.
 - **Space:** with 485 MB free, setup says that it needs 490, and stops before it copies anything. With 491 it goes through.
+- **The published release,** on both: its files are the ones that were tried. **Check now** in v0.4.0 finds it, installs it and goes on into the game, with the save and the settings kept.
 
 ## Release v0.4.0, for Windows and Linux
 
