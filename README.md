@@ -36,7 +36,7 @@ The native build runs the intro movies, Arcade and two-player Versus, with all 1
 
 Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-29-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
 
-[Screenshots](docs/screenshots/README.md) · [The picture](docs/picture.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
+[Screenshots](docs/screenshots/README.md) · [The picture](docs/picture.md) · [Optional JKDF2 & MotS Roster](docs/roster.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
 
 ## Gameplay screenshots
 
@@ -87,6 +87,10 @@ The keyboard map uses physical key positions on a US keyboard. Open **Controls**
 ### Source launcher options
 
 For `tools/build_play.py --run`, add `--p2` for two local players or `--gamepad-port 2` for keyboard versus one controller. These launchers enable digital left-stick movement by default. Pass `--no-stick-dpad` to use just the D-pad for digital movement. If starting a compiled SDL binary directly, add `--stick-dpad` to enable this translation.
+
+### Optional JKDF2 & MotS fighter roster
+
+If you own **Star Wars Jedi Knight: Dark Forces II** and/or **Mysteries of the Sith**, [`tools/import_jk_roster.py`](tools/import_jk_roster.py) can build an external optional roster pack of up to 30 deduplicated stock multiplayer fighters (Kyle Katarn, Jerec, Sariss, Yun, Jan Ors, Bossk, Greedo, C-3PO, Weequay, Scout Trooper, and more) with custom portraits, spinning 3D holograms, lightsaber colors and swing trails, voices, and 32-bit HD textures. Pass `--roster <dir>` to `tools/build_play.py` (or `--option roster=<dir>` to `build/motk-play`). With no roster set, vanilla retail behavior stays 100% bit-identical. See [the roster guide](docs/roster.md).
 
 ## Build from source
 
@@ -156,7 +160,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 ## Credits
 
 - **Andrei Kiralv**: project lead
-- **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, build/check scripts, screenshots, and documentation
+- **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, optional JKDF2 & MotS fighter roster runtime and converter, build/check scripts, screenshots, and documentation
 - **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration.
 - **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), and [the picture](docs/picture.md): widescreen, steady models and textures in perspective
 

@@ -82,3 +82,13 @@ These four show [what the settings do](../picture.md). The player drew them on 2
 | [endor-console.png](endor-console.png) | 4:3, console sharpness, Steady 3D off | 1900 |
 | [carbon-freeze-widescreen.png](carbon-freeze-widescreen.png) | widescreen, 4×, Steady 3D | 1500 |
 | [floor-steady-3d.png](floor-steady-3d.png) | 4:3, 4×, Steady 3D off and on, part of the picture | 2162 |
+
+### Optional JKDF2 & MotS roster
+
+These three show the [optional JKDF2 & MotS enhanced fighter roster](../roster.md), captured at 1280 × 720 (widescreen, 4×, Steady 3D, with the roster's generated 32-bit HD texture pack) using `build/motk-play` over local US `SLUS-00562` and local JKDF2/MotS game archives.
+
+| Screenshot | Match / Screen |
+| --- | --- |
+| [roster-charselect-jkdf2.png](roster-charselect-jkdf2.png) | Character Select page `JKDF2 1/3 (2/6)` with Kyle Katarn portrait, spinning green hologram, and custom strip icons |
+| [roster-kyle-vs-vader.png](roster-kyle-vs-vader.png) | Kyle Katarn (yellow lightsaber and matching swing trail) vs. Darth Vader |
+| [roster-jerec-vs-sariss.png](roster-jerec-vs-sariss.png) | Jerec (crimson lightsaber) vs. Sariss (blue lightsaber) in the Carbon Freezing Chamber |

@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import build_headless  # noqa: E402
+import gui  # noqa: E402
 import package_windows  # noqa: E402
 
 
@@ -291,6 +292,23 @@ class TestRosterRuntime(unittest.TestCase):
     def test_picture_py_untouched_by_roster_flag(self):
         pic_py = (ROOT / "tools" / "picture.py").read_text(encoding="utf-8")
         self.assertNotIn("roster", pic_py)
+
+    def test_gui_and_docs_roster_wiring(self):
+        cfg = gui.default_config()
+        self.assertEqual(cfg["roster_dir"], "")
+        cmd_off = gui.build_action_command("play", cfg, Path("game.cue"), Path("SLUS_005.62"))
+        self.assertNotIn("--roster", cmd_off)
+        cfg["roster_dir"] = "/tmp/my-roster"
+        cmd_on = gui.build_action_command("play", cfg, Path("game.cue"), Path("SLUS_005.62"))
+        self.assertEqual(cmd_on[cmd_on.index("--roster") + 1], "/tmp/my-roster")
+        self.assertIn('id="roster_dir"', gui.WEB_HTML)
+        # Verify docs/roster.md and the 3 documented screenshots exist and are indexed.
+        roster_doc = (ROOT / "docs" / "roster.md").read_text(encoding="utf-8")
+        shot_readme = (ROOT / "docs" / "screenshots" / "README.md").read_text(encoding="utf-8")
+        for shot in ("roster-charselect-jkdf2.png", "roster-kyle-vs-vader.png", "roster-jerec-vs-sariss.png"):
+            self.assertTrue((ROOT / "docs" / "screenshots" / shot).exists(), f"missing {shot}")
+            self.assertIn(shot, roster_doc)
+            self.assertIn(shot, shot_readme)
 
     def test_c11_parser_validation_pagination_and_owsf_compaction(self):
         cc = build_headless.find_cc()

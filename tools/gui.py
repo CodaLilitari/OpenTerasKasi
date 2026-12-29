@@ -79,6 +79,7 @@ def default_config() -> dict:
         "disc_path": "",
         "work_dir": str(DEFAULT_WORK),
         "sdl_dir": os.environ.get("SDL3_DIR", ""),
+        "roster_dir": "",
         "disable_devices": True,
         "extract_all": False,
         "instant_cd": False,
@@ -453,6 +454,8 @@ def build_action_command(action: str, cfg: dict, disc: Path, exe: Path) -> list[
         if cfg.get("mute"):
             cmd.append("--mute")
         if action == "play":
+            if cfg.get("roster_dir", "").strip():
+                cmd += ["--roster", cfg["roster_dir"].strip()]
             cmd += local_pad_flags(cfg) + build_online_flags(cfg)
             cmd.append("--run")
         return cmd
@@ -719,6 +722,11 @@ WEB_HTML = """<!doctype html>
       <input id="sdl_dir" type="text" placeholder="Windows SDL3-devel path (leave blank on Linux/macOS pkg-config)">
       <button onclick="openBrowser('sdl_dir','dir')">Browse…</button>
     </div>
+    <div class="row">
+      <label class="fld">Roster Pack Folder (optional)</label>
+      <input id="roster_dir" type="text" placeholder="External OTK-ROSTER v1 folder (leave blank for vanilla Teräs Käsi)">
+      <button onclick="openBrowser('roster_dir','dir')">Browse…</button>
+    </div>
     <div class="checks">
       <label><input id="disable_devices" type="checkbox" checked> Disable all 8 hardware device models (native port)</label>
       <label><input id="extract_all" type="checkbox"> Also extract FILE.WFF &amp; MOVIE.STR</label>
@@ -791,6 +799,7 @@ function getCfg() {
     disc_path: document.getElementById('disc_path').value,
     work_dir: document.getElementById('work_dir').value,
     sdl_dir: document.getElementById('sdl_dir').value,
+    roster_dir: document.getElementById('roster_dir').value,
     disable_devices: document.getElementById('disable_devices').checked,
     extract_all: document.getElementById('extract_all').checked,
     instant_cd: document.getElementById('instant_cd').checked,
@@ -820,7 +829,7 @@ async function refreshStatus() {
 }
 async function init() {
   const cfg = await (await fetch('/api/config')).json();
-  for (const k of ['disc_path','work_dir','sdl_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) {
+  for (const k of ['disc_path','work_dir','sdl_dir','roster_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) {
     if (cfg[k] !== undefined) document.getElementById(k).value = cfg[k];
   }
   for (const k of ['disable_devices','extract_all','instant_cd','mute']) document.getElementById(k).checked = !!cfg[k];
@@ -919,7 +928,7 @@ function pickFile(p) {
   document.getElementById(browseTarget).value = p;
   closeBrowser(); refreshStatus();
 }
-for (const id of ['disc_path','work_dir','sdl_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) document.getElementById(id).addEventListener('change', refreshStatus);
+for (const id of ['disc_path','work_dir','sdl_dir','roster_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) document.getElementById(id).addEventListener('change', refreshStatus);
 init();
 </script>
 </body>
@@ -1057,6 +1066,7 @@ def run_tk_gui() -> int:
     disc_var = tk.StringVar(value=cfg["disc_path"])
     work_var = tk.StringVar(value=cfg["work_dir"])
     sdl_var = tk.StringVar(value=cfg["sdl_dir"])
+    roster_var = tk.StringVar(value=cfg["roster_dir"])
     dis_var = tk.BooleanVar(value=bool(cfg["disable_devices"]))
     all_var = tk.BooleanVar(value=bool(cfg["extract_all"]))
     icd_var = tk.BooleanVar(value=bool(cfg["instant_cd"]))
@@ -1082,6 +1092,7 @@ def run_tk_gui() -> int:
             "disc_path": disc_var.get(),
             "work_dir": work_var.get(),
             "sdl_dir": sdl_var.get(),
+            "roster_dir": roster_var.get(),
             "disable_devices": dis_var.get(),
             "extract_all": all_var.get(),
             "instant_cd": icd_var.get(),
@@ -1125,6 +1136,7 @@ def run_tk_gui() -> int:
         ("Disc (.cue/.bin/.iso/.zip):", disc_var, browse_disc_file),
         ("Work / Extract Folder:", work_var, lambda: browse_dir(work_var, "Select external work folder")),
         ("SDL3 Folder (optional):", sdl_var, lambda: browse_dir(sdl_var, "Select unpacked SDL3 folder")),
+        ("Roster Pack Folder (optional):", roster_var, lambda: browse_dir(roster_var, "Select external OTK-ROSTER v1 folder")),
     ]):
         ttk.Label(form, text=label).grid(row=r_idx, column=0, sticky=tk.W, pady=3)
         ttk.Entry(form, textvariable=var, width=68).grid(row=r_idx, column=1, sticky=tk.EW, padx=6, pady=3)
@@ -1132,7 +1144,7 @@ def run_tk_gui() -> int:
     form.columnconfigure(1, weight=1)
 
     opts = ttk.Frame(form)
-    opts.grid(row=3, column=0, columnspan=3, sticky=tk.W, pady=(6, 0))
+    opts.grid(row=4, column=0, columnspan=3, sticky=tk.W, pady=(6, 0))
     ttk.Checkbutton(opts, text="Disable all 8 hardware devices (native port)", variable=dis_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Also extract FILE.WFF & MOVIE.STR", variable=all_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Instant CD loads", variable=icd_var).pack(side=tk.LEFT, padx=(0, 14))
