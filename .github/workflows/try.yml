@@ -19,6 +19,7 @@ jobs:
           repository: CodaLilitari/psyq-recomp
           ref: graphics-check
           path: kit
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -28,12 +29,8 @@ jobs:
           Get-ChildItem "$env:RUNNER_TEMP/dl"
           Expand-Archive "$env:RUNNER_TEMP/dl/SDL3-devel-3.4.2-VC.zip" "$env:RUNNER_TEMP/sdl"
           "SDL3_DIR=$env:RUNNER_TEMP/sdl/SDL3-3.4.2" >> $env:GITHUB_ENV
-      - name: The toolkit's tests
-        run: python -B -m unittest discover -v tests 2>&1 | Select-String -NotMatch "ok$" | Select-Object -Last 60
-        working-directory: kit
-      - name: The check in a window
-        if: always()
-        run: python -B -u try/graphics.py kit "$env:RUNNER_TEMP/try"
+      - name: Since when do tests fail
+        run: python -B -u try/when.py kit ff1edc8 9768e42 25f22e0 graphics-check
       - uses: actions/upload-artifact@v6
         if: always()
         with:
