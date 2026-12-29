@@ -8,7 +8,7 @@ thrown drawn from their models, turning.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, fields
 import math
 import struct
 from types import SimpleNamespace
@@ -284,7 +284,3 @@ def write_arms(shots: dict[str, Shot], pictures: Pictures, sound_number) -> byte
         at.append(at[-1] + len(part))
     return (MAGIC + struct.pack("<10I", VERSION, at[4], len(shots), len(pictures.images), len(pictures.frames), height, *at[:4])
             + rows + images + frames + pixels)
-
-
-def doubled(shot: Shot, **changes) -> Shot:
-    return replace(shot, **changes)

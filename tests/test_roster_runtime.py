@@ -1,10 +1,12 @@
-"""Clean-room unit tests for the OpenTerasKasi optional roster runtime (src/roster.c).
+"""Clean-room unit tests for the OpenTerasKasi optional roster runtime (src/roster*.c).
 
 Exercises:
   - config/slus_00562.json wrapper symbol completeness & packaging invariants
-  - Real C11 compilation of src/roster.c with -Wall -Wextra (no generated recomp headers!)
+  - Real C11 compilation of src/roster*.c with -Wall -Wextra (no generated recomp headers!)
   - OTK-ROSTER v1 roster.tsv parser, pagination math, TIM validation, size bounds,
     and OWSF v1 partial vocal overlay compaction using strictly synthetic data.
+  - moves.bin, arms.bin and sounds.bin of a made-up fighter: what reaches the game's memory, blows that follow one
+    another, the lightsaber's parry, and files that are damaged
 """
 from __future__ import annotations
 
@@ -75,6 +77,42 @@ def write_roster_tsv(pack_dir: Path, rows: list[tuple[str, str, str, str, str, s
     return tsv
 
 
+SOURCES = [str(ROOT / "src" / name) for name in ("roster.c", "roster_moves.c", "roster_shots.c", "roster_sounds.c")]
+
+# What src/roster*.c need of the toolkit besides what each harness has of its own.
+STUBS_C = r"""
+#include <string.h>
+#include "roster.h"
+#include "devices.h"
+
+uint32_t psx_ram_mask = PSX_RAM_SIZE - 1u;
+void psx_memory_set_ram_4mb(int enabled) { psx_ram_mask = enabled ? PSX_RAM_MAX_SIZE - 1u : PSX_RAM_SIZE - 1u; }
+void psx_gpu_set_vram_2mb(int enabled) { (void)enabled; }
+
+static struct { uint32_t address; psx_native native; } natives[64];
+static unsigned native_count;
+void psx_register_native(uint32_t address, psx_native native) {
+    for (unsigned i = 0; i < native_count; i++) if (natives[i].address == address) { natives[i].native = native; return; }
+    natives[native_count].address = address;
+    natives[native_count++].native = native;
+}
+void psx_call(psx_cpu *c, uint32_t target, uint32_t pc) {
+    for (unsigned i = 0; i < native_count; i++) if (natives[i].address == target) { natives[i].native(c, target, pc); return; }
+    psx_func f = psx_find_function(target);
+    if (f) f(c);
+}
+int sounds_played;
+uint32_t last_sound_frames;
+int psx_sound_play(const int16_t *samples, uint32_t frames, unsigned channels, uint32_t rate, int left, int right, int loop) {
+    int32_t sum = 0;
+    for (uint32_t i = 0; i < frames * channels; i++) sum += samples[i];     /* all of them have to be there */
+    (void)rate; (void)left; (void)right; (void)loop;
+    last_sound_frames = frames;
+    return ++sounds_played + (sum == 0x7FFFFFFF);
+}
+void psx_sound_silence(void) {}
+"""
+
 HARNESS_C = r"""
 #include <stdio.h>
 #include <stdlib.h>
@@ -107,10 +145,10 @@ psx_func psx_find_function(uint32_t address) {
     return NULL;
 }
 void psx_guest_read(uint32_t address, void *out, uint32_t size) {
-    memcpy(out, psx_ram + (address & (PSX_RAM_SIZE - 1u)), size);
+    memcpy(out, psx_ram + (address & psx_ram_mask), size);
 }
 void psx_guest_write(uint32_t address, const void *data, uint32_t size) {
-    memcpy(psx_ram + (address & (PSX_RAM_SIZE - 1u)), data, size);
+    memcpy(psx_ram + (address & psx_ram_mask), data, size);
 }
 void psx_gpu_finish_list(void) {}
 void psx_gpu_gp0(uint32_t word) { (void)word; }
@@ -153,8 +191,8 @@ psx_func psx_find_function(uint32_t address) {
     if (address == 0x80055C58u) return stub_init_slots;
     return NULL;
 }
-void psx_guest_read(uint32_t address, void *out, uint32_t size) { memcpy(out, psx_ram + (address & (PSX_RAM_SIZE - 1u)), size); }
-void psx_guest_write(uint32_t address, const void *data, uint32_t size) { memcpy(psx_ram + (address & (PSX_RAM_SIZE - 1u)), data, size); }
+void psx_guest_read(uint32_t address, void *out, uint32_t size) { memcpy(out, psx_ram + (address & psx_ram_mask), size); }
+void psx_guest_write(uint32_t address, const void *data, uint32_t size) { memcpy(psx_ram + (address & psx_ram_mask), data, size); }
 static uint16_t g_vram_row480[512];
 static uint16_t g_vram_row511[512];
 static int g_gp0_state = 0;
@@ -461,12 +499,14 @@ class TestRosterRuntime(unittest.TestCase):
             h_src = tmp / "harness.c"
             h_bin = tmp / "harness"
             h_src.write_text(HARNESS_C, encoding="utf-8")
+            stubs = tmp / "stubs.c"
+            stubs.write_text(STUBS_C, encoding="utf-8")
 
-            # Compile src/roster.c strictly with -Wall -Wextra -Werror!
+            # Compile src/roster*.c strictly with -Wall -Wextra -Werror!
             cmd = [
                 cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
                 "-I", str(kit_rt), "-I", str(ROOT / "src"),
-                str(ROOT / "src" / "roster.c"), str(h_src), "-o", str(h_bin),
+                *SOURCES, str(h_src), str(stubs), "-o", str(h_bin), "-lm",
             ]
             res = subprocess.run(cmd, capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f"C11 compile failed:\n{res.stderr}")
@@ -543,7 +583,7 @@ class TestRosterRuntime(unittest.TestCase):
             res = subprocess.run([
                 cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", *ubsan_flags,
                 "-I", str(kit_rt), "-I", str(ROOT / "src"),
-                str(ROOT / "src" / "roster.c"), str(v_src), "-o", str(v_bin),
+                *SOURCES, str(v_src), str(stubs), "-o", str(v_bin), "-lm",
             ], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f"voice harness compile failed:\n{res.stderr}")
 

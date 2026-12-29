@@ -276,16 +276,16 @@ HIERARCHY NODES 18
 
 
 class TestManifest(unittest.TestCase):
-    def test_30_fighters_and_zero_tk_overlaps(self) -> None:
-        self.assertEqual(len(ROSTER_SPECS), 30)
+    def test_34_fighters_and_zero_tk_overlaps(self) -> None:
+        self.assertEqual(len(ROSTER_SPECS), 34)
         jk = [s for s in ROSTER_SPECS if s.source_game == "jkdf2"]
         mots = [s for s in ROSTER_SPECS if s.source_game == "mots"]
-        self.assertEqual(len(jk), 19)
+        self.assertEqual(len(jk), 23)
         self.assertEqual(len(mots), 11)
 
         # Unique IDs, unique 3DOs, display names <= 14 chars, valid templates (no `th`).
         ids = {s.id for s in ROSTER_SPECS}
-        self.assertEqual(len(ids), 30)
+        self.assertEqual(len(ids), 34)
         valid_templates = {"hs", "al", "ch", "ho", "ls", "bf", "le", "dv"}
         forbidden_3dos = {
             "kyluke.3do", "kydarth.3do", "kymj.3do", "kydm.3do",
@@ -312,9 +312,9 @@ class TestManifest(unittest.TestCase):
         self.assertAlmostEqual(bossk.scale_mul, 1.07)
 
     def test_select_roster_modes(self) -> None:
-        self.assertEqual(len(select_roster(True, False)), 19)
+        self.assertEqual(len(select_roster(True, False)), 23)
         self.assertEqual(len(select_roster(False, True)), 30)
-        self.assertEqual(len(select_roster(True, True)), 30)
+        self.assertEqual(len(select_roster(True, True)), 34)
         self.assertEqual(len(select_roster(False, False)), 0)
         sub = select_roster(True, True, ["kyle_katarn", "scout_trooper"])
         self.assertEqual([s.id for s in sub], ["kyle_katarn", "scout_trooper"])

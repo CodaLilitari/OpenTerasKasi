@@ -651,16 +651,6 @@ def leap(movement: Movement, first: int, last: int, height: float) -> Movement:
     return movement
 
 
-def step(movement: Movement, *points: tuple[int, int]) -> Movement:
-    """Move the hips ahead: (frame, units) pairs, smooth in between, nothing before the first and after the last."""
-    for (a, x), (b, y) in zip(points, points[1:]):
-        for i in range(a, b):
-            t = (i - a) / (b - a)
-            side, ahead, up = movement[i].root
-            movement[i].root = (side, ahead + round(x + (y - x) * t * t * (3 - 2 * t)), up)
-    return movement
-
-
 def resample(movement: Movement, count: int) -> Movement:
     """The same movement in another number of frames; marks are left out."""
     if count < 2:

@@ -1,0 +1,183 @@
+"""Shots, their pictures, the sounds and the list of moves, with textures and recordings made up here."""
+from __future__ import annotations
+
+import io
+import struct
+import unittest
+import wave
+
+import numpy as np
+
+import made_up_fighter  # noqa: F401  (puts the importer on the path)
+
+from jk_roster.arms import _ORDER, PAGE, SHEET, WAYS, Pictures, Shot, bolt_picture, glow_picture, spark_picture, write_arms
+from jk_roster.fighters import STYLES
+from jk_roster.manifest import ROSTER_SPECS, select_roster
+from jk_roster.movelist import as_page, as_text, spelled
+from jk_roster.sabers import SABERS
+from jk_roster.sounds import OWN, Sounds
+from jk_roster.styles import Built
+from jk_roster.weapons import CHARGE, FLASH, THERMAL, WEAPONS
+
+
+def texture(width: int, height: int, cels: int = 1) -> bytes:
+    """A .mat with 8 bit pictures, each filled with its number."""
+    out = struct.pack("<4siIii", b"MAT ", 0x32, 2, cels, cels) + struct.pack("<14I", 0, 8, *[0] * 12)
+    out += struct.pack("<10i", 8, 10, *[0] * 8) * cels
+    for i in range(cels):
+        out += struct.pack("<6i", width, height, 0, 0, 0, 1) + bytes([i + 1]) * (width * height)
+    return out
+
+
+def recording(seconds: float, rate: int = 11025, loud: float = 0.2) -> bytes:
+    t = np.arange(round(seconds * rate)) / rate
+    out = io.BytesIO()
+    with wave.open(out, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes((np.cos(2 * np.pi * 440 * t) * loud * 32767).astype("<i2").tobytes())
+    return out.getvalue()
+
+
+class Archives:
+    """What the importer asks the games' archives for."""
+
+    cmp_rgb = bytes((i, 255 - i, 128)[c] for i in range(256) for c in range(3))
+
+    def __init__(self, mats: dict[str, bytes] | None = None, wavs: dict[str, bytes] | None = None) -> None:
+        self.mats, self.wavs = mats or {}, wavs or {}
+
+    def read_mat(self, name: str, prefer: str = "") -> bytes:
+        return self.mats[name]
+
+    def read_wav(self, name: str, prefer: str = "") -> bytes | None:
+        return self.wavs.get(name)
+
+
+class TestPictures(unittest.TestCase):
+    def test_light_is_bright_in_the_middle_and_gone_at_the_edge(self) -> None:
+        glow = glow_picture(64)
+        self.assertGreater(glow[32, 32, 0], 230)
+        self.assertEqual(int(glow[0].max(axis=0)[0]), 0)
+        bolt = bolt_picture((255, 80, 20), (200, 30, 10))
+        self.assertGreater(int(bolt[8, 40, 0]), int(bolt[0, 40, 0]))
+        frames = spark_picture(np.random.default_rng(1).integers(0, 255, (32, 32, 4), np.uint8), (70, 100, 255))
+        self.assertEqual(len(frames), 4)
+        for frame in frames:
+            self.assertGreater(int(frame[8, :, 2].min()), 150)
+            self.assertLess(int(frame[0].max(axis=0)[:3].max()), 12)
+
+    def test_pictures_are_packed_side_by_side(self) -> None:
+        names = {f"m{i}.mat": texture(48 + 8 * (i % 3), 40, 4) for i in range(8)}
+        pictures = Pictures(Archives(names))
+        for i in range(8):
+            self.assertEqual(pictures.get(f"m{i}+" if i % 2 else f"m{i}"), i + 1)
+        self.assertEqual(pictures.get("m3+"), 4)                    # there already
+        self.assertEqual(pictures.get("no/m2"), 9)                  # another name, so another place
+        self.assertEqual(pictures.get(""), -1)
+        with self.assertRaises(KeyError):
+            pictures.get("no")
+        taken = np.zeros((4, PAGE, PAGE), bool)
+        for page, first, count, _, _, _ in pictures.images:
+            for x, y, w, h in pictures.frames[first:first + count]:
+                self.assertFalse(taken[page, y:y + h, x:x + w].any())
+                self.assertLessEqual(max(x + w, y + h), PAGE)
+                taken[page, y:y + h, x:x + w] = True
+        with self.assertRaises(ValueError):
+            for i in range(300):
+                pictures._add(f"x{i}", [np.zeros((128, 128, 4), np.uint8)], 1, 0)
+
+    def test_arms_file(self) -> None:
+        pictures = Pictures(Archives({"boom.mat": texture(32, 32, 3)}))
+        shots = {"fire": Shot(image="boom", fire="bang", poor="", damage=7),
+                 "second": Shot("lob", burst="boom+", power=0x30, poor="fire", flags=4)}
+        data = write_arms(shots, pictures, {"bang": 2, "": -1}.__getitem__)
+        magic, version, size, count, images, frames, rows, *at = struct.unpack_from("<4s10I", data)
+        self.assertEqual((magic, version, size, count), (b"OARM", 1, len(data), 2))
+        self.assertEqual((images, frames), (3, 1 + 3 + 3))
+        self.assertEqual(at[3] + rows * SHEET * 2, size)
+        first, second = (dict(zip(_ORDER, struct.unpack_from(f"<{len(_ORDER)}i", data, at[0] + 4 * len(_ORDER) * i))) for i in range(2))
+        self.assertEqual((first["damage"], first["fire"], first["hit"], first["poor"], first["image"]), (7, 2, -1, 0, 1))
+        self.assertEqual((second["way"], second["poor"], second["flags"], second["image"]), (WAYS["lob"], 1, 4, -1))
+
+    def test_every_weapon_has_what_its_shots_name(self) -> None:
+        for weapon in WEAPONS.values():
+            self.assertEqual(set(weapon.shots), {"fire", "second"}, weapon.id)
+            self.assertTrue(weapon.second and weapon.name, weapon.id)
+            self.assertIn(weapon.instead, ("", *WEAPONS), weapon.id)
+        for shot in [s for w in WEAPONS.values() for s in w.shots.values()] + [THERMAL, FLASH, CHARGE]:
+            self.assertIn(shot.way, WAYS)
+            self.assertIn(shot.poor, ("", "fire"))
+            self.assertTrue(0 <= shot.power <= 256 and 1 <= shot.count <= 16 and shot.life > 0)
+            self.assertTrue(-128 <= shot.damage <= 127 and -128 <= shot.blast_damage <= 127)
+
+
+class TestSounds(unittest.TestCase):
+    def setUp(self) -> None:
+        self.sounds = Sounds(Archives(wavs={f"{n}.wav": recording(0.1 * (i + 1)) for i, n in enumerate("abcd")}), "jkdf2")
+
+    def test_numbers(self) -> None:
+        self.assertEqual([self.sounds.number(n) for n in ("a", "none", "b|c", "none/d", "a", "")], [0, -1, 1, 2, 0, -1])
+
+    def test_file(self) -> None:
+        self.assertTrue(self.sounds.instead(8, ["a", "none", "b"], turns=True))
+        self.assertFalse(self.sounds.instead(9, ["none"]))
+        self.assertTrue(self.sounds.instead(8, ["c", "d"]))         # takes the place of the first two
+        self.sounds.number("d:90")
+        data = self.sounds.write()
+        magic, version, size, count = struct.unpack_from("<4s3I", data)
+        self.assertEqual((magic, version, size, count), (b"OSND", 1, len(data), 2))
+        rows = [struct.unpack_from("<6I", data, 16 + 24 * i) for i in range(count)]
+        self.assertEqual([(r[0], r[1], r[3], r[5]) for r in rows], [(8, 11025, 128, 1), (OWN, 11025, 90, 1)])
+        self.assertEqual(rows[1][4] + rows[1][2] * 2, size)
+        samples = np.frombuffer(data, "<i2", rows[0][2], rows[0][4])
+        self.assertAlmostEqual(int(np.abs(samples).max()) / 32767, 0.89, places=2)
+
+
+class TestMoveList(unittest.TestCase):
+    def test_keys_are_spelled_as_signs(self) -> None:
+        for keys, signs in (("VX>D", "↓ ↘ → △"), (">+D", "→+△"), ("D+C", "△+□"), ("D D D", "△ △ △"),
+                            ("without the rifle: D, C", "without the rifle: △, □"), ("~BC D CB or ~>D+C D", "○□ △ □○ or →△+□ △")):
+            self.assertEqual(spelled(keys), signs)
+
+    def test_both_forms(self) -> None:
+        kyle = next(s for s in ROSTER_SPECS if s.id == "kyle_katarn")
+        bossk = next(s for s in ROSTER_SPECS if s.id == "bossk")
+        entries = [(kyle, Built(b"", b"", b"", [("VX>D", "Force push", True)], "Quick cuts."), ""),
+                   (bossk, Built(b"", b"", b"", [("D", "Concussion rifle", False)], "Claws."), "concussion")]
+        text, page = as_text(entries), as_page(entries)
+        for words in ("KYLE KATARN", "lightsaber, green", "↓ ↘ → △", "Force push ⚡", "Luke Skywalker"):
+            self.assertIn(words, text)
+        self.assertIn("## Bossk", page)
+        self.assertIn("| △ | Concussion rifle |", page)
+
+    def test_the_page_in_the_docs_has_everyone(self) -> None:
+        page = (made_up_fighter.ROOT / "docs" / "roster-moves.md").read_text(encoding="utf-8")
+        for spec in ROSTER_SPECS:
+            self.assertIn(f"## {spec.name.lower()}", page.lower())
+
+
+class TestRoster(unittest.TestCase):
+    def test_everyone_has_a_set_of_his_own(self) -> None:
+        self.assertEqual({s.id for s in ROSTER_SPECS}, set(STYLES))
+        self.assertEqual(len(set(STYLES.values())), len(STYLES))
+        for name, make in STYLES.items():
+            self.assertTrue((make.__doc__ or "").strip(), name)
+
+    def test_what_they_carry_is_there(self) -> None:
+        for spec in ROSTER_SPECS:
+            self.assertIn(spec.weapon, ("", *WEAPONS), spec.id)
+            self.assertIn(spec.saber, ("", *SABERS), spec.id)
+            self.assertFalse(spec.weapon and spec.saber, spec.id)
+
+    def test_the_bosses_need_jedi_knight(self) -> None:
+        bosses = {"boc", "gorc", "pic", "maw"}
+        self.assertEqual({s.id for s in ROSTER_SPECS if s.own_body}, bosses)
+        self.assertFalse(bosses & {s.id for s in select_roster(False, True)})
+        with self.assertRaisesRegex(ValueError, "--jkdf2"):
+            select_roster(False, True, ["boc"])
+
+
+if __name__ == "__main__":
+    unittest.main()

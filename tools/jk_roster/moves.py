@@ -25,9 +25,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 import struct
-from typing import Callable, Iterable
+from typing import Callable
 
-from .anim import LIBRARY_OFFSET, STAY, Frame, Library, Movement, movement_pose, turn_matrix
+from .anim import LIBRARY_OFFSET, Library, Movement
 
 PLR_BASE = 0x8011C800
 MOVE_SIZE, COMMAND_SIZE, STEP_SIZE = 76, 60, 12
@@ -441,26 +441,3 @@ class MoveSet:
         head = struct.pack("<4sII4I2I", b"OMOV", 2, size + len(out), *header, near, far) + bytes(table)
         assert len(head) == size
         return head + bytes(out)
-
-
-# ---- measuring -----------------------------------------------------------------------------------
-def joint_places(movement: Movement, bones: dict[int, tuple[int, int, int]], frame: int) -> dict[int, tuple[float, float, float]]:
-    """Where the joints are in one frame; `bones` has each joint's place on its parent, 0 the pelvis's own."""
-    from .anim import TK_PARENT, _apply
-
-    pose = movement_pose(movement[frame], 1.0)
-    out: dict[int, tuple[float, float, float]] = {}
-    for joint, parent in TK_PARENT.items():
-        if parent < 0:
-            out[joint] = tuple(bones[0][i] + pose.pelvis[i] for i in range(3))  # type: ignore[assignment]
-        else:
-            moved = _apply(pose.world[parent], bones[joint])  # type: ignore[arg-type]
-            out[joint] = tuple(out[parent][i] + moved[i] for i in range(3))  # type: ignore[assignment]
-    return out
-
-
-__all__ = ["Command", "Fighter", "MoveSet", "Step", "TABLES", "Frame", "STAY", "turn_matrix", "joint_places"]
-
-
-def moves_named(fighter: Fighter, names: Iterable[str]) -> list[int]:
-    return [fighter.find(name) for name in names]
