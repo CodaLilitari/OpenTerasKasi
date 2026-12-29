@@ -48,6 +48,7 @@ class Act:
     cuts: list[tuple[int, int]]     # when a blow strikes
     now: int | None                 # when a weapon fires
     halves: list[int]               # where an animation with several blows can be taken apart
+    own: bool = True                # the one that was asked for, not what the other game has instead
 
 
 @dataclass
@@ -105,11 +106,11 @@ class Style:
 
     # -- Jedi Knight's animations -------------------------------------------------------------------
     def read(self, names: str, pace: float = 1.0, start: float = 0.0, end: float | None = None, legs: str = "") -> Act:
-        """A .key on this skeleton, its feet on the ground; `a|b` takes the first that the archives have.
+        """A .key on this skeleton, its feet on the ground; `a|b` takes the first that the archives have, whole if not a.
 
         `legs` takes the hips and legs from a move of the game's, for the bosses whose animations have none.
         """
-        for name in names.split("|"):
+        for choice, name in enumerate(names.split("|")):
             try:
                 key = anim.parse_key(self.assets.read_key(name, self.spec.snd_game))
                 break
@@ -117,6 +118,8 @@ class Style:
                 continue
         else:
             raise KeyError(f"{self.spec.id}: no animation {names}")
+        if choice:
+            start, end = 0.0, None
         last = key.frames - 1 if end is None else end
         frames = self.body.ground(anim.key_movement(key, UNITS, 30.0 / pace, start, last, self.m.library.joints,
                                                     barrel=self.barrel))
@@ -140,7 +143,7 @@ class Style:
                 halves.append(at(frame))
             elif kind == 3 and now is None:
                 now = at(frame)
-        return Act(frames, cuts, now, halves)
+        return Act(frames, cuts, now, halves, choice == 0)
 
     def _place(self, slot: int | str | None, name: str, movement: anim.Movement, like: str, shot: str,
                values: dict[str, int]) -> int:
@@ -170,6 +173,8 @@ class Style:
         """
         act = self.read(names, pace, start, end, legs)
         movement, cuts = act.frames, act.cuts
+        if not act.own:
+            hit = None
         if part is not None and len(cuts) > 1:
             first = 0 if part == 0 else act.halves[part - 1]
             last = len(movement) - 1 if part >= len(cuts) - 1 else act.halves[part]

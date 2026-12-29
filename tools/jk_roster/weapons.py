@@ -264,7 +264,7 @@ _THROWN = dict(way="lob", joint=HAND, origin=0, speed=0xD0, lift=0xB0, gravity=0
 # What several of them carry besides: thrown and laid charges.
 THERMAL = Shot(life=54, damage=6, level=2, push=8, heavy=1, blast=0x600, blast_damage=32, image="turn:det0", width=0x50, burst="detx",
                burst_size=0x800, glow=ORANGE, fire="thermalthrow01", hit="expl_06", fly="thermclick01", **_THROWN)
-FLASH = Shot(life=48, damage=2, level=2, push=2, blast=0x900, blast_damage=6, blast_reaction=58, image="turn:fls0", width=0x50,
+FLASH = Shot(life=48, damage=2, level=2, push=2, blast=0x900, blast_damage=6, blast_reaction=58, image="turn:fls0/turn:det0", width=0x50,
              burst="glow", burst_size=0x1200, glow=WHITE, fire="thermalthrow01", hit="cpelletexplo/expl_06",
              fly="thermclick01", **_THROWN)
 CHARGE = Shot("mine", 0x60, 240, 4, joint=HAND, origin=0, gravity=0x18, radius=0x380, level=2, push=8, heavy=1, blast=0x700,

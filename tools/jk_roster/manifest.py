@@ -117,14 +117,14 @@ _VOICE_GORC: dict[int, list[str]] = {
     7: ["sound/gorctalk02.wav", "sound/gorcgethit01.wav"],
 }
 _VOICE_PIC: dict[int, list[str]] = {
-    0: ["voice/i00pi01z.wav", "voice/i00pi11z.wav"],
-    1: ["voice/i00pi04z.wav", "voice/i00pi01z.wav"],
-    2: ["voice/i00pi12z.wav", "voice/i00pi09z.wav"],
-    3: ["voice/i00pi03z.wav", "voice/i00pi10z.wav"],
-    4: ["voice/i00pi10z.wav", "voice/i00pi03z.wav"],
-    5: ["voice/i00pi05z.wav", "voice/i00pi06z.wav"],
-    6: ["voice/i00pi06z.wav", "voice/i00pi05z.wav"],
-    7: ["voice/i00pi11z.wav", "voice/i00pi01z.wav"],
+    0: ["sound/i00pi01z.wav", "sound/i00pi11z.wav"],
+    1: ["sound/i00pi04z.wav", "sound/i00pi01z.wav"],
+    2: ["sound/i00pi12z.wav", "sound/i00pi09z.wav"],
+    3: ["sound/i00pi03z.wav", "sound/i00pi10z.wav"],
+    4: ["sound/i00pi10z.wav", "sound/i00pi03z.wav"],
+    5: ["sound/i00pi05z.wav", "sound/i00pi06z.wav"],
+    6: ["sound/i00pi06z.wav", "sound/i00pi05z.wav"],
+    7: ["sound/i00pi11z.wav", "sound/i00pi01z.wav"],
 }
 _VOICE_MAW: dict[int, list[str]] = {
     0: ["sound/mawcrd.wav", "sound/mawcra.wav"],
@@ -982,12 +982,13 @@ def select_roster(
 ) -> list[FighterSpec]:
     """Return the available roster specs for the supplied game install(s).
 
-    - Both JKDF2 & MotS -> all 30 fighters (22 kHz JKDF2 voices for #1..#19, MotS for #20..#30)
-    - MotS only         -> all 30 fighters (MotS JKMRES.GOO contains all 28 JKDF2 3DOs/MATs)
-    - JKDF2 only        -> 19 JKDF2 fighters
+    - Both JKDF2 & MotS -> all 34 fighters (22 kHz JKDF2 voices for its own, MotS for the others)
+    - MotS only         -> 30 fighters: JKMRES.GOO has the skins of JKDF2's multiplayer, but not the four bosses
+                           who only fight in its campaign
+    - JKDF2 only        -> 23 JKDF2 fighters
     """
     if has_mots:
-        available = list(ROSTER_SPECS)
+        available = [spec for spec in ROSTER_SPECS if has_jkdf2 or not spec.own_body]
     elif has_jkdf2:
         available = [spec for spec in ROSTER_SPECS if spec.source_game == "jkdf2"]
     else:
@@ -1004,7 +1005,8 @@ def select_roster(
         if slug in by_id:
             selected.append(by_id[slug])
         elif slug in all_ids:
-            raise ValueError(f"Fighter {slug!r} requires Mysteries of the Sith (--mots)")
+            game = "Mysteries of the Sith (--mots)" if not has_mots else "Jedi Knight: Dark Forces II (--jkdf2)"
+            raise ValueError(f"Fighter {slug!r} requires {game}")
         else:
             raise ValueError(f"Unknown fighter slug: {slug!r}")
     return selected

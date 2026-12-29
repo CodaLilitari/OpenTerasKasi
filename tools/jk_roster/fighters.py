@@ -20,7 +20,7 @@ BLUE, PALE, WHITE, RED, FIRE = (light(80, 110, 255), light(150, 190, 255), light
 # ---- the Force -----------------------------------------------------------------------------------------------
 LIGHTNING = Shot("arc", life=24, damage=4, level=2, push=4, radius=0x1100, every=6, blast_damage=12, blast_reaction=49, power=0x58,
                  joint=HAND, origin=OTHER_HAND, image="spark:ligt3", width=0x48, burst="glow", burst_size=0x240, glow=BLUE,
-                 glow_size=0x160, fire="forcelitning02/forcelightnin01", hit="forcelitning03", empty="forcesee01",
+                 glow_size=0x160, fire="forcelitning02/forcelightnin01", hit="forcelitning03/forcelitning02", empty="forcesee01",
                  flags=BOTH_HANDS | NO_FLASH)
 DESTRUCTION = Shot(speed=0x1C0, life=48, damage=8, level=2, push=12, heavy=1, blast=0x700, blast_damage=34, power=0x60, joint=HAND,
                    origin=0, image="forcedstruct+", width=0x110, trail="glow", trail_size=0x1C0, trail_life=8, burst="destruct8+",
@@ -376,7 +376,7 @@ def greedo(s: Style) -> None:
 
 def officer(s: Style) -> None:
     """By the book: aims with both hands, strikes with the pistol's grip, and has the ground mined."""
-    gunman(s, "iostand", "iofire", aim=6, smack="iosmack|icsmack", damage=24, reaction=45, joints=RIGHT_HAND)
+    gunman(s, "iostand", "iofire", aim=6, smack="iosmack|icsmack|kysabrb1", damage=24, reaction=45, joints=RIGHT_HAND)
     s.take(r_gutpunch="al:power_punch_low", r_spin_kick="dv:r_front_kick", ax_kick="dv:r_knee", r_uppercut="ch:chew_r_uppercut",
            r_spin_kick_high="ch:r_kick_to_mid", jump_l_uppercut="dv:l_hammer_punch", two_fist_uppercut="ch:chew_l_push")
     s.chain("hs")
@@ -385,7 +385,7 @@ def officer(s: Style) -> None:
 
 def admiral(s: Style) -> None:
     """Slow and heavy-handed: hammer blows, a stiff knee, and two shots where others fire one."""
-    gunman(s, "iostand", "iofire", aim=9, slow=12, smack="iosmack|icsmack", damage=30, reaction=45, joints=RIGHT_HAND, pace=0.85)
+    gunman(s, "iostand", "iofire", aim=9, slow=12, smack="iosmack|icsmack|kysabrb1", damage=30, reaction=45, joints=RIGHT_HAND, pace=0.85)
     s.shot("fire", replace(s.weapon.shots["fire"], damage=9, count=2, every=6))
     s.shot("second", replace(s.weapon.shots["fire"], damage=9, count=4, every=5, fan=30, power=0x30, poor="fire"))
     s.tell("D", "Officer's pistol, two shots each time")
