@@ -1,0 +1,67 @@
+# The picture
+
+*Masters of Teräs Käsi* drew for a television of 1997: 4:3, 512 × 240 pixels, every corner of a model rounded to a whole pixel, and textures without perspective. The player can draw the same game wider, sharper and steadier. **None of it changes the game.** Its rules, its timing, its random numbers and your saves are the same with every setting.
+
+| On a console | Widescreen, 4×, Steady 3D |
+| :---: | :---: |
+| ![A fight in the Endor arena as a console shows it](screenshots/endor-console.png) | ![The same moment in widescreen: more of the forest and the whole walker](screenshots/endor-widescreen.png) |
+
+## The settings
+
+Open **Picture** in the launcher. Your choice is kept for the next time.
+
+| Setting | What it does | At first |
+| --- | --- | --- |
+| **Original 4:3** or **Widescreen 16:9** | Widescreen shows more of the arena at both sides. Fighters, life bars, text and menus keep their shape. | 4:3 |
+| **Sharpness** | Times the console's resolution: **Console**, 2×, 4× or 8×. **Console** also has the console's colors and dither pattern. | 4× |
+| **Steady 3D** | Fighters, arenas and shadows no longer tremble or bend. | on |
+| **Smooth textures** | Blends the pixels of textures instead of showing them as squares. | off |
+| **Full screen** | Starts without a window. | off |
+
+During play, **F1** changes the sharpness, **F2** the textures, **F3** the shape, **F4** the console's colors and **F11** full screen. F3 also offers two views without use for this game: the 4:3 picture stretched to 16:9, and one with square pixels.
+
+**Online**, both players need the same shape, and F3 is locked. If the shapes differ, the one who joins is told so before the match begins. Everything else is up to each player.
+
+**Movies** stay as they are on the disc: 512 × 128 pixels in a cinema shape. They get as wide as the window, with bars above and below.
+
+Without a graphics driver (Vulkan or Direct3D 12) the player still starts. It then draws in software, at the console's resolution and in 4:3, whatever is chosen. That picture is [the console's, pixel for pixel](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured), as far as it could be measured.
+
+On the command line of the launcher and of [`tools/build_play.py`](../tools/build_play.py), the same settings are `--widescreen`, `--res-scale 1|2|4|8`, `--plain-3d`, `--smooth-textures` and `--fullscreen` ([picture.py](../tools/picture.py)).
+
+## Steady 3D
+
+![The grating of the carbon freezing chamber: wavy without Steady 3D, straight with it](screenshots/floor-steady-3d.png)
+
+The PlayStation's geometry engine works out where a corner lies, then cuts the fraction of a pixel off. A slow movement becomes a tremble, because each corner jumps on its own. And the GPU knows nothing of distance, so a texture on a floor that leads away from you gets waves.
+
+[picture.c](../src/picture.c) watches the game's routines that draw models, shadows and effects, and notes for each corner the place and the distance the engine had before it cut. When the drawing list goes to the graphics card, each triangle is found again by the address of its drawing command and by its cut corners. It then gets the exact ones. Nothing is written back.
+
+The game's own answer stays in every doubtful case: a corner too close to the viewer for the engine to divide, or a drawing command that has been used for something else since.
+
+## Widescreen
+
+The view gets a third wider, and the height stays. [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp) does that in the projection, so the arenas really go on at the sides. The rest is this game's own:
+
+- **Flat pictures** (life bars, names, text, portraits, menus) are drawn without the projection, so they would come out a third too wide. They are narrowed around the middle. A picture that goes from edge to edge, such as a fade or a flash, stays that wide.
+- **The panorama** behind an arena is a ring of 64 by 16 tiles, 1,024 pixels around. The game draws only the columns that 4:3 shows. All of them are in memory, so the next ones follow at both sides.
+- **Hits, trails and smoke** are flat pictures with a place in the arena. They are told apart from the flat ones by the routine that draws them, and stay where they belong.
+- **Between two screens** the game copies its picture and whirls it away on a grid, or shows it darkened behind the pause menu. The copy has half the columns and 4:3. The renderer keeps a sharp picture of its own at that moment, and the grid goes on at the sides.
+- **The stars** of the menus fly out of a box that ends just outside 4:3. They keep the console's view, stretched to the width.
+
+## How it was checked
+
+On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driver:
+
+- **The game stays the same.** 4,000 frames of the title, the menus and an Arcade fight, compared every ten frames with the software renderer. In 4:3, at 4× and with Steady 3D on or off, all of the game's memory, all of video memory and the clock are identical at 400 of 400 points. In widescreen the clock is identical too, and the game's memory differs only in its drawing commands, in the lists that string them together, and at times in one word where it measures how long the drawing took.
+- **Every triangle is taken for what it is.** The same frames in 4:3 and in widescreen, triangle by triangle: through the menus into an Arcade fight, in a Practice fight, on the save screen and in all nine arenas with nine opponents. No flat picture was taken for a part of the arena, and none of the arena for a flat picture.
+- **Exact corners.** In three arenas, 99.96 to 100 % of the triangles of fighters, arena and shadows get their exact corners. The rest reach beyond the range of the engine's coordinates.
+- **Online,** two players with different settings but the same shape agree at 59 of 59 points, in 4:3 and in widescreen. Different shapes are refused.
+- **By eye:** every entry of the main menu, all nine arenas, the movies, the change between two screens, the pause menu, a lost match and its continue screen; and F3 pressed in a fight, in the middle of a change of screens and in the pause menu.
+
+**Not checked:** a real graphics card. The packages' player drew a small program of our own through Direct3D 12 on Windows, not this game.
+
+## For developers
+
+The addresses of the twelve routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/presentation.md).
+
+Texture packs work too. The player takes `--dump-textures DIR` and `--texture-pack DIR` ([how](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#4-what-exists)), and F6 switches a pack on and off. The launcher has no field for one yet, and nobody has made one for this game.

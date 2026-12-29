@@ -2,7 +2,7 @@
 
 ## With the launcher
 
-1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs. One can run Windows and the other Linux. v0.3.0 and v0.3.1 refuse to play each other.
+1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs, and the same screen on the **Picture** page: both 4:3 or both widescreen. One can run Windows and the other Linux. v0.3.0 and v0.3.1 refuse to play each other.
 2. Choose **Online…**. For a direct match, choose **Direct host** on one PC and **Direct join** on the other. For a relay match, choose **Relay host** and **Relay join** with the same relay address and room code.
 3. Choose **Use connection**, then **Play**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
 
@@ -77,29 +77,29 @@ python3 -B tools/build_play.py \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
-- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/90fa3841c9a35a9e31217f1f7034e8a5f2b3d90b/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
+- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
 - Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
-- Both peers must agree on expanded widescreen projection. F3 is locked online. Window scale and mute can differ.
+- Both peers must agree on expanded widescreen projection. If they do not, the guest reads “the host runs a different build, or only one of you plays in widescreen”, and no match begins. F3 is locked online. The rest of [the picture](picture.md), window scale and mute can differ.
 - While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).
 
 ## Checking a match
 
 [check_online.py](../tools/check_online.py) requires at least 30 frames. Each peer must reach its budget and produce the complete sequence of 30-frame fingerprints. The host must verify every checkpoint. Both final frames must be complete and identical. Relay runs also require forwarded packets and a clean worker shutdown.
 
-## End-to-end verification (21 December 2026)
+## End-to-end verification (29 December 2026)
 
 Two independent `motk-headless` processes over `127.0.0.1` UDP, with `--disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers`, simulated latency (`PSX_NET_LAG=25:5`) and `--input-delay 4`, play 1,780 frames of 2-player Versus, **Han Solo** on port 1 against **Boba Fett** on port 2:
 
 | Metric | Direct P2P UDP | NAT-Friendly UDP Relay (`tools/lobby_server.py`) |
 | --- | --- | --- |
 | Frames played | 1,780 | 1,780 |
-| Round trip measured by host / guest | 78 / 77 ms | 77 / 81 ms |
-| Relay packets forwarded | none (direct) | 3,673 |
+| Round trip measured by host / guest | 77 / 81 ms | 67 / 68 ms |
+| Relay packets forwarded | none (direct) | 3,769 |
 | 30-frame state fingerprints matched | **59 / 59** | **59 / 59** |
 | Desyncs | **0** | **0** |
-| Final frame, both peers | `fd7f6824c482cb51...` | `fd7f6824c482cb51...` |
+| Final frame, both peers | `22def29ce96b1c85...` | `22def29ce96b1c85...` |
 
-The v0.3.0 verification of 19 December ended on `4a519c4f677ff0cc...`. The game has moved to a newer toolkit since, whose native calls take different time.
+The same match ended on `fd7f6824c482cb51...` with v0.3.1. Nothing in it has changed since but the picture, which the software renderer now draws [as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
 
 ![Han Solo vs. Boba Fett Online Versus](screenshots/online-versus.png)
 

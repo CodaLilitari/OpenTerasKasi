@@ -34,7 +34,8 @@ Setup took under half a minute on a PC with two processor cores. The installed g
 ## Picture, sound and gamepads
 
 - The launcher and the player run in X11 and Wayland sessions.
-- The player draws with your graphics card, through Vulkan. Without a Vulkan driver it draws in software, at the PlayStation's own resolution.
+- The player draws with your graphics card, through Vulkan. Without a Vulkan driver it draws in software, at the PlayStation's own resolution and in 4:3.
+- **Picture** has widescreen, sharpness and more, new after v0.3.1 ([what each setting does](picture.md)).
 - Sound goes to PipeWire, PulseAudio or ALSA, whichever your system has.
 - [Keys, gamepads and player modes](../README.md#keyboard-and-gamepads) and [online play](windows-launcher.md#online-play) are as on Windows. The two systems can play each other, with the same release on both PCs.
 
@@ -78,7 +79,7 @@ For the optional [local MCP tools](windows-launcher.md#local-mcp-control), this 
 
 ## Building the package
 
-GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/90fa3841c9a35a9e31217f1f7034e8a5f2b3d90b/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:
+GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:
 
 ```sh
 python3 -B psyq-recomp/tools/get_build_tools.py linux ../downloads
@@ -86,4 +87,4 @@ bash psyq-recomp/tools/linux/build_sdl3.sh ../downloads/SDL3-3.4.22.tar.gz ../sd
 python3 -B tools/package_linux.py --downloads ../downloads --sdl ../sdl3 --out ../OpenTerasKasi-linux
 ```
 
-What is in it and why, for both systems: [Packages for Windows and Linux](https://github.com/CodaLilitari/psyq-recomp/blob/90fa3841c9a35a9e31217f1f7034e8a5f2b3d90b/docs/packaging.md).
+What is in it and why, for both systems: [Packages for Windows and Linux](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/packaging.md).

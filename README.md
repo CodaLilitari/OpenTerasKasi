@@ -32,11 +32,19 @@ The native build runs the intro movies, Arcade and two-player Versus, with all 1
 
 **Still on v0.3.0? Please update.** There, Han Solo's and Arden Lyn's running drop kick stops the game, the save, load and format screens do not show their prompts, and movies run on into the next ones, down to every fighter's ending, until you press **Start**. v0.3.1 fixes all three, and [updating](docs/windows-launcher.md#coming-from-v030) keeps your disc copy and saves.
 
-Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-21-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
+**New since v0.3.1, and not in a release yet:** [the picture](docs/picture.md). Widescreen shows more of each arena and keeps menus and life bars in shape. At up to 8 times the console's resolution, fighters no longer tremble and floor lines are straight. The launcher has a page for all of it. The character select shows its holograms whole; so far half of each was missing. Movies are no longer stretched.
 
-[Screenshots](docs/screenshots/README.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
+Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-29-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
+
+[Screenshots](docs/screenshots/README.md) · [The picture](docs/picture.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
 
 ## Gameplay screenshots
+
+| Carbon Freezing Chamber, Widescreen at 4× | Endor, Widescreen at 4× |
+| :---: | :---: |
+| [![Han Solo vs. Thok in widescreen](docs/screenshots/carbon-freeze-widescreen.png)](docs/picture.md) | [![Han Solo vs. Hoar in widescreen](docs/screenshots/endor-widescreen.png)](docs/picture.md) |
+
+[What the settings do](docs/picture.md). The pictures below are the console's own.
 
 The [launcher gallery](docs/screenshots/README.md#launcher) shows the interface. See [capture details](docs/screenshots/README.md#gameplay-and-movie-captures) for the original frames.
 
@@ -74,7 +82,7 @@ For a local match, P1 chooses **VS MODE** from the main menu.
 
 The keyboard map uses physical key positions on a US keyboard. Open **Controls** and choose **WASD**, or use `--kb-layout wasd`. P1 can move with WASD or arrows. E or Space, F, V and C are Cross, Circle, Square and Triangle. Left Ctrl and R are L1 and R1. Q and Left Shift are L2 and R2. Z and X are the stick clicks. Tab or Right Shift selects, and Enter starts. P2 keeps the same keys in both layouts.
 
-**F11** toggles fullscreen and **Escape** exits.
+**F11** toggles fullscreen and **Escape** exits. **F1** to **F4** change [the picture](docs/picture.md#the-settings).
 
 ### Source launcher options
 
@@ -100,7 +108,7 @@ The setup tool keeps separate extraction folders for different ZIP backups under
 
 ## Goals
 
-Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all eight hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), HD texture packs, higher rendering resolution, widescreen, custom button rebinding, save states, and shorter loads.
+Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all eight hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), higher resolution and widescreen ([in place](docs/picture.md)), HD texture packs, custom button rebinding, save states, and shorter loads.
 
 ## What is known today
 
@@ -150,7 +158,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, build/check scripts, screenshots, and documentation
 - **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration.
-- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, and the [Linux package](docs/linux-launcher.md)
+- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), and [the picture](docs/picture.md): widescreen, steady models and textures in perspective
 
 ## License
 

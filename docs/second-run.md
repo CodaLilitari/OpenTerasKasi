@@ -2,7 +2,7 @@
 
 *17 December 2026 — `psyq-recomp` `c2c28c5`.*
 
-> The [table of pinned runs](#pinned-deterministic-runs-toolscheck_runspy) is kept current. The rest describes the work of 17 December. Since then the interrupt controller and the timers are off as well, which makes eight device models, and the glue has changed ([handoff](handoff.md#pick-up-here-22-december-2026)).
+> The [table of pinned runs](#pinned-deterministic-runs-toolscheck_runspy) is kept current. The rest describes the work of 17 December. Since then the interrupt controller and the timers are off as well, which makes eight device models, and the glue has changed ([handoff](handoff.md#pick-up-here-29-december-2026)).
 
 ## Fighter code overlays
 
@@ -30,7 +30,7 @@ Multi-track CUE parsing (`runtime/cdda.h`, `runtime/cdrom.c`, `runtime/libcd_dir
 
 ## Pinned deterministic runs (`tools/check_runs.py`)
 
-All eight pinned runs in [data/runs-us.json](../data/runs-us.json) pass with **`--disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers`** and visually verified frames. The references were recorded again on 21 December, on a newer toolkit whose native calls take different time, so Arcade draws another opponent:
+All eight pinned runs in [data/runs-us.json](../data/runs-us.json) pass with **`--disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers`** and visually verified frames. The references were recorded again on 21 December, on a newer toolkit whose native calls take different time, so Arcade draws another opponent. On 29 December seven of the pictures were recorded once more, now [drawn as a console draws them](picture.md):
 
 | Case | Frames | What is verified |
 | --- | ---: | --- |

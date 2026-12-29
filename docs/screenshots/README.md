@@ -52,16 +52,27 @@ for state in setup ready; do ./OpenTerasKasi --preview "linux-$state.png" --prev
 
 The older images below retain their original build information. The [v0.3.1 checks](../handoff.md#release-v031-for-windows-and-linux) cover the current release.
 
-Every gameplay and movie screenshot in this directory was captured directly from our native, device-free `OpenTerasKasi` build running over Andrei's US `SLUS-00562` disc, via `tools/check_runs.py` against [data/runs-us.json](../../data/runs-us.json) and `tools/check_online.py` for the 2-player online Versus match, then scaled to PlayStation 4:3 CRT display aspect (`640×480`, and `640×256` for the letterboxed 24-bit `512×128` FMV). Those marked **21** or **22 December** come from the current toolkit with all eight device models off. The others are from 17 December (`psyq-recomp` `6e0c9f5`, six models off).
+Every gameplay and movie screenshot in this directory was captured directly from our native, device-free `OpenTerasKasi` build running over Andrei's US `SLUS-00562` disc, via `tools/check_runs.py` against [data/runs-us.json](../../data/runs-us.json) and `tools/check_online.py` for the 2-player online Versus match, then scaled to PlayStation 4:3 CRT display aspect (`640×480`, and `640×256` for the letterboxed 24-bit `512×128` FMV). Those marked **22** or **29 December** have all eight device models off. The others are from 17 December (`psyq-recomp` `6e0c9f5`, six models off). Since 29 December the software renderer draws [every pixel as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
 
 | Screenshot | Pinned case | Native VRAM | Display | How it was captured |
 | --- | --- | --- | --- | --- |
 | [fmv-lucasarts.png](fmv-lucasarts.png) | `fmv-220` | 512×128 (24-bit MDEC) | 640×256 | `python -B tools/check_runs.py --case fmv-220` (frame 220, direct `libpress` + `libcd_direct` + XA audio) |
 | [intro-crawl.png](intro-crawl.png) | none | 512×128 (24-bit MDEC) | 640×256 | `python -B tools/build_headless.py … --run --frames 2400` with no input, 22 December. v0.3.0 stands still at "STAR WARS" here. |
-| [title-screen.png](title-screen.png) | `title-550` | 512×240 | 640×480 | `python -B tools/check_runs.py --case title-550` (frame 550, after intro FMVs via `runs/arcade-fight.txt`), 21 December |
-| [character-select.png](character-select.png) | `charselect-850` | 512×240 | 640×480 | `python -B tools/check_runs.py --case charselect-850` (frame 850, Han Solo portrait, 3D hologram, roster strip, Red Book CD-DA music), 21 December |
+| [title-screen.png](title-screen.png) | `title-550` | 512×240 | 640×480 | `python -B tools/check_runs.py --case title-550` (frame 550, after intro FMVs via `runs/arcade-fight.txt`), 29 December |
+| [character-select.png](character-select.png) | `charselect-850` | 512×240 | 640×480 | `python -B tools/check_runs.py --case charselect-850` (frame 850, Han Solo portrait, 3D hologram, roster strip, Red Book CD-DA music), 29 December |
 | [arcade-fight-bespin.png](arcade-fight-bespin.png) | `fight-2200` of 17 December | 512×240 | 640×480 | `python -B tools/check_runs.py --case fight-2200` (frame 2200, Han Solo vs. Chewbacca on Bespin, fighter overlays + SPU SFX + Red Book CD-DA). The game drew this opponent then. The case now meets Boba Fett. |
-| [arcade-fight-boba-fett.png](arcade-fight-boba-fett.png) | `fight-2200` | 512×240 | 640×480 | `python -B tools/check_runs.py --case fight-2200` (frame 2200, Han Solo vs. Boba Fett), 21 December |
-| [practice-drop-kick.png](practice-drop-kick.png) | `practice-dropkick-2162` | 512×240 | 640×480 | `python -B tools/check_runs.py --case practice-dropkick-2162` (frame 2162, Han Solo's running drop kick lands), 21 December |
-| [save-prompt.png](save-prompt.png) | `save-prompts-1200` | 512×240 | 640×480 | `python -B tools/check_runs.py --case save-prompts-1200` (frame 1200, the save screen asks for START), 21 December |
-| [online-versus.png](online-versus.png) | `online` (1780f) | 512×240 | 640×480 | `python -B tools/check_online.py` (frame 1780, 2-process online UDP/Relay Versus: Han Solo P1 vs. Boba Fett P2, 59/59 bit-identical fingerprints, 0 desyncs), 21 December |
+| [arcade-fight-boba-fett.png](arcade-fight-boba-fett.png) | `fight-2200` | 512×240 | 640×480 | `python -B tools/check_runs.py --case fight-2200` (frame 2200, Han Solo vs. Boba Fett), 29 December |
+| [practice-drop-kick.png](practice-drop-kick.png) | `practice-dropkick-2162` | 512×240 | 640×480 | `python -B tools/check_runs.py --case practice-dropkick-2162` (frame 2162, Han Solo's running drop kick lands), 29 December |
+| [save-prompt.png](save-prompt.png) | `save-prompts-1200` | 512×240 | 640×480 | `python -B tools/check_runs.py --case save-prompts-1200` (frame 1200, the save screen asks for START), 29 December |
+| [online-versus.png](online-versus.png) | `online` (1780f) | 512×240 | 640×480 | `python -B tools/check_online.py` (frame 1780, 2-process online UDP/Relay Versus: Han Solo P1 vs. Boba Fett P2, 59/59 bit-identical fingerprints, 0 desyncs), 29 December |
+
+### The picture's settings
+
+These four show [what the settings do](../picture.md). The player drew them on 29 December, with [runs/arcade-fight.txt](../../runs/arcade-fight.txt) as input and Mesa's software Vulkan driver, as a window of 1280 × 720 or 960 × 720 shows them. They were scaled down here. The game draws arena and opponent from its timer; a private build chose them.
+
+| Screenshot | Settings | Frame |
+| --- | --- | --- |
+| [endor-widescreen.png](endor-widescreen.png) | widescreen, 4×, Steady 3D | 1900 |
+| [endor-console.png](endor-console.png) | 4:3, console sharpness, Steady 3D off | 1900 |
+| [carbon-freeze-widescreen.png](carbon-freeze-widescreen.png) | widescreen, 4×, Steady 3D | 1500 |
+| [floor-steady-3d.png](floor-steady-3d.png) | 4:3, 4×, Steady 3D off and on, part of the picture | 2162 |

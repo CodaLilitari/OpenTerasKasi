@@ -1,6 +1,41 @@
 # Handoff, December 2026
 
-## Pick up here (22 December 2026)
+## Pick up here (29 December 2026)
+
+Red moved the game to the current toolkit and gave it the picture it can have on today's screens. It is not in a release yet. **v0.4.0 would be the release with it.**
+
+### New since v0.3.1
+
+- **[The picture](picture.md).** Widescreen that shows more of each arena and keeps menus, life bars and text in shape; 2, 4 or 8 times the console's resolution; models that do not tremble; textures in perspective. [picture.c](../src/picture.c) does it, with twelve wrappers in the [config](../config/slus_00562.json) and nothing written to the game's memory.
+- **A Picture page in both launchers,** and the same options for [setup_game.py](../launcher/setup_game.py) and [build_play.py](../tools/build_play.py) through [tools/picture.py](../tools/picture.py). At first it is 4:3, 4× and **Steady 3D**.
+- **The holograms are whole.** In the character select, the left half of each was missing in v0.3.1. They are made of triangles one pixel high, and the toolkit decided in the middle of a pixel whether it is covered. A console does it at the corner. The toolkit's drawing rules now come from [a console's video memory](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
+- **Movies keep their cinema shape.** v0.3.1 stretched them to nearly twice their height with a graphics driver.
+- **The window** is called "OpenTerasKasi" and opens as large as suits the screen, no longer at 960 × 720.
+- **Online,** both players need the same screen shape. The rest of the picture is up to each. v0.3.1 and this version refuse to play each other, tried in both directions.
+
+### On the current toolkit
+
+- **The pin is [`4cbb9b8`](https://github.com/CodaLilitari/psyq-recomp/tree/4cbb9b848a59299eb776fc6a8a1f11a95748a86f).** It is on the toolkit's branch `presentation-packets` until that is merged into its `main`. It needs `audio_pack.c` among the runtime sources, here for [build_headless.py](../tools/build_headless.py).
+- **Seven of the eight references were recorded again,** after looking at each. Only their pictures changed. Cycles, sound and all other counters are v0.3.1's, to the last digit.
+- **Look at a new toolkit's pictures before recording them.** `python -B tools/check_runs.py` leaves each frame in `build/check-runs/`.
+
+### Checked
+
+- [What was checked about the picture](picture.md#how-it-was-checked), and that the game stays the same with it.
+- **Recorded runs:** all eight, on Linux with gcc. **Online:** [direct and through the relay](online.md#end-to-end-verification-29-december-2026), 59 of 59.
+- **Without a graphics driver** the player starts in a window, says so and draws in software.
+- **A Linux package,** built on Ubuntu 24.04 for this test only: setup from the disc, all eight recorded runs on the installed player, and the way through the launcher by mouse, from the **Picture** page to the running game.
+- **Not checked:** the Windows package and the Windows launcher outside Mono; the new shaders in Direct3D 12, which are compiled but have not run; a real graphics card. The [Packages workflow](../.github/workflows/packages.yml) does the first two on GitHub as soon as this is on `main` or a release branch.
+
+### Next, in order
+
+1. **Release v0.4.0** ([steps](releasing.md)).
+2. **Real hardware.** Graphics cards, physical controllers, and a match between two PCs over the internet.
+3. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
+4. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
+5. **PAL and Japanese discs**, if anyone wants them.
+
+## v0.3.1 (22 December 2026)
 
 Red reviewed v0.3.0 by playing it, fixed what stopped or went wrong, moved the game to the current toolkit and made a Linux package. **v0.3.1 is the release with all of it,** and the first that [GitHub builds](releasing.md).
 
@@ -12,7 +47,7 @@ Red reviewed v0.3.0 by playing it, fixed what stopped or went wrong, moved the g
 4. **A skipped movie left its last sound sample behind** as a constant offset: the old `fight-2200` recording sits at level 3785 between movie and music, the new one is silent there.
 5. **One datagram could stop the relay server.** A packet from source port 0 raised an error in [lobby_server.py](../tools/lobby_server.py). It is now ignored ([test](../tests/test_check_online.py)).
 
-### On the current toolkit
+### On the toolkit of 22 December
 
 - **The pin is [`90fa384`](https://github.com/CodaLilitari/psyq-recomp/tree/90fa3841c9a35a9e31217f1f7034e8a5f2b3d90b).** Its recompiler also translates functions that nothing in the program refers to, in case a data file names one ([why](https://github.com/CodaLilitari/psyq-recomp/blob/90fa3841c9a35a9e31217f1f7034e8a5f2b3d90b/docs/handoff.md#functions-the-recompiler-missed)). That adds 177 functions, 1,534 in all. Searching the disc's data files for their addresses found only chance matches in packed data, so this guards against a stop and fixes none we know of. The recorded runs came out the same, cycle for cycle. It also stops finding deleted memory card files, which the BIOS leaves out.
 - **All eight device models are off.** The interrupt controller and the timers followed the other six. [libetc_glue.c](../src/libetc_glue.c) names libetc's eleven functions and the new [libapi_glue.c](../src/libapi_glue.c) the five root counter functions. 73 library functions are native now.
@@ -21,23 +56,16 @@ Red reviewed v0.3.0 by playing it, fixed what stopped or went wrong, moved the g
 - **The references were recorded again**, after looking at each frame. Native calls take different time, so the title and character select are caught a moment earlier or later, and Arcade's opponent, which the game draws from the timer, is now Boba Fett.
 - **A release packages every file in `src/`.** The list used to be typed by hand and would have missed `libapi_glue.c` ([test](../tests/test_packages.py)).
 
-### Checked
+### Checked on 22 December
 
 - **Recorded runs:** `python -B tools/check_runs.py`, all eight, on Linux with gcc.
 - **Both packages,** as GitHub built them: [Release v0.3.1](#release-v031-for-windows-and-linux).
-- **Online:** [direct and through the relay](online.md#end-to-end-verification-21-december-2026), 59 of 59 state comparisons each, no desyncs. A Windows and a Linux player [agree just as well](online.md#windows-against-linux).
+- **Online:** direct and through the relay, 59 of 59 state comparisons each, no desyncs. A Windows and a Linux player [agree just as well](online.md#windows-against-linux).
 - **Library calls:** compared with the originals, the movie functions also with 5,000 made-up movies ([probes/](../probes/README.md)).
 - **Played by script, no stops:** every entry of the main menu; a save, a load and a cold start with the saved options; eight random VS fights; every sequence in the command lists of the eight starting fighters, bare-handed and armed, and of Darth Vader, Mara Jade, Jodo Kast, the Stormtrooper and Slave Leia (the game keeps those five locked, so they were chosen by writing the choice into memory, in a private build).
 - **Played to the end:** Arcade with Han Solo, through the ending and the credits back to the title; Survival, won and lost; Team Battle with one and with two players; all nine ending movies; and twelve minutes with no button pressed. The opponents were kept at one hit left, again in a private build. Winning Arcade said "Stormtrooper released" and winning Survival "Jodo Kast released", so fighters unlock by playing.
 - **Rendering:** at 1x the player window's renderer draws all eight recorded scenes like the software renderer, within 0.7 of 255 levels on average. At 4x they are the same scenes with finer edges. This was a Vulkan driver without a graphics card.
 - **Not checked:** the game on a real Windows PC; graphics cards, sound output and controllers on either system; two PCs over the internet; unlocking Darth Vader, Mara Jade and Slave Leia by playing.
-
-### Next, in order
-
-1. **Real hardware.** Physical controllers, and a match between two PCs over the internet.
-2. **The goals.** Widescreen, higher resolution and texture packs come from the toolkit's renderer and need tuning for this game. An inspector for `FILE.WFF` (`0x8008F188`) would help with textures.
-3. **PAL and Japanese discs**, if anyone wants them.
-4. **The next toolkit version** opens the player's window as large as suits the screen, instead of 960 × 720. When moving the pin, give the player `--title OpenTerasKasi` in `player_command` of [setup_game.py](../launcher/setup_game.py), or its window is still called "psyq-recomp play".
 
 ## Release v0.3.1, for Windows and Linux
 
