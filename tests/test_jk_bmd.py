@@ -21,6 +21,7 @@ from jk_roster.bmd import (  # noqa: E402
     BODY_TREE_CHILDREN,
     build_fighter_bmds,
     build_saber_clut,
+    fit_skeleton,
     pack_bmd_normal,
     pack_vert_triplet,
     quantize_mat_to_4bpp,
@@ -145,6 +146,18 @@ def _make_synthetic_rig(template: str = "ls") -> TemplateRig:
     )
 
 
+# Where a made-up fighter has its joints: metres, feet at 0, facing +z.
+_JOINTS: dict[int, tuple[float, float, float]] = {
+    0x1000: (0.0, 1.0, 0.0),
+    0x1001: (-0.09, 0.99, 0.0), 0x1002: (-0.11, 0.53, 0.01), 0x1003: (-0.11, 0.07, 0.04),
+    0x1004: (0.09, 0.99, 0.0), 0x1005: (0.11, 0.53, 0.01), 0x1006: (0.11, 0.07, 0.04),
+    0x1008: (0.0, 1.12, 0.0),
+    0x1009: (0.0, 1.55, -0.05), 0x100A: (0.0, 1.61, -0.04),
+    0x100B: (-0.2, 1.48, -0.05), 0x100C: (-0.55, 1.48, -0.05), 0x100D: (-0.83, 1.48, -0.05),
+    0x100E: (0.2, 1.48, -0.05), 0x100F: (0.55, 1.48, -0.05), 0x1010: (0.83, 1.48, -0.05),
+}
+
+
 def _make_box_part(
     bone_id: int,
     mat_name: str,
@@ -183,8 +196,8 @@ def _make_box_part(
         verts=verts,
         normals=norms,
         tris=tris,
-        jk_joint_world_m=(0.0, 1.0, 0.0),
-        jk_child_joint_world_m=(0.0, 1.0 - hy, 0.0),
+        jk_joint_world_m=_JOINTS[bone_id],
+        jk_child_joint_world_m=(_JOINTS[bone_id][0], _JOINTS[bone_id][1] - hy, _JOINTS[bone_id][2]),
     )
 
 
@@ -450,7 +463,7 @@ class TestJkBmd(unittest.TestCase):
             verts = [(-0.04, -0.0722, -0.05), (0.04, -0.0722, 0.12), (0.0, 0.0496, 0.0)]
             norms = [(0.0, -1.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)]
             tris = [TriFace((0, 1, 2), ((0.0, 0.0), (1.0, 0.0), (0.5, 1.0)), "body.mat", False)]
-            parts[foot_id] = MeshPart(foot_id & 0xFF, "k_foot", foot_id, verts, norms, tris, (0.0, 0.0722, 0.0), None)
+            parts[foot_id] = MeshPart(foot_id & 0xFF, "k_foot", foot_id, verts, norms, tris, _JOINTS[foot_id], None)
 
         model = LoadedJkModel("jerec_test", "kyA19.3do", parts, materials, 1.86, 1.022)
         spec = FighterSpec(
@@ -497,6 +510,82 @@ class TestJkBmd(unittest.TestCase):
         ys = [v[1] for v in foot_nd.verts]
         self.assertGreater(max(ys), 50)
         self.assertAlmostEqual(rig.bone_world[0x1003][1] + min(ys), 0, delta=2)
+
+    def _fighter(self, rig: TemplateRig) -> tuple[LoadedJkModel, FighterSpec, dict[int, ParsedBmdNode]]:
+        """A made-up fighter built on a template, and the nodes of its model file."""
+        materials = {"body.mat": _make_gradient_mat("body.mat", 32, 32, n_colors=16)}
+        parts = {bid: _make_box_part(bid, "body.mat") for bid in BODY_BONE_IDS if bid != 0x1007}
+        model = LoadedJkModel("joints", "ky.3do", parts, materials, 1.85, 1.0)
+        spec = FighterSpec("joints", "JOINTS", "JKDF2", "jkdf2", "ky.3do", "ls", 1.0, (20, 20, 20), (80, 80, 180), None, 0,
+                           "ky.snd", "jkdf2", {})
+        nodes: dict[int, ParsedBmdNode] = {}
+
+        def collect(nd: ParsedBmdNode) -> None:
+            nodes.setdefault(nd.id, nd)
+            for ch in nd.children:
+                collect(ch)
+
+        collect(parse_bmd_bytes(build_fighter_bmds(model, spec, rig).model_bmd)[4])
+        return model, spec, nodes
+
+    def test_head_and_neck_hang_on_the_fighters_own_joints(self) -> None:
+        # Heads floated off their necks when they hung on the template's joints instead.
+        rig = _make_synthetic_rig()
+        nodes = self._fighter(rig)[2]
+        self.assertEqual(nodes[0x100A].pos, (0, round(0.06 * 1720), round(0.01 * 1720)))
+        self.assertEqual({v[1] for v in nodes[0x100A].verts}, {0, round(-0.15 * 1720)})      # not stretched
+        self.assertEqual({v[1] for v in nodes[0x1009].verts}, {0, round(-0.15 * 1720)})
+        # The neck is as far above and behind the shoulders as it was modelled.
+        arms = nodes[0x100B].pos
+        self.assertAlmostEqual(nodes[0x1009].pos[1] - arms[1], 0.07 * 1720, delta=1)
+        self.assertAlmostEqual(nodes[0x1009].pos[2] - arms[2], 0.0, delta=1)
+
+        # Where the template has its neck and head changes nothing.
+        other = _make_synthetic_rig()
+        other.bone_pos[0x1009], other.bone_pos[0x100A] = (0, 800, -73), (-10, 13, 67)
+        for bid, moved in self._fighter(other)[2].items():
+            self.assertEqual((moved.pos, moved.verts), (nodes[bid].pos, nodes[bid].verts), hex(bid))
+
+    def test_limbs_keep_the_templates_joints(self) -> None:
+        # The animations were made for these lengths; only how far apart hips and shoulders are is the fighter's own.
+        rig = _make_synthetic_rig()
+        nodes = self._fighter(rig)[2]
+        for bid in (0x1000, 0x1002, 0x1003, 0x1005, 0x1006, 0x1007, 0x1008, 0x100C, 0x100D, 0x100F, 0x1010):
+            self.assertEqual(nodes[bid].pos, rig.bone_pos[bid], hex(bid))
+        for bid, x in ((0x1001, -0.09), (0x1004, 0.09), (0x100B, -0.2), (0x100E, 0.2)):
+            self.assertEqual(nodes[bid].pos, (round(x * 1720), *rig.bone_pos[bid][1:]), hex(bid))
+
+    def test_the_trunk_stays_in_one_piece(self) -> None:
+        rig = _make_synthetic_rig()
+        model, _, nodes = self._fighter(rig)
+        fitted = fit_skeleton(model, rig, 1720.0)
+
+        def of_jk(bid: int) -> tuple[float, float, float]:
+            return fitted.trunk_point(*((_JOINTS[bid][i] - _JOINTS[0x1000][i]) * 1720.0 for i in range(3)))
+
+        def of_tk(bid: int) -> list[int]:
+            return [rig.bone_world[bid][i] - rig.bone_world[0x1000][i] for i in range(3)]
+
+        for bid in (0x1001, 0x1004, 0x100B, 0x100E):                 # hips and shoulders land on the template's
+            for got, want in zip(of_jk(bid)[1:], of_tk(bid)[1:]):
+                self.assertAlmostEqual(got, want, delta=0.01)
+        chest = of_tk(0x1008)                                         # and the neck's joint where the chest was brought
+        for got, want in zip(of_jk(0x1009), (nodes[0x1009].pos[i] + chest[i] for i in range(3))):
+            self.assertAlmostEqual(got, want, delta=0.51)
+        last = fitted.trunk_point(0.0, -600.0, 0.0)                   # no step and no fold anywhere on the way up
+        for y in range(-599, 1400):
+            here = fitted.trunk_point(0.0, float(y), 0.0)
+            self.assertTrue(0.5 < here[1] - last[1] < 2.0, y)
+            self.assertLess(abs(here[2] - last[2]), 0.5, y)
+            last = here
+
+    def test_a_model_without_a_trunk_is_refused(self) -> None:
+        rig = _make_synthetic_rig()
+        model = self._fighter(rig)[0]
+        for bid in (0x100B, 0x100E):
+            model.parts[bid].jk_joint_world_m = _JOINTS[0x1000]
+        with self.assertRaisesRegex(ValueError, "joints: shoulders are not above the hips"):
+            fit_skeleton(model, rig, 1720.0)
 
 
 if __name__ == "__main__":

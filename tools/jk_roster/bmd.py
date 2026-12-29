@@ -733,13 +733,125 @@ def _normalize3(x: float, y: float, z: float) -> tuple[float, float, float]:
     return (0.0, 1.0, 0.0)
 
 
+# Hips to head: one body, whatever the number of nodes it is cut into.
+_TRUNK_BONES: frozenset[int] = frozenset({0x1000, 0x1008, 0x1009, 0x100A})
+
+
+@dataclass(frozen=True)
+class FittedSkeleton:
+    """The joints that one fighter's model file gets, and the way from JK's body to them.
+
+    The game takes every joint's place from the model file and only its rotation from the animation. So a
+    fighter keeps the template's limbs, whose lengths its animations were made for, and has JK's own hips,
+    shoulders, neck and head. All JK models share one skeleton, and it is not the template's: the neck sits
+    farther back and the head joint lower. Heads hung on the template's joints float off their necks.
+
+    From hips to shoulders the trunk is stretched and leant so that both of JK's joint pairs land on the
+    template's; above the shoulders it is only moved. One map for all four trunk parts keeps them together
+    exactly as they were modelled.
+    """
+
+    bone_pos: dict[int, tuple[int, int, int]]
+    hip_y: float                    # the thigh joints, in JK's body and in the game's
+    hip_y_tk: float
+    hip_dz: float
+    shoulder_y: float               # and the shoulders
+    shoulder_y_tk: float
+    shoulder_dz: float
+
+    @property
+    def rise(self) -> float:
+        return (self.shoulder_y_tk - self.hip_y_tk) / (self.shoulder_y - self.hip_y)
+
+    @property
+    def lean(self) -> float:
+        """How far z moves for each unit of JK height, between the hips and the shoulders."""
+        return (self.shoulder_dz - self.hip_dz) / (self.shoulder_y - self.hip_y)
+
+    def trunk_point(self, x: float, y: float, z: float) -> tuple[float, float, float]:
+        """A point of JK's body to the game's; both from the pelvis joint, in game units."""
+        if y >= self.shoulder_y:
+            return (x, y - self.shoulder_y + self.shoulder_y_tk, z + self.shoulder_dz)
+        if y <= self.hip_y:
+            return (x, y - self.hip_y + self.hip_y_tk, z + self.hip_dz)
+        up = y - self.hip_y
+        return (x, self.hip_y_tk + up * self.rise, z + self.hip_dz + up * self.lean)
+
+    def trunk_normal(self, y: float, n: tuple[float, float, float]) -> tuple[float, float, float]:
+        if not self.hip_y < y < self.shoulder_y:
+            return n
+        return _normalize3(n[0], (n[1] - self.lean * n[2]) / self.rise, n[2])
+
+
+def fit_skeleton(model: LoadedJkModel, rig: TemplateRig, base_scale: float) -> FittedSkeleton:
+    """Work out one fighter's joints from JK's skeleton and the template's."""
+    def jk(bone_id: int) -> tuple[float, float, float]:
+        hip, joint = model.parts[0x1000].jk_joint_world_m, model.parts[bone_id].jk_joint_world_m
+        return tuple((joint[i] - hip[i]) * base_scale for i in range(3))  # type: ignore[return-value]
+
+    def tk(bone_id: int) -> tuple[int, int, int]:
+        pelvis, joint = rig.bone_world[0x1000], rig.bone_world[bone_id]
+        return (joint[0] - pelvis[0], joint[1] - pelvis[1], joint[2] - pelvis[2])
+
+    def middle(of, pair: tuple[int, int], axis: int) -> float:
+        return (of(pair[0])[axis] + of(pair[1])[axis]) * 0.5
+
+    hips, shoulders = (0x1001, 0x1004), (0x100B, 0x100E)
+    fitted = FittedSkeleton(
+        bone_pos=dict(rig.bone_pos),
+        hip_y=middle(jk, hips, 1), hip_y_tk=middle(tk, hips, 1), hip_dz=middle(tk, hips, 2) - middle(jk, hips, 2),
+        shoulder_y=middle(jk, shoulders, 1), shoulder_y_tk=middle(tk, shoulders, 1),
+        shoulder_dz=middle(tk, shoulders, 2) - middle(jk, shoulders, 2),
+    )
+    if fitted.shoulder_y - fitted.hip_y < 0.25 * base_scale or fitted.shoulder_y_tk <= fitted.hip_y_tk:
+        raise ValueError(f"{model.slug}: shoulders are not above the hips")
+
+    chest = tk(0x1008)
+    neck, head = jk(0x1009), jk(0x100A)
+    neck_tk = fitted.trunk_point(*neck)
+    pos = fitted.bone_pos
+    for bone_id in hips:                                    # JK's width, the template's height and depth
+        pos[bone_id] = (round(jk(bone_id)[0]), rig.bone_pos[bone_id][1], rig.bone_pos[bone_id][2])
+    for bone_id in shoulders:
+        pos[bone_id] = (round(jk(bone_id)[0]) - chest[0], rig.bone_pos[bone_id][1], rig.bone_pos[bone_id][2])
+    pos[0x1009] = tuple(round(neck_tk[i]) - chest[i] for i in range(3))  # type: ignore[assignment]
+    pos[0x100A] = tuple(round(head[i] - neck[i]) for i in range(3))  # type: ignore[assignment]
+    return fitted
+
+
+def _fit_trunk_verts(
+    bone_id: int,
+    part: MeshPart,
+    model: LoadedJkModel,
+    rig: TemplateRig,
+    base_scale: float,
+    skeleton: FittedSkeleton,
+) -> tuple[list[tuple[int, int, int]], list[tuple[float, float, float]]]:
+    """Bring pelvis, chest, neck or head to its joint; neck and head keep their shape."""
+    hip, joint = model.parts[0x1000].jk_joint_world_m, part.jk_joint_world_m
+    at = tuple((joint[i] - hip[i]) * base_scale for i in range(3))
+    if bone_id in (0x1009, 0x100A):
+        return [tuple(round(c * base_scale) for c in v) for v in part.verts], list(part.normals)
+    chest = (0, 0, 0)
+    if bone_id == 0x1008:
+        chest = tuple(rig.bone_world[0x1008][i] - rig.bone_world[0x1000][i] for i in range(3))
+    out_verts: list[tuple[int, int, int]] = []
+    out_norms: list[tuple[float, float, float]] = []
+    for v, n in zip(part.verts, part.normals):
+        x, y, z = (at[i] + v[i] * base_scale for i in range(3))
+        moved = skeleton.trunk_point(x, y, z)
+        out_verts.append(tuple(round(moved[i]) - chest[i] for i in range(3)))
+        out_norms.append(skeleton.trunk_normal(y, n))
+    return out_verts, out_norms
+
+
 def _retarget_part_verts(
     bone_id: int,
     part: MeshPart,
     rig: TemplateRig,
     base_scale: float,
 ) -> tuple[list[tuple[int, int, int]], list[tuple[float, float, float]]]:
-    """Fit one JK MeshPart's local vertices & normals cleanly onto its TK template bone."""
+    """Fit one limb part's local vertices & normals onto its TK template bone."""
     verts = part.verts
     norms = part.normals
     if not verts:
@@ -748,9 +860,6 @@ def _retarget_part_verts(
     sx = base_scale
     sy = base_scale
     sz = base_scale
-    ox = 0.0
-    oy = 0.0
-    oz = 0.0
     shear_axis = -1
     shear_sign = 1
     shear_len = 1.0
@@ -782,55 +891,6 @@ def _retarget_part_verts(
         shear_sign = sgn
         shear_len = jk_len
 
-    elif bone_id == 0x1000:  # PELVIS
-        hip_x = abs(rig.bone_pos[0x1004][0])
-        dy_chest = rig.bone_world[0x1008][1] - rig.bone_world[0x1000][1]
-        max_x = max((abs(v[0]) for v in verts), default=0.14)
-        max_y = max((v[1] for v in verts), default=0.18)
-        if max_x > 0.04:
-            # Target pelvis half-width ~ hip_x * 1.85 (matches hs 270 / 146 = 1.85)
-            sx = _clamp_f((hip_x * 1.85) / max_x, base_scale * 0.80, base_scale * 1.25)
-        if max_y > 0.04 and dy_chest > 100:
-            sy = _clamp_f((dy_chest * 0.95) / max_y, base_scale * 0.85, base_scale * 1.35)
-
-    elif bone_id == 0x1008:  # CHEST
-        shld_x = abs(rig.bone_pos[0x100B][0])
-        shld_y = rig.bone_pos[0x100B][1]
-        neck_y = rig.bone_pos[0x1009][1]
-        # On dv.plr, 0x1009 sits unusually high (800) with empty neck while shoulders are 636 (same as ls)
-        target_top_y = min(neck_y, 745) if rig.template == "dv" else neck_y
-        max_x = max((abs(v[0]) for v in verts), default=0.18)
-        max_y = max((v[1] for v in verts), default=0.45)
-        if max_x > 0.05:
-            sx = _clamp_f((shld_x * 1.02) / max_x, base_scale * 0.78, base_scale * 1.32)
-        if max_y > 0.10:
-            sy = _clamp_f((target_top_y * 1.02) / max_y, base_scale * 0.82, base_scale * 1.35)
-        # Keep bottom of chest slightly overlapping waist/pelvis gap if template waist offset is tall
-        min_y_scaled = min((v[1] for v in verts), default=0.0) * sy
-        chest_above_pelvis = rig.bone_world[0x1008][1] - rig.bone_world[0x1000][1]
-        if min_y_scaled > -60.0 and shld_y > 400:
-            oy = -min(40.0, chest_above_pelvis * 0.10)
-
-    elif bone_id == 0x1009:  # NECK
-        hx, hy, hz = rig.bone_pos[0x100A]
-        if hy < 50:
-            # dv.plr special case: 0x1009 is at collar height (0, 800, -73), 0x100A is (-10, 13, 67)
-            oy = -65.0
-            oz = 55.0
-        else:
-            max_y = max((v[1] for v in verts), default=0.08)
-            if max_y > 0.02:
-                sy = _clamp_f((hy * 1.15) / max_y, base_scale * 0.75, base_scale * 1.60)
-            shear_axis = 1
-            shear_sign = +1
-            shear_len = max(max_y, 0.05)
-            shear_vec = (float(hx), 0.0, float(hz))
-
-    elif bone_id == 0x100A:  # HEAD — uniform scale to never distort faces!
-        if rig.bone_pos[0x100A][1] < 50:
-            # dv.plr: 0x100A origin is at neck base (Y=2824 vs ls Y=2944); lift head onto collar
-            oy = 75.0
-
     sy_neg: float | None = None
     if bone_id in (0x1003, 0x1006):  # R_FOOT / L_FOOT — flush ankle (oy=0) + exact sole Y=0!
         foot_world_y = rig.bone_world[bone_id][1]
@@ -848,9 +908,9 @@ def _retarget_part_verts(
     for (vx, vy, vz), (nx, ny, nz) in zip(verts, norms):
         eff_sy = sy_neg if (sy_neg is not None and vy < 0.0) else sy
         inv_sy = 1.0 / eff_sy if abs(eff_sy) > 1e-6 else 1.0
-        px = vx * sx + ox
-        py = vy * eff_sy + oy
-        pz = vz * sz + oz
+        px = vx * sx
+        py = vy * eff_sy
+        pz = vz * sz
         if shear_axis >= 0:
             t = _clamp_f(((vx, vy, vz)[shear_axis] * shear_sign) / shear_len, 0.0, 1.0)
             px += t * shear_vec[0]
@@ -1220,6 +1280,7 @@ def build_fighter_bmds(
     # 3. Retarget every JK body part onto the template skeleton
     jk_pelvis_y = model.pelvis_y_m if model.pelvis_y_m > 0.1 else 1.022
     base_scale = (1720.0 / jk_pelvis_y) * spec.scale_mul
+    skeleton = fit_skeleton(model, rig, base_scale)
 
     fitted_verts: dict[int, list[tuple[int, int, int]]] = {}
     fitted_chunks: dict[int, list[tuple[int, int, list[tuple[int, int, int]], list[int], list[ParsedPolyGroup]]]] = {}
@@ -1231,7 +1292,10 @@ def build_fighter_bmds(
         part = model.parts.get(bone_id)
         if part is None or not part.verts or not part.tris:
             continue
-        v_i16, n_f = _retarget_part_verts(bone_id, part, rig, base_scale)
+        if bone_id in _TRUNK_BONES:
+            v_i16, n_f = _fit_trunk_verts(bone_id, part, model, rig, base_scale, skeleton)
+        else:
+            v_i16, n_f = _retarget_part_verts(bone_id, part, rig, base_scale)
         fitted_verts[bone_id] = v_i16
         chunks = _split_part_into_mesh_chunks(bone_id, v_i16, n_f, part.tris, placements)
         fitted_chunks[bone_id] = chunks
@@ -1241,7 +1305,7 @@ def build_fighter_bmds(
 
     # 4. Assemble main .bmd node tree and shadow *S.bmd node tree
     def build_main_node(bone_id: int) -> ParsedBmdNode:
-        pos = rig.bone_pos[bone_id]
+        pos = skeleton.bone_pos[bone_id]
         chunks = fitted_chunks.get(bone_id, [])
         if chunks:
             tp, cl, cv, cn, cg = chunks[0]
@@ -1312,7 +1376,7 @@ def build_fighter_bmds(
         )
 
     def build_shadow_node(bone_id: int) -> ParsedBmdNode:
-        pos = rig.bone_pos[bone_id]
+        pos = skeleton.bone_pos[bone_id]
         pts = fitted_verts.get(bone_id, [])
         sv, sn, sg = _build_shadow_box_mesh(pts)
         children = [build_shadow_node(cb) for cb in BODY_TREE_CHILDREN[bone_id]]
