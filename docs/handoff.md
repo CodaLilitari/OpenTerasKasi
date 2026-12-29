@@ -47,7 +47,7 @@ What is left to try on real hardware needed a person at the PC each time. On thi
 - **[A small server for a test PC](https://github.com/CodaLilitari/psyq-recomp/blob/cd7ca14f4281ad01ae9516427a34146f10b294f9/docs/agent.md#try-builds-on-a-test-pc)** in the toolkit. Registered there once, it sets up any package beside the installed game and runs that check with it.
 - **Here** it takes the pin on the toolkit's branch of the same name, and `picture_options` in [setup_game.py](../launcher/setup_game.py), which asks for the launcher's picture. The toolkit's branch goes into its main branch first, then this one takes the pin there. That brings its [other changes since v0.4.1](https://github.com/CodaLilitari/psyq-recomp/compare/25f22e03cb1f76b9b4390351000e684125797c10...cd7ca14f4281ad01ae9516427a34146f10b294f9) along. They are for another port's launcher, which shares a source file with the Linux launcher here.
 
-Tried with the packages GitHub built from this branch and the real disc, on Linux and under Wine: `graphics` with every preset, and through the server; all other presets as recorded. The software driver there differs from the software renderer in 0.07 % of the pixels of the fight at 1×. **Not tried on a graphics card yet.**
+Tried with the real disc and the packages from [this run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52518244657), on Linux and under Wine: `graphics` with every preset, all of it through the server; the other tools and the eight recorded runs, which came out as recorded. The Linux launcher's seven pages are the same to the byte as v0.4.1's. In the fight at 1×, 0.07 % of the pixels differ from the software renderer's, with Mesa's software Vulkan. **Not tried on a graphics card yet.**
 
 ### Next, in order
 
