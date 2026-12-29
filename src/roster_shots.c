@@ -74,7 +74,7 @@ enum {
     BURST, BURST_SIZE, GLOW, GLOW_SIZE, SOUND_FIRE, SOUND_HIT, SOUND_EMPTY, SOUND_FLY, STICK, FLAGS, FIELDS
 };
 enum { WAY_STRAIGHT, WAY_LOB, WAY_SEEK, WAY_BLAST, WAY_ARC, WAY_MINE };
-enum { SHOT_AGAIN = 1, SHOT_NO_FLASH = 2, SHOT_BOTH_HANDS = 4, SHOT_PULLS = 8 };
+enum { SHOT_AGAIN = 1, SHOT_NO_FLASH = 2, SHOT_BOTH_HANDS = 4, SHOT_PULLS = 8, SHOT_BURNS = 16 };
 
 /* What is kept in the game's memory, so that a saved state has it: MOVES_SHOTS, 0x8000 bytes a side. */
 enum {
@@ -421,22 +421,25 @@ static void land(psx_cpu *c, uint32_t shot, vec at, int direct) {
 }
 
 /* ---- in flight ----------------------------------------------------------------------------------- */
+/* The game draws a sprite and then lets it move, one after the other. The second one and the glow come after the first,
+ * whose routine this is. So they get the place where the first has just been drawn, or they would fly ahead of it. */
 static void draw_shot(uint32_t shot, unsigned side, const int32_t *k, vec at, vec speed, uint32_t age) {
     uint32_t first = guest_u32(shot + SHOT_SPRITES), second = guest_u32(shot + SHOT_SPRITES + 4u), glow = guest_u32(shot + SHOT_SPRITES + 8u);
     const image *m = &arms[side].image[k[IMAGE]];
     unsigned n = age / m->ticks % m->frames;
+    vec drawn = guest_vec(first + 8u);
     if (second) {
         vec d = unit(speed, (vec){0, 0, 1}), a = unit(cross(d, (vec){0, 1, 0}), (vec){1, 0, 0}), b = cross(d, a);
         vec half = times(d, k[LENGTH] / 2.0);
         b.y *= 0.5;
         strip(first, sub(at, half), add(at, half), a, k[WIDTH]);
-        strip(second, sub(at, half), add(at, half), b, k[WIDTH]);
+        strip(second, sub(drawn, half), add(drawn, half), b, k[WIDTH]);
         show(second, side, (unsigned)k[IMAGE], n);
-        put_vec(second + 8u, at);
+        put_vec(second + 8u, drawn);
     }
     show(first, side, (unsigned)k[IMAGE], n);
     put_vec(first + 8u, at);
-    if (glow) put_vec(glow + 8u, at);
+    if (glow) put_vec(glow + 8u, drawn);
 }
 
 /* What the computer dodges by, as f_80034B10 keeps it for the game's own shots. */
@@ -558,7 +561,8 @@ static void tick_shot(psx_cpu *c, uint32_t address, uint32_t pc) {
             end_shot(shot);
             return;
         }
-        if (k[TRAIL] >= 0) puff(c, side, k[TRAIL], at, (vec){0, 8, 0}, k[TRAIL_SIZE], 0x60, k[TRAIL_LIFE], 0x505050u);
+        if (k[TRAIL] >= 0)
+            puff(c, side, k[TRAIL], at, (vec){0, 8, 0}, k[TRAIL_SIZE], 0x60, k[TRAIL_LIFE], k[FLAGS] & SHOT_BURNS ? (uint32_t)k[GLOW] : 0x505050u);
         if (state != GLANCED) warn(c, victim, at, speed);
     }
     put_vec(shot + SHOT_PLACE, at);
@@ -666,6 +670,7 @@ static void launch(psx_cpu *c, unsigned side, unsigned kind, uint32_t player, in
     uint32_t first = k[IMAGE] < 0 ? 0 : new_sprite(c, side, (unsigned)k[IMAGE], bolt ? 4u : 0x1008u, NATIVE_SHOT, shot);
     if (!first) { end_shot(shot); return; }
     put_u32(shot + SHOT_SPRITES, first);
+    put_vec(first + 8u, at);
     if (bolt) {
         uint32_t second = new_sprite(c, side, (unsigned)k[IMAGE], 4u, NATIVE_HELD, shot);
         if (!second) { end_shot(shot); return; }

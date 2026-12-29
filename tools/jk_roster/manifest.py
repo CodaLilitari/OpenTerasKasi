@@ -5,10 +5,15 @@ Skywalker, Darth Vader, Mara Jade / Dark Mara, Boba Fett / Jodo Kast, Stormtroop
 without the team colors: 19 from JKDF2 and 11 more from MotS. Then Boc, Gorc, Pic and Maw, whom JKDF2 has in its
 campaign only.
 
+All seven Dark Jedi have the bodies of the campaign. The player skins of Jerec, Sariss and Yun are plainer: no
+robes, and Sariss has a ponytail there in place of her bun.
+
 Zero copyrighted game bytes live here — only identifiers, moveset/color metadata,
 and relative member paths inside the user's own local JKDF2 / MotS archives.
 """
 from __future__ import annotations
+
+from dataclasses import replace
 
 from .types import FighterSpec
 
@@ -406,7 +411,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         name="JEREC",
         group="JKDF2",
         source_game="jkdf2",
-        model_3do="kyA19.3do",
+        model_3do="je.3do",
         template="dv",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_DARK,
@@ -417,13 +422,16 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_game="jkdf2",
         voice_clips=_VOICE_JEREC,
         saber="jerec",
+        palette="20val",
+        own_body=True,
+        skin="kyA19.3do",
     ),
     FighterSpec(
         id="sariss",
         name="SARISS",
         group="JKDF2",
         source_game="jkdf2",
-        model_3do="kyA9.3do",
+        model_3do="sa.3do",
         template="ls",
         scale_mul=1.0,
         ambient_rgb=_AMBIENT_COOL,
@@ -434,15 +442,18 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_game="jkdf2",
         voice_clips=_VOICE_SARISS,
         saber="sariss",
+        palette="17sarris",
+        own_body=True,
+        skin="kyA9.3do",
     ),
     FighterSpec(
         id="yun",
         name="YUN",
         group="JKDF2",
         source_game="jkdf2",
-        model_3do="kyA18.3do",
+        model_3do="yu.3do",
         template="ls",
-        scale_mul=1.0,
+        scale_mul=0.9,
         ambient_rgb=_AMBIENT_WARM,
         alt_tint_rgb=(185, 240, 225),
         saber_rgb=(255, 208, 32),
@@ -451,6 +462,9 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_game="jkdf2",
         voice_clips=_VOICE_YUN,
         saber="yun",
+        palette="01narsh",
+        own_body=True,
+        skin="kyA18.3do",
     ),
     FighterSpec(
         id="boc",
@@ -988,7 +1002,9 @@ def select_roster(
     - JKDF2 only        -> 23 JKDF2 fighters
     """
     if has_mots:
-        available = [spec for spec in ROSTER_SPECS if has_jkdf2 or not spec.own_body]
+        available = [spec if has_jkdf2 or not spec.own_body else
+                     replace(spec, model_3do=spec.skin, palette="", scale_mul=1.0, own_body=False)
+                     for spec in ROSTER_SPECS if has_jkdf2 or not spec.own_body or spec.skin]
     elif has_jkdf2:
         available = [spec for spec in ROSTER_SPECS if spec.source_game == "jkdf2"]
     else:

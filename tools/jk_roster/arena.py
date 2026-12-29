@@ -46,6 +46,7 @@ BACKDROP_BYTES, MODEL_BYTES, MOVES_BYTES = 0x11000, 0x16800, 0x4000
 POOL_BYTES, SKY_BYTES = 104000, 31500
 
 TEXTURED, SHADED, FOUR, LISTED, GLOWS, BOTH_SIDES = 0x100, 0x200, 0x400, 0x800, 0x2000, 0x4000
+SCENERY = 0x8000                    # our own, for roster_arenas.c
 
 Point = Sequence[float]
 
@@ -69,6 +70,8 @@ class Skin:
     both_sides: bool = False
     repeats: bool = True            # its left edge goes on at its right one
     over: int = 0                   # what lies flat on something else has to be drawn after it
+    behind: int = 0                 # scenery that nobody can walk around, such as walls and the ground outside: drawn before
+                                    # everything else, however far away, the largest number first; 0: the game sorts it
     made: Callable[[], np.ndarray] | None = None        # a picture of our own instead, rows of RGBA
     edit: Callable[[np.ndarray], np.ndarray] | None = None      # or something done to Jedi Knight's
 
@@ -79,7 +82,8 @@ class Sky:
 
     mat: str
     tint: tuple[float, float, float] = (1.0, 1.0, 1.0)
-    haze: float = 0.0                                   # how far it fades towards the horizon, into its brighter colors
+    haze: float = 0.0                                   # how far it fades towards the horizon, into its brighter colors;
+                                                        # with more than 1 there is nothing else a little above it
     below: tuple[int, int, int] = (40, 36, 34)          # what shines through between two pieces of the ground
 
 
@@ -433,18 +437,18 @@ class Stage:
                            "bytes": len(model), "pool": pool, "textures": len(places)})
 
     def _parts(self, places: dict[str, tuple[int, int, int]], numbers: dict[str, int]) -> list[ParsedBmdNode]:
-        """The faces as parts: one texture and at most 66 corners each. Near ones come first, and what lies on something
-        before that: of two faces that are equally far for the game's sorting, it draws the later one first."""
+        """The faces as parts: one texture and at most 66 corners each. Near ones come first, what lies on something before
+        that, and scenery last: of two faces that are equally far for the game's sorting, it draws the later one first."""
         def far(faces: list[Face]) -> float:
             return float(np.mean([np.hypot(f.at[:, 0], f.at[:, 2]).mean() for f in faces]))
 
-        parts: list[tuple[tuple[int, float], ParsedBmdNode]] = []
+        parts: list[tuple[tuple[int, int, float], ParsedBmdNode]] = []
         for skin, (page, x0, y0) in places.items():
             s = self.skins[skin]
             faces = [f for f in self.faces if f.skin == skin]
             faces.sort(key=lambda f: (round(float(np.hypot(f.at[:, 0], f.at[:, 2]).mean()) / 9), math.atan2(*f.at.mean(0)[[0, 2]])))
             w, h = s.cell[0] - 2, s.cell[1] - 2
-            mark = LISTED | TEXTURED | (GLOWS if s.glows else 0) | (BOTH_SIDES if s.both_sides else 0)
+            mark = LISTED | TEXTURED | (GLOWS if s.glows else 0) | (BOTH_SIDES if s.both_sides else 0) | (SCENERY if s.behind else 0)
             mixing = 0 if s.clear is None else s.clear + 1      # of the whole part
             batch: list[Face] = []
             corners: dict[tuple[int, int, int, int], int] = {}
@@ -460,7 +464,7 @@ class Stage:
                     verts.append(verts[-1])
                     normals.append(normals[-1])
                 listed = [ParsedPolyGroup(flags, len(c) // (4 if flags & FOUR else 3), len(c), c) for flags, c in sorted(groups.items())]
-                parts.append(((-s.over, far(batch)), ParsedBmdNode(0x0, (0, 0, 0), 0, page, mixing, numbers[skin], verts, normals, listed, [])))
+                parts.append(((s.behind, -s.over, far(batch)), ParsedBmdNode(0x0, (0, 0, 0), 0, page, mixing, numbers[skin], verts, normals, listed, [])))
                 batch, corners, groups = [], {}, {}
 
             for face in faces:
@@ -524,7 +528,7 @@ def backdrop(sky: Sky, texture: np.ndarray) -> Backdrop:
         upper, lower = (source[row][:, x] * (1 - fx) + source[row][:, x + 1] * fx for row in (y, y + 1))
         out = upper * (1 - fy) + lower * fy
         light = np.percentile(texture[..., :3].reshape(-1, 3), 90, axis=0)
-        share = sky.haze * t[:, None, None] ** 2
+        share = np.minimum(1, sky.haze * t[:, None, None] ** 2)
         return np.clip((out * (1 - share) + light * share) * np.array(sky.tint), 0, 255)
 
     def paged(rows: np.ndarray, below: Sequence[float], scale: int) -> np.ndarray:

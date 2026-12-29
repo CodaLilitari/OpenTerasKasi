@@ -17,8 +17,8 @@ from test_roster_arms import Archives, recording, texture
 from test_roster_runtime import STUBS_C, build_headless
 
 from jk_roster import arenas
-from jk_roster.arena import (ACROSS, BACKDROP_BYTES, FLAME, HEADER_BYTES, LOOKS_BYTES, MIST, MODEL_BYTES, MOVES_BYTES, UP, Looks, Skin, Sky,
-                             Stage, arena_file, backdrop, page_hash, write_textures)
+from jk_roster.arena import (ACROSS, BACKDROP_BYTES, FLAME, HEADER_BYTES, LOOKS_BYTES, MIST, MODEL_BYTES, MOVES_BYTES, SCENERY, UP, Looks,
+                             Skin, Sky, Stage, arena_file, backdrop, page_hash, write_textures)
 from jk_roster.sounds import Sounds
 from jk_roster.texpack import compute_vram_tex_hash_4bpp
 
@@ -69,7 +69,7 @@ class AnyArchives(Archives):
     """Has a texture, a model and a recording for every name."""
 
     def read_mat(self, name: str, prefer: str = "") -> bytes:
-        return texture(64, 64)
+        return texture(128, 128)
 
     def read_3do(self, name: str, prefer: str = "") -> bytes:
         return PILLAR
@@ -120,6 +120,13 @@ class TestShapes(unittest.TestCase):
         s.prop("any.3do", "a", (0, 0, -22), whole=True)
         self.assertEqual(len(s.faces), 4)
         self.assertAlmostEqual(max(f.at[:, 1].max() for f in s.faces), 3.0, places=5)      # a tenth of a unit is a metre
+
+    def test_the_foot_of_a_cliff_follows_the_ground(self) -> None:
+        s = Stage(None, {"a": plain()})
+        arenas._cliff(s, "a", [(0, 30, 9), (20, 33, 7), (40, 36, 8)], lambda angle, r: (r - 30) / 3 - angle / 40, 4.0)
+        feet = {round(math.hypot(x, z)): min(p[1] for f in s.faces for p in f.at if abs(math.hypot(p[0] - x, p[2] - z)) < 1e-6)
+                for x, _, z in (arenas._at(30, 0), arenas._at(33, 20), arenas._at(36, 40))}
+        self.assertEqual({r: round(y, 6) for r, y in feet.items()}, {30: 0.0, 33: 0.5, 36: 1.0})
 
 
 class TestPages(unittest.TestCase):
@@ -185,7 +192,7 @@ class TestSky(unittest.TestCase):
 
 
 class TestDesigns(unittest.TestCase):
-    """All four, without a texel of the games."""
+    """All six, without a texel of the games."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -205,9 +212,9 @@ class TestDesigns(unittest.TestCase):
             Stage.build = real
 
     def test_which_game_they_need(self) -> None:
-        self.assertEqual(arenas.available(True, True), ["valley", "temple", "oasis", "battleground"])
+        self.assertEqual(arenas.available(True, True), ["valley", "temple", "oasis", "battleground", "tower", "school"])
         self.assertEqual(arenas.available(False, True), ["temple"])
-        self.assertEqual(arenas.available(True, False), ["valley", "oasis", "battleground"])
+        self.assertEqual(arenas.available(True, False), ["valley", "oasis", "battleground", "tower", "school"])
 
     def test_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -218,9 +225,24 @@ class TestDesigns(unittest.TestCase):
                 self.assertEqual(struct.unpack_from("<4sIII", data), (b"OARN", 1, len(data), design.place))
                 self.assertEqual(struct.unpack_from("<4H", data, 0x18), (len(design.rounds), len(design.others), design.every, len(design.fires)))
                 self.assertEqual(data[0x20:0x40].rstrip(b"\0").decode(), design.title)
-                self.assertRegex(design.title, r"^[A-Z ]{4,22}$")
+                self.assertRegex(design.title, r"^[A-Z ]{4,24}$")
                 self.assertEqual(bool(struct.unpack_from("<I", data, 0x40 + LOOKS_BYTES - 4)[0] & 0x40), design.sky is not None)
                 self.assertEqual((Path(tmp) / f"{name}.snd").read_bytes()[:4], b"OSND")
+
+    def test_scenery_is_drawn_first_and_in_its_order(self) -> None:
+        """The game draws what comes last in the model first, among all that shares a step with it."""
+        for name, stage in self.stages.items():
+            places, scenery = stage._place(), arenas.ARENAS[name].scenery
+            self.assertLessEqual(set(scenery), set(places), name)
+            numbers = {skin: i for i, skin in enumerate(places)}
+            skins = {i: skin for skin, i in numbers.items()}
+            parts = [(skins[node.clut], [bool(g.flags & SCENERY) for g in node.groups]) for node in stage._parts(places, numbers)]
+            for skin, marks in parts:
+                self.assertEqual(set(marks), {skin in scenery}, f"{name} {skin}")
+            order = [skin for skin, _ in parts]
+            first = next(i for i, skin in enumerate(order) if skin in scenery)
+            self.assertFalse(set(order[:first]) & set(scenery), name)
+            self.assertEqual(list(dict.fromkeys(reversed(order[first:]))), list(scenery), name)
 
     def test_a_ledge_of_the_games_is_no_step(self) -> None:
         """At one side of Bespin's and the Death Star's ring the game has a ledge of its own height."""
@@ -277,6 +299,22 @@ static void effect(psx_cpu *c) {
     for (uint32_t i = 0; i < 3; i++) place[i] = guest_s32(c->r[6] + 4u * i);
 }
 static void routine(psx_cpu *c) { (void)c; originals++; seen = guest_u8(ARENA); }
+static uint32_t drawn[66];
+static void draw(psx_cpu *c) { (void)c; psx_guest_read(0x1F800108u, drawn, sizeof drawn); }
+/* Corners from 0 to 2,600 units away: which of them does the game's routine see farther away than they are? */
+static void faces(psx_cpu *c, const char *what, uint32_t flags) {
+    uint32_t far = 0, same = 0, back = 0, step = 2u;
+    psx_guest_write(0x1F80031Cu, &step, sizeof step);
+    for (uint32_t i = 0; i < 66u; i++) put_u32(0x108u + 4u * i, 40u * i);
+    c->r[7] = flags;
+    motk_arenas_faces(c, draw);
+    for (uint32_t i = 0; i < 66u; i++) {
+        far += drawn[i] == 40u * i + 0x8000u;
+        same += drawn[i] == 40u * i;
+        back += guest_u32(0x108u + 4u * i) == 40u * i;
+    }
+    printf("faces %s: far=%u same=%u back=%u\n", what, far, same, back);
+}
 psx_func psx_find_function(uint32_t a) { return a == 0x80039B20u ? effect : NULL; }
 
 static void buttons(int step) {                         /* what the game makes of L2 and R2, if its option allows it */
@@ -358,6 +396,8 @@ int main(int argc, char **argv) {
     load(&cpu, 2, "one", 0);
     printf("one: place=%u looks=%u ring=%d backdrop=%u model=%u moves=%u loops=%d\n", guest_u8(ARENA), guest_u8(TABLE + 408u * guest_u8(ARENA) + 0x110),
            guest_s16(RINGS + 8u * guest_u8(ARENA)), guest_u32(0x800E8000u), guest_u32(0x800F9000u), guest_u32(0x8010F800u), sounds_looped);
+    faces(&cpu, "scenery", 0x8D00u);
+    faces(&cpu, "others", 0x0D00u);
     for (int i = 0; i < 600; i++) motk_arenas_frame(&cpu, routine, 0);
     printf("frames: flames=%d glows=%d mists=%d originals=%d seen=%u still=%u loops=%d others=%d\n", flames, glows, mists, originals, seen,
            guest_u8(ARENA), sounds_looped, sounds_played - sounds_looped);
@@ -370,6 +410,7 @@ int main(int argc, char **argv) {
     load(&cpu, 5, "one", 1);                            /* the demo of the title screen has none of ours */
     printf("demo: table=%d\n", sum(TABLE, 9 * 408) == table);
     load(&cpu, 3, "3", 0);
+    faces(&cpu, "game", 0x8D00u);
     motk_arenas_frame(&cpu, routine, 0);
     printf("game: table=%d seen=%u\n", sum(TABLE, 9 * 408) == table && sum(RINGS, 72) == rings, seen);
 
@@ -442,6 +483,10 @@ class TestRuntime(unittest.TestCase):
         model = struct.unpack("<I", self.arena.model[:4])[0]
         moves = struct.unpack("<I", self.arena.moves[:4])[0]
         self.says(f"one: place=3 looks={LOOKS[0]} ring=8448 backdrop=0 model={model} moves={moves} loops=0", "two: place=6 first=4")
+
+    def test_scenery_goes_into_the_last_step(self) -> None:
+        """Three corners are too near to be drawn and stay where they are, or the game would draw what is behind the camera."""
+        self.says("faces scenery: far=63 same=3 back=66", "faces others: far=0 same=66 back=66", "faces game: far=0 same=66 back=66")
 
     def test_the_games_are_as_they_were(self) -> None:
         self.says("demo: table=1", "game: table=1 seen=3")

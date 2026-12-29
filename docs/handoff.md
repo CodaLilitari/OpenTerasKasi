@@ -6,12 +6,12 @@ Red moved the game to the current toolkit and gave it the picture it can have on
 
 ### On the branch `feat/jk-mots-roster`: Jedi Knight's fighters
 
-Vespera made the [optional roster](roster.md), with 30 fighters from Jedi Knight and Mysteries of the Sith. On 29 December Red refined it as Andrei wished, and added [four arenas](roster.md#the-arenas). **It is not in a release yet.**
+Vespera made the [optional roster](roster.md), with 30 fighters from Jedi Knight and Mysteries of the Sith. On 29 December Red refined it as Andrei wished, and added [six arenas](roster.md#the-arenas). **It is not in a release yet.**
 
 - **Heads sit on their necks,** and trunks and limbs hang on the game's own joints. The bosses keep their own proportions.
-- **Boc, Gorc, Pic and Maw** joined, so all seven Dark Jedi are there and the roster has 34. They are in Jedi Knight's campaign only, not in its multiplayer.
-- **Movesets, weapons, powers and sounds of their own** for all 34, from the player's files: [what each can do](roster-moves.md). The hilts, the blades' colors and lengths come from the games' scripts and models. Dark Kyle's is orange.
-- **Four arenas** after Jedi Knight's places: the Valley of the Jedi, the temple on Dromund Kaas, Canyon Oasis and Battleground Jedi. They are built anew around this game's ring, from the levels' textures, props and sounds. **L2** and **R2** choose them.
+- **Boc, Gorc, Pic and Maw** joined, so all seven Dark Jedi are there and the roster has 34. They are in Jedi Knight's campaign only, not in its multiplayer. Jerec, Sariss and Yun have the bodies of the campaign too. Their player skins are other models: Sariss has a ponytail there.
+- **Movesets, weapons, powers and sounds of their own** for all 34, from the player's files: [what each can do](roster-moves.md). The hilts, the blades' colors and lengths come from the games' scripts and models. Each hilt lies in the hand as it does there: [sabers.py](../tools/jk_roster/sabers.py) takes its place from the character's own model. Dark Kyle's is orange. Jerec has Force Destruction, on ↓ ↙ ← △.
+- **Six arenas** after Jedi Knight's places: the Valley of the Jedi, its tower with Maw's landing pad, the temple on Dromund Kaas, Canyon Oasis, Battleground Jedi and Jedi High School. They are built anew around this game's ring, from the levels' textures, props and sounds. **L2** and **R2** choose them. PeD_HeAd asks that nobody change his level without his permission. So the last one is built after it, and has nothing of it.
 - **New in the player:** [roster_moves.c](../src/roster_moves.c), [roster_shots.c](../src/roster_shots.c), [roster_arenas.c](../src/roster_arenas.c) and [roster_sounds.c](../src/roster_sounds.c). New in the importer: most of [tools/jk_roster/](../tools/jk_roster/) from [anim.py](../tools/jk_roster/anim.py) to [weapons.py](../tools/jk_roster/weapons.py). What they rest on: [how the game keeps a fighter's moves](fighters.md) and [an arena](arenas.md).
 - **The pin** is the toolkit's branch [`own-sounds`](https://github.com/CodaLilitari/psyq-recomp/tree/own-sounds), `6f9f4a6`. It lets a game play recordings of its own beside the console's. It has to go into the toolkit's `main` before the next release here.
 - **[How it was checked](roster.md#how-it-was-checked),** and what has not been tried.

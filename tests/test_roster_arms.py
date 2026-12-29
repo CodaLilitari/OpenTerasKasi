@@ -16,7 +16,7 @@ from jk_roster.arms import _ORDER, PAGE, SHEET, WAYS, Pictures, Shot, bolt_pictu
 from jk_roster.fighters import STYLES
 from jk_roster.manifest import ROSTER_SPECS, select_roster
 from jk_roster.movelist import as_page, as_text, spelled
-from jk_roster.sabers import SABERS
+from jk_roster.sabers import KYLE_GRIP, KYLE_LENGTH, SABERS, load_saber
 from jk_roster.sounds import OWN, Sounds
 from jk_roster.styles import Built, Style
 from jk_roster.tk_disc import ParsedBmdNode, _merge_bbox
@@ -195,6 +195,82 @@ class TestMoveList(unittest.TestCase):
             self.assertIn(f"## {spec.name.lower()}", page.lower())
 
 
+HILT = """SECTION: HEADER
+3DO 2.1
+SECTION: MODELRESOURCE
+MATERIALS 1
+0: hilt.mat
+SECTION: GEOMETRYDEF
+RADIUS 0.2
+INSERT OFFSET 0.0 0.0 0.0
+GEOSETS 1
+GEOSET 0
+MESHES 1
+MESH 0
+NAME hilt
+RADIUS 0.2
+GEOMETRYMODE 4
+LIGHTINGMODE 3
+TEXTUREMODE 1
+VERTICES 4
+0: -0.002 -0.02 0.0 0.0
+1: 0.002 -0.02 0.0 0.0
+2: 0.002 0.01 0.0 0.0
+3: -0.002 0.01 0.0 0.0
+TEXTURE VERTICES 4
+0: 0.0 0.0
+1: 16.0 0.0
+2: 16.0 16.0
+3: 0.0 16.0
+FACES 1
+0: 0 0x0 4 3 1 0.0 4 0,0 1,1 2,2 3,3
+SECTION: HIERARCHYDEF
+HIERARCHY NODES 2
+0: 0x0 0x01 0 -1 1 -1 1 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 hand
+1: 0x0 0x01 0 0 -1 -1 0 0.001 0.004 -0.003 0.0 0.0 0.0 0.0 0.0 0.0 {node}
+"""
+
+
+class HiltArchives(Archives):
+    """A hilt of 0.03 units that hangs in a hand, 0.001 to the right of its joint, 0.004 before and 0.003 below it."""
+
+    def __init__(self, node: str) -> None:
+        super().__init__({"hilt.mat": texture(16, 16)})
+        self.node = node
+
+    def read_mat(self, name: str, prefer: str = "") -> bytes:
+        return self.mats["hilt.mat"]
+
+    def read_3do(self, name: str, prefer: str = "") -> bytes:
+        return HILT.replace("{node}", self.node).encode()
+
+    def palette(self, name: str) -> bytes:
+        return self.cmp_rgb
+
+
+class TestHilts(unittest.TestCase):
+    def test_a_hilt_hangs_in_the_hand_as_in_jedi_knight(self) -> None:
+        """The arm of the game's models is stretched out to the side. There the hand's down is ahead and its ahead is down."""
+        saber = load_saber(HiltArchives("s_saber"), "sariss")
+        assert saber is not None
+        ahead = [z for _, _, z in saber.hilt.verts]
+        self.assertAlmostEqual(max(ahead) - min(ahead), 0.3, places=4)              # as long as in the file, along the blade
+        self.assertAlmostEqual(max(ahead), 0.1, places=4)                          # and the blade begins where the node is
+        self.assertAlmostEqual(sum(v * v for v in saber.grip) ** 0.5, 0.0509902 * 1.0, places=4)
+        other = load_saber(HiltArchives("saber"), "pic")
+        assert other is not None and other.saber.left
+        self.assertAlmostEqual(sum(v * v for v in other.grip) ** 0.5, 0.0509902, places=4)
+
+    def test_kyles_has_its_size_and_place(self) -> None:
+        saber = load_saber(HiltArchives("any"), "kyle")
+        assert saber is not None
+        ahead = [z for _, _, z in saber.hilt.verts]
+        self.assertAlmostEqual(max(ahead), 0.0, places=6)
+        self.assertAlmostEqual(max(ahead) - min(ahead), KYLE_LENGTH, places=6)
+        self.assertGreater(sum(v * v for v in saber.grip), 0.0)
+        self.assertEqual(KYLE_GRIP[0], -0.020)
+
+
 class TestRoster(unittest.TestCase):
     def test_everyone_has_a_set_of_his_own(self) -> None:
         self.assertEqual({s.id for s in ROSTER_SPECS}, set(STYLES))
@@ -209,9 +285,14 @@ class TestRoster(unittest.TestCase):
             self.assertFalse(spec.weapon and spec.saber, spec.id)
 
     def test_the_bosses_need_jedi_knight(self) -> None:
-        bosses = {"boc", "gorc", "pic", "maw"}
-        self.assertEqual({s.id for s in ROSTER_SPECS if s.own_body}, bosses)
-        self.assertFalse(bosses & {s.id for s in select_roster(False, True)})
+        bosses, players = {"boc", "gorc", "pic", "maw"}, {"jerec", "sariss", "yun"}
+        self.assertEqual({s.id for s in ROSTER_SPECS if s.own_body}, bosses | players)
+        self.assertEqual({s.id for s in ROSTER_SPECS if s.skin}, players)
+        with_mots = {s.id: s for s in select_roster(False, True)}
+        self.assertFalse(bosses & set(with_mots))
+        for spec in ROSTER_SPECS:                       # without the campaign's bodies three of them wear their player skins
+            if spec.id in players:
+                self.assertEqual((with_mots[spec.id].model_3do, with_mots[spec.id].own_body, with_mots[spec.id].palette), (spec.skin, False, ""))
         with self.assertRaisesRegex(ValueError, "--jkdf2"):
             select_roster(False, True, ["boc"])
 

@@ -17,6 +17,7 @@ void motk_arenas_loaded(int demo);              /* the arena's file is in memory
 void motk_arenas_match_loaded(void);
 void motk_arenas_quiet(void);                   /* another screen begins */
 
+void motk_arenas_faces(psx_cpu *c, psx_func original);                  /* draws a list of faces, a3 = its flags */
 void motk_arenas_frame(psx_cpu *c, psx_func original, uint32_t pc);     /* wraps 0x80043f50 */
 
 #endif

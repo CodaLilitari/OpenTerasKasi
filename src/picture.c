@@ -180,7 +180,7 @@ void motk_part_quads(psx_cpu *c, psx_func original, uint32_t pc) {
     static const uint8_t size[4] = {24, 40, 36, 52};               /* plain, textured, shaded, both */
     uint32_t list = c->r[4], packets = c->r[5], n = c->r[6], kind = c->r[7] >> 8 & 3;
     (void)pc;
-    original(c);
+    motk_arenas_faces(c, original);
     if (pic) remember_all(list, packets, n, size[kind], 4);
 }
 
@@ -189,7 +189,7 @@ void motk_part_triangles(psx_cpu *c, psx_func original, uint32_t pc) {
     static const uint8_t size[4] = {20, 32, 28, 40};
     uint32_t list = c->r[4], packets = c->r[5], n = c->r[6], kind = c->r[7] >> 8 & 3;
     (void)pc;
-    original(c);
+    motk_arenas_faces(c, original);
     if (pic) remember_all(list, packets, n, size[kind], 3);
 }
 

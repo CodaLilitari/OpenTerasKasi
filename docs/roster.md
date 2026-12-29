@@ -1,6 +1,6 @@
 # Optional JKDF2 & MotS fighter roster
 
-If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of the Sith** (1998), OpenTerasKasi can bring their characters into the game: up to **34 fighters** on pages of their own in the character select. Each has a moveset, a weapon and sounds of his own, all made from your games. All seven Dark Jedi are there, Boc with both his lightsabers. And they bring [four arenas](#the-arenas) along.
+If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of the Sith** (1998), OpenTerasKasi can bring their characters into the game: up to **34 fighters** on pages of their own in the character select. Each has a moveset, a weapon and sounds of his own, all made from your games. All seven Dark Jedi are there as in Jedi Knight's campaign, Boc with both his lightsabers. And they bring [six arenas](#the-arenas) along.
 
 **This repository contains no game data.** You build the roster on your computer, from your own *Masters of Teräs Käsi* disc and your own copy of Jedi Knight. Without it the game plays as ever: the eight [recorded runs](../data/runs-us.json) come out the same, cycle for cycle.
 
@@ -15,6 +15,8 @@ If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of th
 | [![Jerec against Kyle Katarn in a red hall, before a giant stone head](screenshots/roster-arena-valley.png)](screenshots/roster-arena-valley.png) | [![Mara Jade against Dark Kyle on the star disc of a Sith temple](screenshots/roster-arena-temple.png)](screenshots/roster-arena-temple.png) |
 | **Canyon Oasis** | **Battleground Jedi** |
 | [![Yun against Kyle Katarn on a metal deck in a pool between cliffs](screenshots/roster-arena-oasis.png)](screenshots/roster-arena-oasis.png) | [![Sariss against Kyle Katarn before the burning wreck of a ship](screenshots/roster-arena-battleground.png)](screenshots/roster-arena-battleground.png) |
+| **Valley of the Jedi Tower** | **Jedi High School** |
+| [![Maw against Kyle Katarn on a round landing pad before a grey tower in a canyon](screenshots/roster-arena-tower.png)](screenshots/roster-arena-tower.png) | [![Trainer Kyle against Dark Kyle on a round landing pad before a lawn and a tall school](screenshots/roster-arena-school.png)](screenshots/roster-arena-school.png) |
 
 ## Build the roster
 
@@ -22,7 +24,7 @@ You need:
 
 - the US disc of *Masters of Teräs Käsi* (`SLUS-00562`) as a CUE and BIN image,
 - Jedi Knight, Mysteries of the Sith or both, as installed,
-- Python 3.10 or newer with `numpy` and `Pillow`, and about 100 MB of free space.
+- Python 3.10 or newer with `numpy` and `Pillow`, and about 110 MB of free space.
 
 ```sh
 python3 -m pip install numpy Pillow
@@ -33,15 +35,15 @@ python3 -B tools/import_jk_roster.py \
   --out "../psx-work/roster-jk-mots"
 ```
 
-It takes about a minute and a half. Keep the disc image, the games and the roster outside this repository. Leave out `--mots` or `--jkdf2` if you only have one of the two:
+It takes one to two minutes. Keep the disc image, the games and the roster outside this repository. Leave out `--mots` or `--jkdf2` if you only have one of the two:
 
 | You have | Fighters | Arenas |
 | --- | --- | --- |
-| both games | all 34 | all four |
-| Jedi Knight | 23 | Valley of the Jedi, Canyon Oasis, Battleground Jedi |
-| Mysteries of the Sith | 30. Boc, Gorc, Pic and Maw are only in Jedi Knight's campaign | Dromund Kaas temple |
+| both games | all 34 | all six |
+| Jedi Knight | 23 | all but the Dromund Kaas temple |
+| Mysteries of the Sith | 30. Boc, Gorc, Pic and Maw are only in Jedi Knight's campaign. Jerec, Sariss and Yun wear their plainer player skins | Dromund Kaas temple |
 
-**Build it again if yours has no `arenas.tsv`.** An older one still loads, but it has no arenas, and from before 29 December 2026 its fighters have the moves, guns and sounds of Teräs Käsi's.
+**Build it again if yours has fewer than six lines in `arenas.tsv`.** An older one still loads, but it lacks what has been added since.
 
 | Option | What it does |
 | --- | --- |
@@ -132,7 +134,7 @@ Characters that *Masters of Teräs Käsi* has itself are left out: Luke, Vader, 
 
 - **They are Jedi Knight's,** models and pictures of the shots included. Who carries what follows the campaigns' characters and the personalities of MotS's multiplayer. Bossk has the concussion rifle, the scout trooper an E-11 with a scope. Most have a second way to fire.
 - **Damage** is on this game's scale. A pistol's shot costs about a sixteenth of a full life; Han Solo's costs a tenth. A repeater's cost less each, a charge from the rail detonator more.
-- **Lightsabers** have the colors, lengths and hilts of Jedi Knight. A blade that is only held up turns every third blaster bolt aside. **△+□** is a short wave of the Force, and everything that the roster's weapons fire flies back at the one who fired it. The guns of the game's own fighters are not touched by either.
+- **Lightsabers** have the colors, lengths and hilts of Jedi Knight, and lie in the hand as they do there. A blade that is only held up turns every third blaster bolt aside. **△+□** is a short wave of the Force, and everything that the roster's weapons fire flies back at the one who fired it. The guns of the game's own fighters are not touched by either.
 
 ### Sounds
 
@@ -148,9 +150,12 @@ Jedi Knight's levels do not fit: a ring here is 25 metres wide, and most of thei
 | **DROMUND KAAS TEMPLE** | MotS | A star disc in a round hall, warriors on the gates, fires on the columns, a band of glowing signs under the dome |
 | **CANYON OASIS** | Jedi Knight | A metal deck in the pool. The lit catwalk on its orange columns, cliffs, a grey sky |
 | **BATTLEGROUND JEDI** | Jedi Knight | Bare rock beside the wreck of the ship, torn open and burning, and a stream along the other side |
+| **VALLEY OF THE JEDI TOWER** | Jedi Knight | Maw's landing pad, high up in a canyon. The tower at the end of a catwalk, and on the other side a cargo ship that is longer than one can see |
+| **JEDI HIGH SCHOOL** | Jedi Knight | A landing pad above the lights of a town. A catwalk leads to the lawn and the green arch of the school |
 
 - **In Versus and Practice** you [choose](#in-the-character-select). In Arcade, Survival and Team Battle about every second match with one of the roster is in one of them.
-- **In all four a push over the edge counts,** as in the game's own.
+- **In all six a push over the edge counts,** as in the game's own. From the two landing pads it is a long way down.
+- **Jedi High School** is after the landing pad and the entrance of *Jedi's High School*, the multiplayer level that **PeD_HeAd** released on 2 May 1999 and players know as JHS. You do not need his level, and nothing of it is used: the pad, the walls and the grass are Jedi Knight's own.
 - **[How the game keeps an arena](arenas.md)** has what they are built on, and how to add one.
 
 ## The files of a roster
@@ -199,7 +204,7 @@ Only the first five of a fighter's files are needed. Without `moves.bin`, `arms.
 
 - **The player's side** is in `src/`: [roster.c](../src/roster.c) (character select, loading, models, names), [roster_moves.c](../src/roster_moves.c) (movesets, strings, Boc's second lightsaber), [roster_shots.c](../src/roster_shots.c) (weapons and powers), [roster_arenas.c](../src/roster_arenas.c) and [roster_sounds.c](../src/roster_sounds.c). Twenty-seven [wrappers](../config/slus_00562.json), `motk_roster_*`, `motk_moves_*` and `motk_arenas_*`, call it. With a roster the game gets 4 MB of memory in place of 2, for the animations.
 - **The importer's** is in [tools/jk_roster/](../tools/jk_roster/): [fighters.py](../tools/jk_roster/fighters.py) has a function for each fighter, which says what he can do, in the words of [styles.py](../tools/jk_roster/styles.py). [weapons.py](../tools/jk_roster/weapons.py) has the guns, [sabers.py](../tools/jk_roster/sabers.py) the lightsabers, [manifest.py](../tools/jk_roster/manifest.py) the list. The arenas are in [arenas.py](../tools/jk_roster/arenas.py), built with [arena.py](../tools/jk_roster/arena.py). The readers for Jedi Knight's files are in [sith.py](../tools/jk_roster/sith.py).
-- **To try a fighter:** `--option roster_fight=bossk,kyle_katarn` sends these two into the next match, whoever was chosen. The game's own fighters go by the names of their files, `dv` for Darth Vader. `-` leaves a side as it is. Behind a second comma comes the arena, `0` to `8` for the game's or `valley`, `temple`, `oasis` or `battleground`.
+- **To try a fighter:** `--option roster_fight=bossk,kyle_katarn` sends these two into the next match, whoever was chosen. The game's own fighters go by the names of their files, `dv` for Darth Vader. `-` leaves a side as it is. Behind a second comma comes the arena, `0` to `8` for the game's or `valley`, `temple`, `oasis`, `battleground`, `tower` or `school`.
 - **Tests:** `tests/test_roster_*.py`, `tests/test_jk_*.py`. They need neither the disc nor Jedi Knight. [A made-up fighter](../tests/made_up_fighter.py) stands in for the game's.
 
 ### How it was checked
@@ -207,12 +212,12 @@ Only the first five of a fighter's files are needed. Without `moves.bin`, `arms.
 With the real disc and both games, on Linux, on 29 December 2026:
 
 - **Fights:** everyone once as player 1 and once as player 2, 68 fights of 40 seconds, random buttons against the computer. None stopped.
-- **Blows:** every button of all 34, alone and with a direction, armed and bare-handed, against someone within reach. Each lands. A few pass over Pic, who is small.
+- **Blows:** every button of all 34, alone and with a direction, armed and bare-handed, against someone within reach. Each lands. A few pass over Pic, who is small. The eleven with lightsabers once more after their hilts had been put right: a step away all of their 242 blows land, and at two and a half metres 8 miss, all of them kicks and low spins.
 - **Strings, chains and powers** with every gap between two presses that a hand would make. Damage as the practice mode counts it. The sounds, found in what the player mixes at the moment they belong to.
-- **The arenas:** 48 fights of 40 seconds, twelve in each, random buttons against the computer. None stopped. Fighters put over the edge, and on from there. Versus, Practice, Arcade, Survival and Team Battle; an own arena and then the game's whose place it had taken, with the game's table as it was. From 60 to 100 random places in each, a picture with bright paint behind everything, to find holes.
+- **The arenas:** 72 fights of 40 seconds, twelve in each, random buttons against the computer. None stopped. Fighters put over the edge, and on from there. Versus, Practice, Arcade, Survival and Team Battle; an own arena and then the game's whose place it had taken, with the game's table as it was. From 120 random places in each, a picture with bright paint behind everything, to find holes. From 100, at every dot, whether what is drawn last is also what is nearest.
 - **The arenas' sounds:** in a recording they begin with the fight and end with it. They are as loud as those of the game's louder arenas.
 - **The game without a roster:** the eight [recorded runs](../data/runs-us.json) come out as recorded.
 - **Damaged files:** 6,000 of a fighter's and 2,800 of an arena's, with the compiler's checks for bad memory use on. Each was refused or played.
-- **Windows,** under Wine: four fights, one in each arena, with seven of the roster and Mara Jade gave the same picture and the same sound as on Linux, bit for bit. That was the runner without a window. The player with its window, in widescreen at 4× and with the roster's textures, drew one of these fights through Mesa's software Vulkan, again with the very same picture.
+- **Windows,** under Wine, before the last two arenas were there: four fights, one in each arena, with seven of the roster and Mara Jade gave the same picture and the same sound as on Linux, bit for bit. That was the runner without a window. The player with its window, in widescreen at 4× and with the roster's textures, drew one of these fights through Mesa's software Vulkan, again with the very same picture.
 
 **Not tried yet:** a real Windows PC, a graphics card, a gamepad. Nobody has listened to it yet.

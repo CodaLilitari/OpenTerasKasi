@@ -139,3 +139,4 @@ class FighterSpec:
     saber_rgb2: tuple[int, int, int] | None = None      # the second costume's blade
     palette: str = ""               # the colormap of the level he is from, misc/cmp/*.cmp
     own_body: bool = False          # keeps his own proportions: a character of the campaign, not a player skin
+    skin: str = ""                  # his player skin, for those who have only Mysteries of the Sith

@@ -13,7 +13,7 @@ from made_up_fighter import CHAIN, ROOT, STAB, SWING, fighter
 from test_roster_arms import Archives, recording, texture
 from test_roster_runtime import SOURCES, STUBS_C, build_headless
 
-from jk_roster.arms import NO_FLASH, Pictures, Shot, write_arms
+from jk_roster.arms import BURNS, NO_FLASH, Pictures, Shot, write_arms
 from jk_roster.moves import MoveSet
 from jk_roster.sounds import Sounds
 
@@ -38,7 +38,7 @@ extern int sounds_played;
 
 enum { ENTRY = 0x80150000u, TABLE = 0x80120000u, ROWS = 0x8011F000u, BUTTONS = 0x8011F100u, COMMANDS = 0x8011E000u,
        PLAYER = 0x800802A0u, PLAYER_BYTES = 0x2A0u, RECORDS = 0x8011D000u, ACTORS = 0x8011D100u, FRAME = 0x8011D300u,
-       PAD = 0x8011D400u, NODES = 0x80100000u, PLACES = 0x80108000u, SPRITES = 0x80110000u, SPRITE = 0x200u, SPRITE_MAX = 60u };
+       PAD = 0x8011D400u, NODES = 0x80100000u, PLACES = 0x80108000u, SPRITES = 0x80110000u, SPRITE = 0x200u, SPRITE_MAX = 60u, PUFF_COLOR = 0xC8u };
 
 const char *psx_game_option(const char *name) { (void)name; return NULL; }
 void psx_game_option_reject(const char *name) { (void)name; }
@@ -131,6 +131,18 @@ static void place(unsigned side, uint32_t joint, int32_t x, int32_t y, int32_t z
     put_u32(node + 0x3Cu, (uint32_t)z);
 }
 
+/* The game draws a sprite and then lets it move, one after the other. How far from the ball was its glow drawn, and how
+ * many of the clouds behind it have its color? */
+static int watched, apart;
+static unsigned burning;
+static void drawn(uint32_t i, uint32_t sprite) {
+    static int32_t ball;
+    int32_t x = guest_s32(sprite + 8u);
+    if (i == 0) ball = x;
+    if (i == 1 && abs(x - ball) > apart) apart = abs(x - ball);
+    if (i > 1 && guest_u32(sprite + PUFF_COLOR) == 0xFF8040u) burning++;
+}
+
 /* One of the match's frames: the clock, the move's routine and every sprite's. */
 static void frame(psx_cpu *c, unsigned shooter, int now) {
     put_u32(0x800AAE04u, guest_u32(0x800AAE04u) + 512u);
@@ -145,6 +157,7 @@ static void frame(psx_cpu *c, unsigned shooter, int now) {
         uint32_t s = SPRITES + i * SPRITE;
         if (!guest_u32(s + 0x1F0u)) continue;
         if (guest_u32(s + 0xB8u) & 1u) { put_u32(s + 0x1F0u, 0); continue; }
+        if (watched) drawn(i, s);
         c->r[4] = s;
         psx_call(c, guest_u32(s + 0xACu), 0);
     }
@@ -307,6 +320,10 @@ int main(int argc, char **argv) {
     shoot(&cpu, "back", 120, PARRY, 40);
     shoot(&cpu, "arc", 121, STAB, 60);
     shoot(&cpu, "mine", 122, STAB, 120);
+    watched = 1;
+    shoot(&cpu, "ball", 123, STAB, 40);
+    watched = 0;
+    printf("glow: apart=%d burning=%d\n", apart, burning > 20u);
     unsigned glanced = 0;
     for (unsigned i = 0; i < 60; i++) {
         put_u32(PLAYER + PLAYER_BYTES + 0xDCu, 0);
@@ -330,11 +347,13 @@ def write_fighter(folder: Path) -> None:
         "bolt": Shot(speed=0x200, damage=15, joint=0x0D, origin=0, image="bolt", length=0x200, fire="zap"),
         "arc": Shot("arc", life=24, damage=4, every=6, blast_damage=12, radius=0x1400, joint=0x0D, origin=0x10, image="bolt",
                     glow=0xFF8040, glow_size=0x100, power=0x40, flags=NO_FLASH | 4),
+        "ball": Shot(speed=0x100, life=40, damage=8, joint=0x10, origin=0, image="bolt", width=0x100, trail="glow", trail_size=0x100,
+                     trail_life=5, glow=0xFF8040, glow_size=0x100, flags=NO_FLASH | BURNS),
         "mine": Shot("mine", 0x60, 60, 4, joint=0x0D, origin=0, gravity=0x18, radius=0x380, blast=0x1400, blast_damage=34, image="bolt",
                      burst="glow", flags=NO_FLASH),
     }
     m.shots = list(shots)
-    for move, name in zip((120, 121, 122), shots):
+    for move, name in zip((120, 121, 123, 122), shots):
         m.fires(move, name)
     m.change(SWING, damage=33)
     m.strings += [(STAB, "B", SWING), (SWING, "D", 130), (STAB, "D", 131), (SWING, "C", CHAIN)]
@@ -409,6 +428,9 @@ class TestRosterFight(unittest.TestCase):
                   "mine: hits=1 damage=34 own=0")
         glanced = int(self.said.split("glanced=")[1].split()[0])
         self.assertTrue(8 <= glanced <= 34, glanced)
+
+    def test_a_glow_stays_with_its_ball(self) -> None:
+        self.says("ball: hits=1 damage=8 own=0 owndamage=0", "glow: apart=0 burning=1")
 
     def test_damaged_files_are_left_alone(self) -> None:
         rnd = random.Random(7)

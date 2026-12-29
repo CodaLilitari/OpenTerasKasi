@@ -1,14 +1,15 @@
 """The lightsabers as Jedi Knight and Mysteries of the Sith have them.
 
 A blade's textures, length and width are in the scripts, one jkSetSaberInfo for each (cog/darkjedi_*.cog, MotS's
-kyle_m.cog), and the campaign's characters have their hilts in their own models. Kyle's is sabg.3do.
+kyle_m.cog), and the campaign's characters have their hilts in their own models, each in its place in the hand.
+Kyle's is sabp.3do, which lies about to be picked up. In his hand the games have a coarse one, sabg.3do.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
-from .sith import (JKU_TO_METERS, SithAssets, Vec3, _build_part_from_raw, _decode_used_materials, _mat3_identity, decode_mat,
-                   parse_3do)
+from .sith import (JKU_TO_METERS, SithAssets, Vec3, _arm_tpose_matrix, _build_part_from_raw, _decode_used_materials, _mat3_rot_x,
+                   _mat3_vec, decode_mat, jk_to_tk, parse_3do)
 from .types import MatTexture, MeshPart
 
 RGB = tuple[int, int, int]
@@ -17,7 +18,7 @@ RGB = tuple[int, int, int]
 @dataclass(frozen=True)
 class Saber:
     colors: tuple[str, str]                             # the blade's textures, saber<color>0.mat, for the two costumes
-    hilts: tuple[tuple[str, str, str], ...] = (("jkdf2", "sabg.3do", ""), ("mots", "sabg.3do", ""))   # game, model, node
+    hilts: tuple[tuple[str, str, str], ...] = (("jkdf2", "sabp.3do", ""), ("mots", "sabp.3do", ""))   # game, model, node
     length: float = 0.120                               # Jedi Knight's units, 10 metres each
     base: float = 0.003                                 # half the blade's width
     left: bool = False                                  # held in the left hand
@@ -26,7 +27,9 @@ class Saber:
     size: float = 1.0                                   # hilt and blade; Gorc's would reach across half an arena
 
 
-_KYLE = (("jkdf2", "sabg.3do", ""), ("mots", "sabg.3do", ""))
+_KYLE = (("jkdf2", "sabp.3do", ""), ("mots", "sabp.3do", ""))
+KYLE_LENGTH = 0.277                                     # metres, as sabg.3do. sabp.3do is three times as large, and aslant
+KYLE_GRIP = (-0.020, 0.091, -0.056)                     # its front end from the joint of the hand, as in MotS's kkboss.3do
 
 
 def _of(model: str, node: str) -> tuple[tuple[str, str, str], ...]:
@@ -51,9 +54,10 @@ SABERS: dict[str, Saber] = {
 @dataclass
 class SaberMesh:
     saber: Saber
-    hilt: MeshPart                                      # vertices in metres from the palm, the blade ahead at +z
-    second: MeshPart | None
-    root: float = 0.0                                   # where the blade begins, inside the hilt
+    hilt: MeshPart                                      # vertices in metres from where the blade begins, the blade ahead at +z
+    grip: Vec3                                          # where that is, from the joint of the hand
+    second: MeshPart | None = None
+    second_grip: Vec3 = (0.0, 0.0, 0.0)
     materials: dict[str, MatTexture] = field(default_factory=dict)
     rgb: tuple[RGB, RGB] = ((255, 255, 255), (255, 255, 255))
     palettes: tuple[tuple[int, ...], tuple[int, ...]] = ((), ())
@@ -95,12 +99,14 @@ def blade_palette(assets: SithAssets, name: str) -> tuple[int, ...]:
     return tuple(out)
 
 
-def _hilt(assets: SithAssets, game: str, model: str, node_name: str, palette: str
-          ) -> tuple[MeshPart, dict[str, MatTexture], float] | None:
+def _hilt(assets: SithAssets, game: str, model: str, node_name: str, palette: str, left: bool = False
+          ) -> tuple[MeshPart, dict[str, MatTexture], Vec3] | None:
+    """A hilt with its textures and its place in the hand, whose arm is stretched out to the side as in the game's models."""
     try:
         raw = parse_3do(assets.read_3do(model, prefer=game))
     except (FileNotFoundError, KeyError):
         return None
+    hand = _arm_tpose_matrix(6 if left else 12)
     for node in raw.nodes:
         if not 0 <= node.mesh_idx < len(raw.geoset0_meshes) or (node_name and node.name.lower() != node_name):
             continue
@@ -108,21 +114,20 @@ def _hilt(assets: SithAssets, game: str, model: str, node_name: str, palette: st
         if not mesh.verts:
             continue
         materials = _decode_used_materials(assets, raw, prefer=game, palette=palette if node_name else "")
-        part = _build_part_from_raw(raw, mesh, node.pivot, materials, mirror_x_tk=False, rot_tk=_mat3_identity(),
-                                    jk_node_idx=node.idx, jk_node_name=node.name, tk_bone_id=0x1011, joint_world_m=(0.0, 0.0, 0.0),
-                                    child_world_m=None)
-        ahead = node.pos[1] * JKU_TO_METERS if node_name else 0.0
-        part.tris = [t for t in part.tris if not t.mat_name.startswith("kyhand")]
+        part = _build_part_from_raw(raw, mesh, node.pivot, materials, mirror_x_tk=False,
+                                    rot_tk=hand if node_name else _mat3_rot_x(45.0), jk_node_idx=node.idx, jk_node_name=node.name,
+                                    tk_bone_id=0x1011, joint_world_m=(0.0, 0.0, 0.0), child_world_m=None)
         used = sorted({v for t in part.tris for v in t.verts})
         number = {v: i for i, v in enumerate(used)}
-        verts, normals = [part.verts[v] for v in used], [part.normals[v] for v in used]
+        part.verts, part.normals = [part.verts[v] for v in used], [part.normals[v] for v in used]
         part.tris = [replace(t, verts=tuple(number[v] for v in t.verts)) for t in part.tris]  # type: ignore[arg-type]
-        size: Vec3 = tuple(max(v[i] for v in verts) - min(v[i] for v in verts) for i in range(3))  # type: ignore[assignment]
-        if size[1] > size[2]:                           # Kyle's hangs down from his hand
-            verts, normals = [(x, z, -y) for x, y, z in verts], [(x, z, -y) for x, y, z in normals]
-        part.verts, part.normals = [(x, y, z + ahead) for x, y, z in verts], normals
+        at = tuple(c * JKU_TO_METERS for c in node.pos)
+        if not node_name:                               # Kyle's
+            at, front = KYLE_GRIP, max(v[2] for v in part.verts)
+            size = KYLE_LENGTH / (front - min(v[2] for v in part.verts))
+            part.verts = [(x * size, y * size, (z - front) * size) for x, y, z in part.verts]
         names = {t.mat_name for t in part.tris}
-        return part, {k: v for k, v in materials.items() if k in names}, ahead
+        return part, {k: v for k, v in materials.items() if k in names}, _mat3_vec(hand, jk_to_tk(*at))  # type: ignore[arg-type]
     return None
 
 
@@ -132,14 +137,15 @@ def load_saber(assets: SithAssets, name: str) -> SaberMesh | None:
         return None
     saber = SABERS[name]
     for game, model, node in saber.hilts:
-        found = _hilt(assets, game, model, node, saber.palette)
+        found = _hilt(assets, game, model, node, saber.palette, saber.left)
         if found is None:
             continue
-        part, materials, root = found
-        other = _hilt(assets, game, model, saber.second, saber.palette) if saber.second and node else None
+        part, materials, grip = found
+        mesh = SaberMesh(saber, part, grip, materials=materials,
+                         rgb=(blade_color(assets, saber.colors[0]), blade_color(assets, saber.colors[1])),
+                         palettes=(blade_palette(assets, saber.colors[0]), blade_palette(assets, saber.colors[1])))
+        other = _hilt(assets, game, model, saber.second, saber.palette, True) if saber.second and node else None
         if other:
-            materials = {**other[1], **materials}
-        return SaberMesh(saber, part, other[0] if other else None, root, materials,
-                         (blade_color(assets, saber.colors[0]), blade_color(assets, saber.colors[1])),
-                         (blade_palette(assets, saber.colors[0]), blade_palette(assets, saber.colors[1])))
+            mesh.second, mesh.second_grip, mesh.materials = other[0], other[2], {**other[1], **materials}
+        return mesh
     return None

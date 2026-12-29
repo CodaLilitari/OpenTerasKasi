@@ -85,7 +85,7 @@ These four show [what the settings do](../picture.md). The player drew them on 2
 
 ### Optional JKDF2 & MotS roster
 
-These show the [optional fighters from Jedi Knight and Mysteries of the Sith](../roster.md): `build/motk-play` with the disc and a roster made from both games, at 1280 × 720, widescreen, 4×, Steady 3D, with the roster's textures. Each came from a script of button presses and the option [`roster_fight`](../roster.md#for-developers), and the frame is the one after which the player stopped. The power bars were filled by the script. The arenas' pictures were taken the same way and then made smaller, to 960 × 540. In two of them the script has turned the line on which the fighters stand, to show another side.
+These show the [optional fighters from Jedi Knight and Mysteries of the Sith](../roster.md): `build/motk-play` with the disc and a roster made from both games, at 1280 × 720, widescreen, 4×, Steady 3D, with the roster's textures. Each came from a script of button presses and the option [`roster_fight`](../roster.md#for-developers), and the frame is the one after which the player stopped. The power bars were filled by the script. The arenas' pictures were taken the same way and then made smaller, to 960 × 540. In some of them the script has turned the line on which the fighters stand, to show another side.
 
 | Screenshot | What it shows | Frame |
 | --- | --- | --- |
@@ -99,3 +99,5 @@ These show the [optional fighters from Jedi Knight and Mysteries of the Sith](..
 | [roster-arena-temple.png](roster-arena-temple.png) | Dromund Kaas temple: Mara Jade against Dark Kyle | 1628 |
 | [roster-arena-oasis.png](roster-arena-oasis.png) | Canyon Oasis, turned by 45°: Yun against Kyle Katarn | 1684 |
 | [roster-arena-battleground.png](roster-arena-battleground.png) | Battleground Jedi, turned by 40°: Sariss against Kyle Katarn | 1636 |
+| [roster-arena-tower.png](roster-arena-tower.png) | Valley of the Jedi Tower: Maw's spin against Kyle Katarn | 1636 |
+| [roster-arena-school.png](roster-arena-school.png) | Jedi High School: Trainer Kyle against Dark Kyle | 1636 |

@@ -1,6 +1,6 @@
 # How the game keeps an arena
 
-An arena is one file of the disc's `FILE.WFF`, `<name>.arn`, and an entry in a table of the program. The [optional roster](roster.md) has four more, built from Jedi Knight's textures and props by [arena.py](../tools/jk_roster/arena.py) and [arenas.py](../tools/jk_roster/arenas.py). This page says what was found out for them. Addresses are those of the US `SLUS_005.62`. Everything here was read from the program or watched in the running game; what is a guess says so.
+An arena is one file of the disc's `FILE.WFF`, `<name>.arn`, and an entry in a table of the program. The [optional roster](roster.md) has six more, built from Jedi Knight's textures and props by [arena.py](../tools/jk_roster/arena.py) and [arenas.py](../tools/jk_roster/arenas.py). This page says what was found out for them. Addresses are those of the US `SLUS_005.62`. Everything here was read from the program or watched in the running game; what is a guess says so.
 
 ## The file
 
@@ -46,7 +46,7 @@ The lens is 512 dots on a screen of 512 × 240. The camera is 2.3 to 4.9 metres 
 `f_80017BDC` draws the faces. A few of its rules decide what an arena can look like:
 
 - **A four is two threes,** its corners in the order of a Z. If the first three look away or have no size on the screen, all of it is left out.
-- **What is nearer is drawn later,** by the farthest corner of each face, in 2,048 steps. Of two in the same step the one that comes later in the model is drawn first.
+- **What is nearer is drawn later,** by the farthest corner of each face, in 2,048 steps of 16 units. All that is more than 49 metres away shares the last one. Of two in the same step the one that comes later in the model is drawn first.
 - **The console leaves out a piece** of more than 1,023 dots in width. So the ground near the camera has to be in pieces of about 3 metres.
 - **Where two surfaces meet** and one has a corner in the middle of the other's edge, single dots stay open along it.
 
@@ -68,5 +68,7 @@ While two lightsabers clash, the game hides the arena for a moment and flashes. 
 ## The roster's arenas
 
 [roster_arenas.c](../src/roster_arenas.c) lets the game load one of its nine, and at that moment puts the backdrop, the model and the movements of another in its place, with its colors, lights and ring. All nine entries are put back before the next match. A step sounds as in the game's arena whose place it takes. Bespin, the Death Star and the throne room have one recording for it, the Carbon Chamber and Endor another, Hoth, the Rancor's cave and the Tusken's desert a third, Dagobah its own. What each sounds like is a guess from the places; nobody has listened yet.
+
+**Scenery has an order of its own.** By its farthest corner, a piece of a cliff 11 metres wide can count as nearer than the pillar in front of it, and then it covers the pillar. So what nobody can get behind carries a mark of ours in the file, `0x8000` in the flags of its faces: walls, cliffs, the ground outside the ring. `motk_arenas_faces` moves its corners into the last step just before the game sorts them. There the order in the model decides, and that is `scenery` in [arenas.py](../tools/jk_roster/arenas.py), what is farthest first. The ring, and what stands free around it, the game sorts as ever.
 
 An arena's file, `OARN` version 1, is described at the head of [roster_arenas.c](../src/roster_arenas.c), the way one is built at the heads of [arena.py](../tools/jk_roster/arena.py) and [arenas.py](../tools/jk_roster/arenas.py). To add one, write a function that puts its faces up and an entry in `ARENAS`.

@@ -22,7 +22,7 @@ from .types import MatTexture
 MAGIC, VERSION = b"OARM", 1
 SHEET, PAGE = 512, 256
 WAYS = {"straight": 0, "lob": 1, "seek": 2, "blast": 3, "arc": 4, "mine": 5}
-AGAIN, NO_FLASH, BOTH_HANDS, PULLS = 1, 2, 4, 8
+AGAIN, NO_FLASH, BOTH_HANDS, PULLS, BURNS = 1, 2, 4, 8, 16
 HAND, OTHER_HAND, GRIP, MUZZLE, BARREL = 0x0D, 0x10, 0x11, 0x13, 0x3001
 UNITS_PER_JKU = 16830.0             # a fighter of 0.18 stands 3030 tall
 

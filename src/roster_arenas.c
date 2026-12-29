@@ -47,12 +47,16 @@ enum {
     EFFECT_GLOW      = 0x80083058u,
     EFFECT_MIST      = 0x800833A0u,     /* Dagobah's */
     SCRATCH_PLACE    = 0x800D1600u,     /* 12 bytes; roster.c says why this memory is free */
+    ADDR_DEPTHS      = 0x1F800108u,     /* how far away the corners of the part are that is being drawn */
+    ADDR_FIRST_STEP  = 0x1F80031Cu,     /* what the game adds to a face's step in the drawing order */
+    PART_CORNERS     = 66u,
 
     THE_GAMES        = 9u,
     MAX_ARENAS       = 32u,
     NAME_BYTES       = 32u,
     FILE_MAGIC       = 0x4E52414Fu,     /* "OARN" */
     FILE_VERSION     = 1u,
+    SCENERY          = 0x8000u,         /* a flag of our own for a list of faces, see motk_arenas_faces */
     HEADER_BYTES     = 0x200u,
     MAX_FIRES        = 16u,
     BACKDROP_BYTES   = 0x11000u,
@@ -108,7 +112,7 @@ static uint32_t part_ends(const uint8_t *m, uint32_t at, uint32_t size, uint32_t
     uint32_t children = le32(m + at + 12u), page = m[at + 16u], palette = (uint32_t)m[at + 18u] | (uint32_t)m[at + 19u] << 8;
     uint32_t mixing = m[at + 17u], corners = le32(m + at + 20u);
     at += 24u;
-    if (children > 120u || corners > 66u || corners % 3u || page >= pages || mixing > 4u || palette >= palettes) return 0;
+    if (children > 120u || corners > PART_CORNERS || corners % 3u || page >= pages || mixing > 4u || palette >= palettes) return 0;
     uint32_t body = corners / 3u * 20u + corners * 4u + 4u;
     if (body > size - at) return 0;
     uint32_t groups = le32(m + at + body - 4u);
@@ -119,7 +123,7 @@ static uint32_t part_ends(const uint8_t *m, uint32_t at, uint32_t size, uint32_t
         uint32_t flags = le32(m + at), listed = (uint32_t)m[at + 6u] | (uint32_t)m[at + 7u] << 8;
         uint32_t faces = (uint32_t)m[at + 4u] | (uint32_t)m[at + 5u] << 8, each = flags & 0x400u ? 4u : 3u;
         at += 8u;
-        if ((flags & ~0x6F00u) || !(flags & 0x800u) || !(flags & 0x100u) || listed != faces * each || listed * 4u > size - at) return 0;
+        if ((flags & ~(0x6F00u | SCENERY)) || !(flags & 0x800u) || !(flags & 0x100u) || listed != faces * each || listed * 4u > size - at) return 0;
         for (uint32_t k = 0; k < listed; k++, at += 4u)
             if (((uint32_t)m[at] | (uint32_t)m[at + 1u] << 8) >= corners) return 0;
     }
@@ -328,6 +332,23 @@ static void effect(psx_cpu *c, uint32_t what, uint32_t pictures, const uint8_t *
         put_u32(SCRATCH_PLACE + 4u * k, le32(where + 4u * k) + (uint32_t)off);
     }
     (void)call_guest(c, FN_EFFECT, what, pictures, SCRATCH_PLACE, mirrored, NULL, 0u);
+}
+
+/* Faces of a part with their flags in a3, for 0x80017bdc and 0x80017dd8. The game sorts faces by the farthest corner of
+ * each, in 2,048 steps of 16 units. What is farther away shares the last step, and there the one that comes later in
+ * the model is drawn first. So a piece of a cliff can cover the pillar in front of it, if one of its corners is nearer
+ * than the pillar's. What the file marks as scenery goes into the last step altogether, in the order that the importer
+ * has chosen. Corners that are too near for the game stay where they are. */
+void motk_arenas_faces(psx_cpu *c, psx_func original) {
+    if (!my.on || !(c->r[7] & SCENERY)) { original(c); return; }
+    uint32_t depths[PART_CORNERS], moved[PART_CORNERS], first;
+    psx_guest_read(ADDR_FIRST_STEP, &first, sizeof first);
+    psx_guest_read(ADDR_DEPTHS, depths, sizeof depths);
+    for (uint32_t i = 0; i < PART_CORNERS; i++)
+        moved[i] = depths[i] + ((int32_t)((depths[i] >> 4) + first) >= 8 ? 2048u << 4 : 0u);
+    psx_guest_write(ADDR_DEPTHS, moved, sizeof moved);
+    original(c);
+    psx_guest_write(ADDR_DEPTHS, depths, sizeof depths);
 }
 
 /* 0x80043f50: once a frame of a match, thirty times a second. */

@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Callable
 
-from .arms import BOTH_HANDS, HAND, NO_FLASH, OTHER_HAND, PULLS, Shot, light
+from .arms import BOTH_HANDS, BURNS, HAND, NO_FLASH, OTHER_HAND, PULLS, Shot, light
 from .styles import (BLADE, FAR, LEFT_HAND, MIDDLE, NEAR, RIGHT_HAND, SECOND_BLADE, SHOTS, SOUND_AWAY, SOUND_DRAW,
                      SOUND_HIT, SOUND_SWING, VERY_FAR, Style)
 from .weapons import CHARGE, FLASH, THERMAL
@@ -18,24 +18,25 @@ BLUE, PALE, WHITE, RED, FIRE = (light(80, 110, 255), light(150, 190, 255), light
                                 light(255, 130, 40))
 
 # ---- the Force -----------------------------------------------------------------------------------------------
+# It comes from the hand without the lightsaber, which Jedi Knight's animations stretch out: the left, but for Pic.
 LIGHTNING = Shot("arc", life=24, damage=4, level=2, push=4, radius=0x1100, every=6, blast_damage=12, blast_reaction=49, power=0x58,
                  joint=HAND, origin=OTHER_HAND, image="spark:ligt3", width=0x48, burst="glow", burst_size=0x240, glow=BLUE,
                  glow_size=0x160, fire="forcelitning02/forcelightnin01", hit="forcelitning03/forcelitning02", empty="forcesee01",
                  flags=BOTH_HANDS | NO_FLASH)
-DESTRUCTION = Shot(speed=0x1C0, life=48, damage=8, level=2, push=12, heavy=1, blast=0x700, blast_damage=34, power=0x60, joint=HAND,
-                   origin=0, image="forcedstruct+", width=0x110, trail="glow", trail_size=0x1C0, trail_life=8, burst="destruct8+",
-                   burst_size=0x700, glow=FIRE, glow_size=0x200, fire="forcedestruct01", hit="forcedestruct02",
-                   empty="forcesee01", flags=NO_FLASH)
-THROW_UP = Shot("blast", 0x500, 2, 0, level=2, push=14, heavy=1, blast=0xA00, blast_damage=8, blast_reaction=49, power=0x28, joint=HAND,
+DESTRUCTION = Shot(speed=0x1C0, life=48, damage=8, level=2, push=12, heavy=1, blast=0x700, blast_damage=34, power=0x60, joint=OTHER_HAND,
+                   origin=0, image="forcedstruct+", width=0x200, trail="glow", trail_size=0x340, trail_life=9, burst="destruct8+",
+                   burst_size=0x980, glow=FIRE, glow_size=0x340, fire="forcedestruct01", hit="forcedestruct02",
+                   empty="forcesee01", flags=NO_FLASH | BURNS)
+THROW_UP = Shot("blast", 0x500, 2, 0, level=2, push=14, heavy=1, blast=0xA00, blast_damage=8, blast_reaction=49, power=0x28, joint=OTHER_HAND,
                 origin=0, glow=PALE, glow_size=0x500, fire="fpush/forcethrow01", empty="forcesee01", flags=NO_FLASH)
-PULL = Shot("blast", 0x600, 2, 0, level=2, push=10, heavy=1, blast=0xD00, blast_damage=6, blast_reaction=50, power=0x28, joint=HAND,
+PULL = Shot("blast", 0x600, 2, 0, level=2, push=10, heavy=1, blast=0xD00, blast_damage=6, blast_reaction=50, power=0x28, joint=OTHER_HAND,
             origin=0, glow=PALE, glow_size=0x380, fire="forcepull01", empty="forcesee01", flags=NO_FLASH | PULLS)
-BLINDING = Shot("blast", 0x500, 2, 0, level=2, push=1, blast=0xC00, blast_damage=4, blast_reaction=58, power=0x40, joint=HAND, origin=0,
+BLINDING = Shot("blast", 0x500, 2, 0, level=2, push=1, blast=0xC00, blast_damage=4, blast_reaction=58, power=0x40, joint=OTHER_HAND, origin=0,
                 glow=WHITE, glow_size=0x900, fire="forceblind01", empty="forcesee01", flags=NO_FLASH)
 SIGHT = Shot("arc", life=40, damage=4, level=2, push=1, radius=0x1400, every=9, blast_damage=14, blast_reaction=43, power=0x80,
              joint=HAND, origin=OTHER_HAND, burst="glow", burst_size=0x540, glow=RED, fire="forcedsight01", hit="forcedsight02",
              empty="forcesee01", flags=NO_FLASH)
-ROCKS = Shot("straight", speed=0x220, life=40, damage=9, level=2, push=8, count=3, every=5, fan=0x50, power=0x38, joint=HAND, origin=0,
+ROCKS = Shot("straight", speed=0x220, life=40, damage=9, level=2, push=8, count=3, every=5, fan=0x50, power=0x38, joint=OTHER_HAND, origin=0,
              image="turn:rok_2/turn:rok_1", width=0xA0, burst="glow", burst_size=0x180, glow=light(150, 130, 110),
              fire="forcethrow01", hit="expl_07", empty="forcesee01", flags=NO_FLASH)
 QUAKE = Shot("blast", 0, 2, 0, level=1, push=3, heavy=1, blast=0xC00, blast_damage=16, blast_reaction=51, power=0x20, joint=HAND, origin=0,
@@ -223,11 +224,12 @@ def gorc(s: Style) -> None:
     """The largest and the slowest, with a blade as long as a man: every blow knocks through, and the ground shakes."""
     duelist(s, "gostand", "goblock", power=False)
     s.sounds.instead(SOUND_SWING, ["ltsaberswing07", "ltsaberswing08"], turns=True)
-    s.blow("overhead_saber", "gobonk", 40, 4, 56, pace=1.25, push=80, blend=6)
-    one = s.blow("darth_r_saber", "goslice", 30, 2, part=0, pace=1.2)
-    two = s.blow("darth_l_saber", "goslice", 34, 3, 41, part=1, pace=1.2, push=90)
+    arm = (*BLADE, 0x0C, 0x0D)                          # who is close enough for the blade to pass behind him gets the arm
+    s.blow("overhead_saber", "gobonk", 40, 4, 56, pace=1.25, push=80, joints=arm, blend=6)
+    one = s.blow("darth_r_saber", "goslice", 30, 2, part=0, pace=1.2, joints=arm)
+    two = s.blow("darth_l_saber", "goslice", 34, 3, 41, part=1, pace=1.2, push=90, joints=arm)
     s.string("BC", one, two, what="both ways")
-    s.blow("pistol_whip", "goslice", 32, 3, 38, part=1, pace=1.35, push=120)
+    s.blow("pistol_whip", "goslice", 32, 3, 38, part=1, pace=1.35, push=120, joints=arm)
     s.take(r_spin_kick_high="ch:chew_r_kick_to_head", l_front_high_kick="ch:l_front_kick", r_front_low_kick="ch:r_front_low_kick",
            r_front_kick="ch:walking_knee", r_punch="ch:chew_r_push", l_punch="ch:chew_l_push", r_spin_backhand="ch:r_hammer_punch",
            r_high_spin_saber="ls:r_saber_spin_lo_clothesline",
@@ -261,8 +263,8 @@ def pic(s: Style) -> None:
     s.take(r_front_low_kick="al:spin_low_kicks", slide="le:dive_roll", r_saber_spin_hi_clothesline="ls:light_saber_sweep")
     s.swap("l_front_high_kick", "al:spin_double_kick", push=300)        # his legs are short, so he comes nearer
     s.swap("r_kick_to_head", "al:flip_kick_cartwheel02", push=260, damage=22)
-    s.power("VX>D", "Force pull", "pijump", "pull", PULL, 40, FAR, at=3, pace=0.4)
-    s.power("VZ<D", "Force push", "pijump", "push", THROW_UP, 30, NEAR, at=3, pace=0.4)
+    s.power("VX>D", "Force pull", "pijump", "pull", replace(PULL, joint=HAND), 40, FAR, at=3, pace=0.4)
+    s.power("VZ<D", "Force push", "pijump", "push", replace(THROW_UP, joint=HAND), 30, NEAR, at=3, pace=0.4)
     s.m.nears = (1100, 2600)
 
 
@@ -272,7 +274,7 @@ def maw(s: Style) -> None:
     s.sounds.instead(SOUND_SWING, ["ltsaberswing08", "ltsaberswing06"], turns=True)
     one = s.blow("overhead_saber", "macut", 27, 2, part=0, pace=1.5, legs="overhead_saber")
     two = s.blow(None, "macut", 30, 2, 41, part=1, pace=1.5, legs="overhead_saber", push=90)
-    three = s.blow("darth_r_saber", "maspin", 24, 3, part=0, pace=1.35, legs="darth_r_saber")
+    three = s.blow("darth_r_saber", "maspin", 24, 3, part=0, pace=1.35, push=90, hit=(10, 23), free=18, legs="darth_r_saber")
     four = s.blow("darth_l_saber", "maspin", 26, 3, 41, part=1, pace=1.35, legs="darth_l_saber")
     s.string("DD", one, two, what="two chops")
     s.string("BC", three, four, what="spins with the blade out")
@@ -288,7 +290,7 @@ def maw(s: Style) -> None:
     s.pose(153, "magrip", end=20, longest=24, legs="darth_idle")
     s.sounds_as("darth_force_choke_start", "forcegrip01")
     s.tell("VX>D", "Force grip", True)
-    s.power("VZ<D", "throws rocks", "mathrow", "rocks", ROCKS, 45, FAR, at=20, legs="darth_idle")
+    s.power("VZ<D", "throws rocks", "mathrow", "rocks", ROCKS, 45, FAR, at=22, legs="darth_idle")
     s.pose(75, "mawin", legs="darth_idle")
 
 

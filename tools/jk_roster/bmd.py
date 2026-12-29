@@ -1358,6 +1358,7 @@ def _saber_nodes(
 
     The template's program draws the blade, hides it and strikes with it by the joints 0x1011 to 0x1014, so those
     stay. Its blade is stretched to the length and width in Jedi Knight's scripts and has the colors of the textures there.
+    Joint 0x1011 is where Jedi Knight's blade begins, so that a hilt lies in the hand as it does there.
     """
     key = _find_blade_orig_key(rig)
     if key is None:
@@ -1386,12 +1387,16 @@ def _saber_nodes(
     for bone_id, attachments in rig.attachments.items():
         for attachment in attachments:
             search(attachment, bone_id)
-    hand = found[0x1011][1]
     blade = _remap_attachment_subtree(found[0x1014][1], remap)
+
+    def grip(at: tuple[float, float, float]) -> tuple[int, int, int]:
+        return (round(at[0] * units), round(at[1] * units), round(at[2] * units * saber.saber.size))
+
+    in_hand, in_other = grip(saber.grip), grip(saber.second_grip)
     units *= saber.saber.size
     start, end = min(v[2] for v in blade.verts), max(v[2] for v in blade.verts)
     front = max(v[2] for v in saber.hilt.verts) * units - 40.0
-    tip = (saber.root + saber.saber.length * JKU_TO_METERS) * units
+    tip = saber.saber.length * JKU_TO_METERS * units
     stretch, wide = (tip - front) / (end - start), 1.0 + 0.6 * (saber.saber.base / 0.003 - 1.0)
 
     def along(v: tuple[int, int, int]) -> tuple[int, int, int]:
@@ -1405,7 +1410,7 @@ def _saber_nodes(
         verts = [(round(x * units), round(y * units), round(z * units)) for x, y, z in part.verts]
         return _split_part_into_mesh_chunks(node_id, verts, part.normals, part.tris, placements)
 
-    held = ParsedBmdNode(0x1011, hand.pos, 0, 0, 0, 0, [], [], [], [])
+    held = ParsedBmdNode(0x1011, in_hand, 0, 0, 0, 0, [], [], [], [])
     hang_mesh(held, hilt(saber.hilt, 0x1011), 0x0011)
     held.children.append(blade)
     belt_bone, belt = found[0x3000]
@@ -1415,14 +1420,11 @@ def _saber_nodes(
     normals = [(z, x, y) for x, y, z in saber.hilt.normals]
     hang_mesh(stowed, _split_part_into_mesh_chunks(0x3000, [(x - low, y - 200, z + 10) for x, y, z in middle], normals,
                                                    saber.hilt.tris, placements), 0x2000)
-    palm = 0x1010 if saber.saber.left else 0x100D
-    if saber.saber.left:
-        held.pos = (-hand.pos[0], hand.pos[1], hand.pos[2])
-    nodes = {palm: [held], belt_bone: [stowed]}
+    nodes = {0x1010 if saber.saber.left else 0x100D: [held], belt_bone: [stowed]}
     if saber.second is not None:
         # The other blade is not the program's: its pictures come and go with joints 0x11 and 0x14, and 0x1016 and
         # 0x1017 are there for src/roster_moves.c to strike with.
-        other = ParsedBmdNode(0x1015, (-hand.pos[0], hand.pos[1], hand.pos[2]), 0, 0, 0, 0, [], [], [], [])
+        other = ParsedBmdNode(0x1015, in_other, 0, 0, 0, 0, [], [], [], [])
         hang_mesh(other, hilt(saber.second, 0x1015), 0x0011)
         for child in other.children:
             child.id = 0x0011
