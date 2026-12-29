@@ -112,10 +112,10 @@ class WindowsSetup(unittest.TestCase):
         self.install()
         marker = (self.game / "ready.json").read_bytes()
         disc = self.manifest["image"]["bytes"] + sum(track["bytes"] for track in self.manifest["audio"])
-        full = mock.Mock(free=disc + setup.BUILD - 1)
-        with mock.patch.object(setup.shutil, "disk_usage", return_value=full):
-            with self.assertRaisesRegex(ValueError, "Setup needs 34 MB of free space"):
-                self.install()
+        for free, words in ((5_000_000, "Setup needs 34 MB of space on .* but only 5 MB are free"), (disc + setup.BUILD - 1, "Setup needs")):
+            with mock.patch.object(setup.shutil, "disk_usage", return_value=mock.Mock(free=free)):
+                with self.assertRaisesRegex(ValueError, words):
+                    self.install()
         self.assertEqual((self.game / "ready.json").read_bytes(), marker)
         self.assertEqual([p.name for p in self.home.iterdir()], ["game"])
         self.assertEqual(self.built, list(setup.TARGETS))

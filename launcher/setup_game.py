@@ -221,7 +221,7 @@ def install(source, folder, manifest, version):
     needed = manifest["image"]["bytes"] + sum(track["bytes"] for track in manifest.get("audio", [])) + BUILD
     free = shutil.disk_usage(folder).free
     if free < needed:
-        raise ValueError(f"Setup needs {needed // 10**6} MB of free space on {folder.drive or folder}. {free // 10**6} MB are left.")
+        raise ValueError(f"Setup needs {needed // 10**6} MB of space on {folder.drive or folder} but only {free // 10**6} MB are free.")
     with tempfile.TemporaryDirectory(prefix="setup-", dir=folder) as staging:
         game = Path(staging) / "game"
         game.mkdir()
