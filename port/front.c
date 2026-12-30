@@ -183,23 +183,22 @@ void front_end(uint32_t route) {
     }
 }
 
-/* At the library boundary the mixed build still calls the disc's
- * startup functions. Both builds use the original movie player. */
+/* Movies still go through the original player. */
 void game_main(void) {
-    CALL(0x80065aecu);
+    runtime_start();
     g_track_offset = 1;
     g_boot_state = 0;
     g_first_sector = 23;
-    CALL(0x8006cdd8u);
-    CALL(0x8006cb24u, 0);
-    CALL(0x8006c9f4u, ADDRESS_g_pad_data, 34, ADDRESS_g_pad_data + 34, 34);
-    CALL(0x8006ca5cu);
+    ResetCallback();
+    PadInit(0);
+    InitPAD(ADDRESS_g_pad_data, 34, ADDRESS_g_pad_data + 34, 34);
+    StartPAD();
     critical_enter();
-    CALL(0x8006e4f0u, 0);
-    CALL(0x8006e760u, 0);
+    ResetGraph(0);
+    SetGraphDebug(0);
     InitGeom();
-    CALL(0x80065bc4u);
-    CALL(0x800680e4u);
+    audio_start();
+    CdInit();
     critical_leave();
     music_startup();
     archive_open(g_first_sector);

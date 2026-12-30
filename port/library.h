@@ -36,6 +36,26 @@ struct spu_common {
 /* 80067208 */ void SpuSetCommonAttr(const struct spu_common *attr);
 /* 8006759c */ void SpuSetVoiceAttr(const struct spu_voice *voice);
 
+DATA(80091584, int32_t g_started)
+DATA(80091fac, int32_t g_cd_debug)
+DATA(80092044, ref g_cd_events[7])
+DATA(800924f0, uint32_t g_dct_limit)
+DATA(800ac0e8, uint32_t g_legacy_buttons)
+DATA(800bf2c8, int32_t g_pad_mode)
+
+/* 80065aec */ void runtime_start(void);
+/* 80065bc4 */ void audio_start(void);
+/* 800680e4 */ int32_t CdInit(void);
+/* 80068378 */ ref CdSyncCallback(ref callback);
+/* 8006bd20 */ uint32_t DecDCTvlcSize(uint32_t size);
+/* 8006bd40 */ int32_t DecDCTvlc(ref frame, ref codes);
+/* 8006c9f4 */ int32_t InitPAD(ref first, int32_t first_size, ref second, int32_t second_size);
+/* 8006ca5c */ int32_t StartPAD(void);
+/* 8006cb24 */ void PadInit(int32_t mode);
+/* 8006cdd8 */ int32_t ResetCallback(void);
+/* 8006e4f0 */ int32_t ResetGraph(int32_t mode);
+/* 8006e760 */ int32_t SetGraphDebug(int32_t level);
+
 /* 800684e0 */ int32_t CdControlF(int32_t command, ref parameter);
 /* 8006a42c */ int32_t CdRead(int32_t sectors, ref buffer, int32_t mode);
 /* 8006a534 */ int32_t CdReadSync(int32_t mode, uint8_t result[8]);

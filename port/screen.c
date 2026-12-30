@@ -65,8 +65,8 @@ void show_still(ref frame) {
     DecDCTReset(0);
     DecDCToutCallback(0);
     DecDCTinCallback(0);
-    CALL(0x8006bd20u, 0);
-    CALL(0x8006bd40u, frame, g_codes[0]);
+    DecDCTvlcSize(0);
+    DecDCTvlc(frame, g_codes[0]);
     DecDCTin(g_codes[0], g_movie_format);
     for (int side = 0; side < 2 && end && g_strip.w > 0; ++side) {
         while (g_strip.x < end) {

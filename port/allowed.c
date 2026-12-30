@@ -5,6 +5,7 @@
 #include "psyq.h"
 #include "display.h"
 #include "geometry.h"
+#include "library.h"
 #include "port_names.h"
 #include <string.h>
 
@@ -53,14 +54,25 @@ uint32_t port_looks_at(uint32_t function, unsigned argument, uint32_t first, uin
 }
 
 #ifdef SPY_REPLAY
-/* The star renderer uses scratchpad space for s0, ra, s1, s2, s3. Only
- * count these as saved registers when this replay entered that routine.
- * Its three input words and the rest of the scratchpad still compare. */
+int port_may_differ(uint32_t address) {
+    /* Only the original moves a handler into the firmware. The host BIOS
+     * already owns that handler. Its cursor and three vacated words are
+     * not card data. Keep the event buffers and every BIOS call checked. */
+    if (address == 0x800ab6e4 || (address >= 0x80075f20 && address < 0x80075f2c))
+        return port_visited(FUNCTION(card_init));
+    return 0;
+}
+
 int port_is_stack(uint32_t address) {
     /* InitGeom leaves two return addresses in static save slots: the
      * incoming ra and a return into InitGeom. The C library keeps these
      * on the host stack. Do not exclude the adjoining matrix state. */
     if (address == 0x800a5f9c || address == 0x800ab6d0) return port_visited(FUNCTION(InitGeom));
+    if (address == 0x800ab6c0) return port_visited(FUNCTION(PadInit)) || port_visited(FUNCTION(InitPAD));
+    if (address == 0x800ab6e0) return port_visited(FUNCTION(card_init));
+    /* The star renderer uses scratchpad space for s0, ra, s1, s2, s3. Only
+     * count these as saved registers when this replay entered that routine.
+     * Its three input words and the rest of the scratchpad still compare. */
     return address >= 0x1f80000c && address < 0x1f800020 && port_visited(FUNCTION(star_field));
 }
 #endif
