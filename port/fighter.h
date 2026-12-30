@@ -118,7 +118,7 @@ struct fighter {
 struct contender {
     uint8_t team[8], picked;
     int8_t cpu;
-    uint16_t reserved;
+    uint8_t rounds, bonus;
     int32_t health, power, wins;
 };
 DATA(800802a0, struct fighter g_fighters[3])

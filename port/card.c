@@ -1,5 +1,5 @@
 /* The on-card record has an unused byte after the options. Preserve it.
- * Each array is a byte copy, including the unaligned block of button maps. */
+ * Each array is a byte copy, including the per-character wins and losses. */
 #include "card.h"
 #include "music.h"
 #include "sound.h"
@@ -17,14 +17,14 @@ void options_pack(void) {
     memcpy(g_save.options, port_ram(ADDRESS_g_first_option), sizeof g_save.options);
     memcpy(g_save.scores, g_scores, sizeof g_save.scores);
     memcpy(g_save.records, g_records, sizeof g_save.records);
-    memcpy(g_save.buttons, g_buttons, sizeof g_save.buttons);
+    memcpy(g_save.versus, g_versus, sizeof g_save.versus);
 }
 
 void options_restore(void) {
     memcpy(port_ram(ADDRESS_g_first_option), g_save.options, sizeof g_save.options);
     memcpy(g_scores, g_save.scores, sizeof g_save.scores);
     memcpy(g_records, g_save.records, sizeof g_save.records);
-    memcpy(g_buttons, g_save.buttons, sizeof g_save.buttons);
+    memcpy(g_versus, g_save.versus, sizeof g_save.versus);
     g_want_auto = g_auto_save;
     music_volume(-1);
     sound_set_mode(UNSET(g_stereo));

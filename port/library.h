@@ -54,6 +54,10 @@ static inline int32_t LoadImage(ref area, ref pixels) {
 /* 8006aabc */ void StSetMask(int32_t mask, int32_t first, int32_t last);
 /* 8006aadc */ void StCdInterrupt(void);
 /* 8006b63c */ void DecDCTReset(int32_t mode);
+/* 8006b76c */ void DecDCTin(ref codes, int32_t mode);
+/* 8006b828 */ int32_t DecDCToutSync(int32_t mode);
+/* 8006b848 */ ref DecDCTinCallback(ref callback);
+/* 8006b86c */ ref DecDCToutCallback(ref callback);
 /* 8006b7e8 */ int32_t DecDCTout(ref strip, int32_t words);
 /* 8006e8f4 */ void SetDispMask(int32_t on);
 /* 8006f1dc */ ref PutDispEnv(ref display);

@@ -149,48 +149,67 @@ def fights(argv: list[str]) -> int:
 
 
 def picks(argv: list[str]) -> int:
-    """Use the actual picker, including undo and a cross-page practice opponent."""
+    """Use the actual picker and both controller ports. No forced match IDs."""
     import check_roster_audio as audio
     from port.check import folder_of
 
     parser = argparse.ArgumentParser(prog="tools/motk_port.py picks")
     parser.add_argument("--roster", required=True, type=Path)
+    parser.add_argument("--case", choices=["practice", "versus", "both"], default="both")
     args = parser.parse_args(argv)
     folder = args.roster.expanduser().resolve(strict=True)
     user = files()
     roster = audio.audit(folder)
-    if not {"bossk", "jerec"} <= set(roster):
-        parser.error("use the standard Jedi Knight roster with Jerec and Bossk")
-    frames = 2980
-    options = [user["exe"], "--disc", user["disc"], "--stack", "0x" + DISC["system_cnf"]["STACK"],
-               "--waits", "0", "--frames", str(frames), "--input", str(ROOT / "runs/roster-select.txt"),
-               "--option", "roster=" + str(folder), "--option", "roster_audio_trace=1",
-               "--option", "roster_select_trace=1"]
-    edition = dataclasses.replace(US, runs=lambda: [("jk-picks", options)])
+    base = [user["exe"], "--disc", user["disc"], "--stack", "0x" + DISC["system_cnf"]["STACK"],
+            "--waits", "0", "--option", "roster=" + str(folder), "--option", "roster_audio_trace=1",
+            "--option", "roster_select_trace=1"]
+    cases = []
+    if args.case != "versus":
+        cases.append(("jk-picks", base + ["--frames", "2980", "--input", str(ROOT / "runs/roster-select.txt")]))
+    if args.case != "practice":
+        devices = json.loads((ROOT / "data/runs-us.json").read_text(encoding="utf-8"))["disable_devices"]
+        cases.append(("jk-versus", base + ["--frames", "6980", "--disable-device", ",".join(devices),
+                                           "--input", str(ROOT / "runs/roster-vs-p1.txt"),
+                                           "--input2", str(ROOT / "runs/roster-vs-p2.txt")]))
+    opponents = {"jk-picks": "bossk", "jk-versus": "maw"}
+    for case, _ in cases:
+        if not {"jerec", opponents[case]} <= set(roster):
+            parser.error("use the standard Jedi Knight roster for the recorded selections")
+    edition = dataclasses.replace(US, runs=lambda: cases)
     game = dataclasses.replace(GAME, editions=(edition,))
     result = port.main(game, ["runs", "--sound", "--jobs", "1"])
     if result:
         return result
     logs = folder_of(game, edition) / "follow"
-    expected = [
-        "page 1 cursors 0 8", "confirm 0 0 1 jerec", "undo 0 0", "confirm 0 0 1 jerec",
-        "page 2 cursors 1 1", "confirm 1 0 1 bossk", "fight 0 jerec", "fight 1 bossk",
-    ]
-    streams = []
-    for stem in ("jk-picks-reference", "jk-picks"):
-        if f"{frames} frames run" not in (logs / (stem + ".report")).read_text(errors="replace"):
-            raise SystemExit(f"{stem} did not reach frame {frames}")
-        text = (logs / (stem + ".log")).read_text(errors="replace")
-        events = [line for line in text.splitlines() if line.startswith("roster-select ")]
-        if events != ["roster-select " + step for step in expected]:
-            raise SystemExit(f"unexpected selection in {stem}: {events}")
-        p1, p2 = (audio.trace(text, roster[key]["slots"], side) for side, key in enumerate(("jerec", "bossk")))
-        if not any(e["slot"] == 132 for e in p1) or not any(e["slot"] in (3, 4) for e in p2):
-            raise SystemExit(f"{stem} missed the special or a dummy hit reaction")
-        streams.append([line for line in text.splitlines() if line.startswith("roster-audio play ")])
-    if streams[0] != streams[1]:
-        raise SystemExit("different sound events after picking Jerec and Bossk")
-    print(f"Matched page changes, undo, Jerec ({len(p1)} starts) and Bossk ({len(p2)} starts)")
+    for case, options in cases:
+        opponent = opponents[case]
+        frames = options[options.index("--frames") + 1]
+        streams = []
+        for stem in (case + "-reference", case):
+            if f"{frames} frames run" not in (logs / (stem + ".report")).read_text(errors="replace"):
+                raise SystemExit(f"{stem} did not reach frame {frames}")
+            text = (logs / (stem + ".log")).read_text(errors="replace")
+            events = [line.removeprefix("roster-select ") for line in text.splitlines()
+                      if line.startswith("roster-select ")]
+            p1, p2 = (audio.trace(text, roster[key]["slots"], side) for side, key in enumerate(("jerec", opponent)))
+            wanted = ["page 1 cursors 0 8", "confirm 0 0 1 jerec"]
+            if case == "jk-picks":
+                wanted += ["undo 0 0", "confirm 0 0 1 jerec", "page 2 cursors 1 1",
+                           "confirm 1 0 1 bossk", "fight 0 jerec", "fight 1 bossk"]
+                if not any(e["slot"] == 132 for e in p1):
+                    raise SystemExit(f"{stem} missed the special attack")
+            else:
+                wanted += ["confirm 1 0 8 maw", "fight 0 jerec", "fight 1 maw", "confirm 0 0 1 -"]
+                messages = [line.split(" frame=")[0] for line in text.splitlines() if line.startswith("roster-bout ")]
+                round_events = ["message 2", "message 11", "message 3", "message 7", "wins jerec"]
+                if messages != ["roster-bout " + event for event in ["select 3", *round_events, *round_events, "select 3"]]:
+                    raise SystemExit(f"{stem} missed a ring-out, custom win or rematch: {messages}")
+            if events != wanted or not any(e["slot"] in (3, 4) for e in p2):
+                raise SystemExit(f"unexpected selection or missing P2 hit reaction in {stem}: {events}")
+            streams.append([line for line in text.splitlines() if line.startswith(("roster-audio play ", "roster-bout "))])
+        if streams[0] != streams[1]:
+            raise SystemExit(f"{case} had different message timing or imported sounds")
+        print(f"{case}: matched selection and messages, Jerec ({len(p1)} starts), {opponent} ({len(p2)} starts)")
     return 0
 
 

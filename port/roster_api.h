@@ -43,10 +43,16 @@ uint32_t motk_ribbon_begin(uint32_t it);
 void motk_ribbon_end(uint32_t it, uint32_t size);
 
 void motk_picture_copy(void);
+void motk_screen_change(int begins);
 void motk_front_loaded(void);
 uint32_t motk_requested_arena(uint32_t number);
 void motk_match_begin(uint32_t choices[3]);
 void motk_match_end(void);
+void motk_fight_ui(int begins);
+void motk_bout_message(int begins);
+void motk_vs_begin(void);
+void motk_vs_end(void);
+void motk_vs_wait(int begins);
 void motk_selected_images(void);
 void motk_icon_position(uint32_t xy[4]);
 int32_t motk_pick_code(uint32_t player);

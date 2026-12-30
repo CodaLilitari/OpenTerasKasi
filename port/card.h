@@ -1,4 +1,4 @@
-/* Two memory card slots. The same eleven options, scores and button maps
+/* Two memory card slots. The same eleven options, scores and versus records
  * are used by the original and the enhanced game. */
 #ifndef OTK_PORT_CARD_H
 #define OTK_PORT_CARD_H
@@ -6,7 +6,7 @@
 
 struct save_game {
     uint8_t options[11], pad;
-    uint8_t scores[80], records[26], buttons[52];
+    uint8_t scores[80], records[26], versus[52];
 };
 struct icon {
     uint8_t magic[2], type, blocks;
@@ -18,7 +18,7 @@ DATA(8001385c, uint8_t g_icon_palette[32])
 DATA(80013888, uint8_t g_icon_frames[384])
 DATA(8001bb40, char g_card_title[33])
 DATA(8008f968, uint8_t g_records[26])
-DATA(8008f984, uint8_t g_buttons[52])
+DATA(8008f984, uint16_t g_versus[13][2])
 DATA(8008f9b8, uint8_t g_scores[80])
 DATA(80091534, uint16_t g_card_alphabet[3][2])
 DATA(80091540, uint16_t g_card_punctuation[33])

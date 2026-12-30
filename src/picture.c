@@ -383,8 +383,16 @@ void motk_transition(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x80050F80: set up another screen. Its packets may be anywhere. */
 void motk_new_screen(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    motk_arenas_quiet();
+    motk_screen_change(1);
     original(c);
+    motk_screen_change(0);
+}
+
+void motk_screen_change(int begins) {
+    if (begins) {
+        motk_arenas_quiet();
+        return;
+    }
     motk_hud_new_screen();
     if (!pic) return;
     memset(pic->in_scene, 0, sizeof pic->in_scene);

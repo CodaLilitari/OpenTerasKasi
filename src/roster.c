@@ -195,6 +195,7 @@ typedef struct roster_state {
 
 static roster_state *roster;
 static int trace_selection;
+static uint32_t previous_message;
 
 /* ---- Guest RAM helpers ------------------------------------------------------------------------- */
 static void put_cstr(uint32_t addr, const char *s, size_t max_len) {
@@ -1132,6 +1133,8 @@ void motk_roster_char_select(psx_cpu *c, psx_func original, uint32_t pc) {
 }
 
 void motk_select_begin(uint32_t flags) {
+    if (trace_selection)
+        fprintf(stderr, "roster-bout select %u frame=%u\n", flags, (unsigned)psx_frames);
     if (!roster) return;
     roster->cur_page = 0u;
     roster->prev_pad[0] = 0u;
@@ -1508,6 +1511,7 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
 }
 
 void motk_match_begin(uint32_t choices[3]) {
+    previous_message = 0;
     if (!roster) return;
 
     int8_t mode = (int8_t)guest_u8(ADDR_GAME_MODE);
@@ -1717,9 +1721,8 @@ void motk_roster_saber_trail(psx_cpu *c, psx_func original, uint32_t pc) {
 }
 
 /* 0x800627a0: VS loading screen (initializes P1, P2, and Team/Ladder sprites + renders intro). */
-void motk_roster_vs_screen(psx_cpu *c, psx_func original, uint32_t pc) {
-    (void)pc;
-    if (!roster) { original(c); return; }
+void motk_vs_begin(void) {
+    if (!roster) return;
 
     /* Reserve free front.spr VRAM slots (NEVER touch idx 27 = red X overlay!). */
     uint8_t used[FRONT_ICON_COUNT];
@@ -1786,18 +1789,31 @@ void motk_roster_vs_screen(psx_cpu *c, psx_func original, uint32_t pc) {
     roster->vs_call_idx = 0;
     roster->vs_announce_step = 0;
     roster->in_vs_screen = 1;
+}
+
+void motk_vs_end(void) {
+    if (roster) roster->in_vs_screen = 0;
+}
+
+void motk_roster_vs_screen(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    motk_vs_begin();
     original(c);
-    roster->in_vs_screen = 0;
+    motk_vs_end();
 }
 
 /* 0x80063148: VS loading wait loop while P1 .plr finishes async CD read. */
+void motk_vs_wait(int begins) {
+    if (!roster) return;
+    roster->in_vs_screen = begins;
+    if (!begins && roster->vs_vram_dirty) restore_retail_front_vram();
+}
+
 void motk_roster_vs_wait(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster) { original(c); return; }
-    roster->in_vs_screen = 1;
+    motk_vs_wait(1);
     original(c);
-    roster->in_vs_screen = 0;
-    if (roster->vs_vram_dirty) restore_retail_front_vram();
+    motk_vs_wait(0);
 }
 
 /* 0x800551c4: Sprite creator (a0=cx, a1=cy, a2=px, a3=py). Redirects custom VS icons. */
@@ -1826,24 +1842,42 @@ void motk_icon_position(uint32_t xy[4]) {
 }
 
 /* 0x8005a8b4: In-fight HUD (reads gp+2692 P1 name and gp+2696 P2 name). */
-void motk_roster_fight_hud(psx_cpu *c, psx_func original, uint32_t pc) {
-    (void)pc;
+void motk_fight_ui(int begins) {
+    if (!begins) {
+        motk_hud_fight(0, 0, 0);
+        return;
+    }
     if (roster) {
         if (roster->active_custom[0] >= 0) put_u32(ADDR_HUD_NAME_P1, SCRATCH_P1_NAME);
         if (roster->active_custom[1] >= 0) put_u32(ADDR_HUD_NAME_P2, SCRATCH_P2_NAME);
     }
     motk_hud_fight(1, guest_u32(ADDR_HUD_NAME_P1), guest_u32(ADDR_HUD_NAME_P2));
+}
+
+void motk_roster_fight_hud(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    motk_fight_ui(1);
     original(c);
-    motk_hud_fight(0, 0, 0);
+    motk_fight_ui(0);
 }
 
 /* 0x80059fac: In-fight round/victory banner (<NAME> WINS!). */
+void motk_bout_message(int begins) {
+    if (roster) roster->in_fight_banner = begins;
+    if (trace_selection && begins) {
+        uint32_t state = guest_u32(ADDR_BANNER_STATE);
+        if (state != previous_message)
+            fprintf(stderr, "roster-bout message %u frame=%u mode=%u\n",
+                    state & 127u, (unsigned)psx_frames, guest_u8(ADDR_GAME_MODE));
+        previous_message = state;
+    }
+}
+
 void motk_roster_fight_banner(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster) { original(c); return; }
-    roster->in_fight_banner = 1;
+    motk_bout_message(1);
     original(c);
-    roster->in_fight_banner = 0;
+    motk_bout_message(0);
 }
 
 /* 0x80052258: Play SFX (a0=bank, a1=sfx_id, a2=pan, a3=atten). Suppress wrong retail announcer names. */
@@ -1862,8 +1896,12 @@ int32_t motk_roster_sound(uint32_t bank, uint32_t index, int32_t pan, int32_t re
             if (roster->active_custom[side] >= 0) return idle_channel();
         } else if (roster->in_fight_banner) {
             uint32_t state = guest_u32(ADDR_BANNER_STATE) & 0x7Fu;
-            if ((state == 7 || state == 8) && roster->active_custom[state - 7] >= 0)
+            if ((state == 7 || state == 8) && roster->active_custom[state - 7] >= 0) {
+                if (trace_selection)
+                    fprintf(stderr, "roster-bout wins %s frame=%u\n",
+                            roster->fighters[roster->active_custom[state - 7]].id, (unsigned)psx_frames);
                 return MOTK_PLAY_WINS;
+            }
         }
     }
     if ((bank == 2 || bank == 3) && motk_sounds_instead(bank - 2, index, pan, reduction))

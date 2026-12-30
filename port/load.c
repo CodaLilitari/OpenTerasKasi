@@ -1,4 +1,5 @@
 #include "load.h"
+#include "announcement.h"
 #include "archive.h"
 #include "library.h"
 #include "stage.h"
@@ -210,10 +211,10 @@ void match_load(uint32_t left, uint32_t right, int32_t stage) {
     bodies_init();
     anim_init();
     arena_build(ADDRESS(g_arenas[stage]), stage);
-    CALL(0x800627a0u);
+    versus_show();
     fighter_read(0, left);
     ref second = add_player(1, right);
-    CALL(0x80063148u);
+    versus_wait();
     ref first = add_player(0, left);
     AT(struct fighter, first)->rival = second;
     AT(struct fighter, second)->rival = first;
