@@ -40,6 +40,9 @@ namespace DiscLauncher {
         public const string Join = "P2 presses Start at Character Select to join the fight.";
         public const string Look = "Steady 3D keeps fighters from trembling. Widescreen shows more of the ring.";
         public static readonly string[] Displays = {}, DisplayNames = {};
+        public static readonly string[] Sources = {}, SourceNames = {}, SourceExamples = {};
+        public const string Addon = "", AddonFile = "", AddonButton = "", AddonTitle = "", AddonText = "", AddonUse = "";
+        public const string AddonNote = "", AddonUsed = "", AddonOffline = "", AddonReady = "", AddonHelp = "";
         public static readonly bool Fire = true;
 #else
         public const string Name = "OpenTerasKasi", Serial = "SLUS-00562", Subtitle = "MASTERS OF TERÄS KÄSI";
@@ -51,6 +54,20 @@ namespace DiscLauncher {
         // Life bars, names and lettering. The game's own come last.
         public static readonly string[] Displays = { "new", "aurebesh", "basic", "original" };
         public static readonly string[] DisplayNames = { "Aurebesh + readable", "Aurebesh", "Readable", "Original" };
+        // A page for the fighters that setup_game.py makes from the player's own Jedi Knight games: --roster plays with
+        // them, --build-roster makes them, --roster-state says where the games are. The files are in roster beside the game.
+        public static readonly string[] Sources = { "jkdf2", "mots" };
+        public static readonly string[] SourceNames = { "JEDI KNIGHT: DARK FORCES II", "MYSTERIES OF THE SITH" };
+        public static readonly string[] SourceExamples = { @"C:\Program Files (x86)\Steam\steamapps\common\Star Wars Jedi Knight",
+            @"C:\Program Files (x86)\Steam\steamapps\common\Jedi Knight Mysteries of the Sith" };
+        public const string Addon = "roster", AddonFile = @"roster\roster.tsv", AddonButton = "&Fighters";
+        public const string AddonTitle = "Fighters from Jedi Knight", AddonUse = "Play with them";
+        public const string AddonText = "Up to 34 fighters and six arenas, made on this PC from your own copy of one game or both.";
+        public const string AddonNote = "Up and Down turn the pages in the character select. Online play leaves them out.";
+        public const string AddonUsed = "With the fighters from Jedi Knight: Up and Down turn the pages in the character select.";
+        public const string AddonOffline = "Online matches are played without the fighters from Jedi Knight.";
+        public const string AddonReady = "34 fighters and 6 arenas are ready.";
+        public const string AddonHelp = "Make fighters from your own Jedi Knight games";
         public static readonly bool Fire = false;
 #endif
         public const string Home = Name + @"\us";
@@ -74,14 +91,17 @@ namespace DiscLauncher {
 
     sealed class Options {
         public bool Check, Smoke, Verify, Prepare, Setup, Play, RelayHost, Help;
-        public bool Widescreen, Plain3d, SmoothTextures, Fullscreen;
+        public bool Widescreen, Plain3d, SmoothTextures, Fullscreen, Addon, BuildAddon;
+        public string[] Sources = new string[Game.Sources.Length];      // the folders of other games
         public string Disc, Mode, Layout, Host, Join, Relay, Room, Delay, ResScale, Display, Preview, State = "setup";
         public float Scale = 1;
-        public bool Quiet { get { return Check || Smoke || Verify || Prepare || Play || Help; } }
+        public bool Quiet { get { return Check || Smoke || Verify || Prepare || BuildAddon || Play || Help; } }
         public static Options Parse(string[] args) {
             var o = new Options();
             for (int i=0; i<args.Length; i++) {
                 string flag = args[i];
+                if (Game.Sources.Length>0 && flag=="--"+Game.Addon) { o.Addon = true; continue; }
+                if (Game.Sources.Length>0 && flag=="--build-"+Game.Addon) { o.BuildAddon = true; continue; }
                 switch (flag) {
                     case "--setup": o.Setup = true; continue;
                     case "--setup-only": o.Prepare = true; continue;
@@ -99,6 +119,8 @@ namespace DiscLauncher {
                 if (++i >= args.Length || args[i].StartsWith("--") || String.IsNullOrWhiteSpace(args[i]))
                     throw new ArgumentException("Invalid option or missing value for " + flag);
                 string v = args[i];
+                int source = flag.StartsWith("--") ? Array.IndexOf(Game.Sources,flag.Substring(2)) : -1;
+                if (source>=0) { o.Sources[source] = Path.GetFullPath(v); continue; }
                 switch (flag) {
                     case "--disc": o.Disc = Path.GetFullPath(v); break;
                     case "--mode": o.Mode = v; break;
@@ -128,9 +150,12 @@ namespace DiscLauncher {
                 throw new ArgumentException("Choose --res-scale 1, 2, 4 or 8.");
             if (o.Display != null && Array.IndexOf(Game.Displays,o.Display) < 0)
                 throw new ArgumentException("Choose --display " + String.Join(", ",Game.Displays) + ".");
-            if (o.Play && (o.Prepare || o.Smoke || o.Verify)) throw new ArgumentException("Choose play or setup checks.");
+            bool checks = o.Prepare || o.Smoke || o.Verify || o.BuildAddon;
+            if (!o.BuildAddon && Array.Exists(o.Sources,delegate(string s) { return s!=null; }))
+                throw new ArgumentException("The folders of other games go with --build-" + Game.Addon + ".");
+            if (o.Play && checks) throw new ArgumentException("Choose play or setup checks.");
             if (o.Host != null || o.Join != null || o.Relay != null) {
-                if (o.Prepare || o.Smoke || o.Verify) throw new ArgumentException("Setup checks cannot start an online match.");
+                if (checks) throw new ArgumentException("Setup checks cannot start an online match.");
                 o.Play = true;
             }
             o.Validate();
@@ -148,6 +173,7 @@ namespace DiscLauncher {
             if (Relay == null && (RelayHost || Room != null)) throw new ArgumentException("Room settings require a relay.");
             string address = Host ?? Join ?? Relay;
             if (address != null) {
+                if (Addon) throw new ArgumentException(Game.AddonOffline);
                 if (Mode != null && Mode != "solo") throw new ArgumentException("Use one local player for online play.");
                 if (!Regex.IsMatch(address,@"\A[a-zA-Z0-9][a-zA-Z0-9._-]*(?::[0-9]+)?\z"))
                     throw new ArgumentException("Enter a host name or IPv4 address and an optional port.");
@@ -193,6 +219,7 @@ namespace DiscLauncher {
             if (o.Plain3d) args += " --plain-3d";
             if (o.SmoothTextures) args += " --smooth-textures";
             if (o.Fullscreen) args += " --fullscreen";
+            if (o.Addon) args += " --" + Game.Addon;
             if (o.Host != null) args += " --host " + o.Host;
             if (o.Join != null) args += " --join " + o.Join;
             if (o.Relay != null) args += " --relay " + o.Relay;
@@ -201,14 +228,15 @@ namespace DiscLauncher {
             if (o.Delay != null) args += " --input-delay " + o.Delay;
             return args.Trim();
         }
-        public static string Update(string args) {
-            using (var child = Process.Start(Python("psxupdate.py",args))) {
+        public static string Update(string args) { return Ask("psxupdate.py",args,"The release server is unavailable."); }
+        public static string Ask(string script,string args,string failure) {
+            using (var child = Process.Start(Python(script,args))) {
                 var stdout = child.StandardOutput.ReadToEndAsync();
                 var stderr = child.StandardError.ReadToEndAsync();
                 child.WaitForExit();
                 if (child.ExitCode != 0) {
                     string message=stderr.Result.Trim();
-                    throw new IOException(message=="" ? "The release server is unavailable." : message);
+                    throw new IOException(message=="" ? failure : message);
                 }
                 return stdout.Result.Trim();
             }
@@ -228,6 +256,9 @@ namespace DiscLauncher {
                 try {
                     string args = PlayerArgs(o);
                     if (!String.IsNullOrWhiteSpace(o.Disc)) args += " --disc " + Quoted(o.Disc);
+                    if (o.BuildAddon) args += " --build-" + Game.Addon;
+                    for (int i=0; i<o.Sources.Length; i++)
+                        if (!String.IsNullOrWhiteSpace(o.Sources[i])) args += " --" + Game.Sources[i] + " " + Quoted(o.Sources[i]);
                     if (o.Prepare) args += " --setup-only";
                     if (o.Verify) args += " --verify-reference";
                     if (o.Smoke) args += " --smoke-test";
@@ -270,6 +301,11 @@ namespace DiscLauncher {
                     Console.WriteLine("  --host PORT | --join HOST[:PORT] | --relay HOST[:PORT] --room CODE [--relay-host]");
                     Console.WriteLine("  [--widescreen] [--res-scale 1|2|4|8] [--plain-3d] [--smooth-textures] [--fullscreen]");
                     if (Game.Displays.Length > 0) Console.WriteLine("  [--display " + String.Join("|",Game.Displays) + "]");
+                    if (Game.Sources.Length > 0) {
+                        Console.WriteLine("  --build-" + Game.Addon + " [--" + String.Join(" FOLDER] [--",Game.Sources) + " FOLDER]");
+                        Console.WriteLine("                               " + Game.AddonHelp);
+                        Console.WriteLine(("  --" + Game.Addon).PadRight(31) + Game.AddonUse);
+                    }
                     return 0;
                 }
                 Application.EnableVisualStyles();
@@ -650,7 +686,14 @@ namespace DiscLauncher {
         Label updateTitle, updateText, checkStatus;
         MenuButton check, install, stay, later;
         public ProcessStartInfo Next { get; private set; }
-        readonly Panel main=new Panel(), help=new Panel(), network=new Panel(), history=new Panel(), look=new Panel();
+        readonly Panel main=new Panel(), help=new Panel(), network=new Panel(), history=new Panel(), look=new Panel(), addon=new Panel();
+        readonly TextBox[] folders=new TextBox[Game.Sources.Length];
+        readonly MenuButton[] finders=new MenuButton[Game.Sources.Length];
+        readonly UpdateCheckBox useAddon=new UpdateCheckBox();
+        readonly ProgressBar addonProgress=new ProgressBar();
+        Label addonText;
+        MenuButton build, leave;
+        bool withAddon=true, built, building, asked;     // withAddon is what the player wants, once there is one
         readonly MenuButton[] shapes=new MenuButton[2], sharpness=new MenuButton[4], displays=new MenuButton[Game.Displays.Length];
         readonly UpdateCheckBox steady=new UpdateCheckBox(), smooth=new UpdateCheckBox(), full=new UpdateCheckBox();
         bool wide;
@@ -668,7 +711,7 @@ namespace DiscLauncher {
         Options online;
         Label heading, intro, hint, status, addressLabel, netHint, netError, keyMap;
         TextBox disc, address, delay, room, details;
-        MenuButton browse, start, close, controls, picture, apply;
+        MenuButton browse, start, close, controls, picture, extra, apply;
         Panel pathField;
         string lastError;
         public int Result { get; private set; }
@@ -718,9 +761,9 @@ namespace DiscLauncher {
             }
         }
         void ShowPage(Panel page) {
-            foreach (Panel p in new[]{main,network,history,help,updates,look}) p.Visible=p==page;
+            foreach (Panel p in new[]{main,network,history,help,updates,look,addon}) p.Visible=p==page;
             page.BringToFront();
-            AcceptButton=page==main ? start : page==network ? apply : null;
+            AcceptButton=page==main ? start : page==network ? apply : page==addon ? build : null;
             AutoScrollPosition=Point.Empty;
         }
 
@@ -761,7 +804,7 @@ namespace DiscLauncher {
             close=ButtonAt(this,"×",798,14,32,29,delegate { Close(); });
             min.AccessibleName="Minimize"; close.AccessibleName="Close";
             min.TabStop=close.TabStop=false;
-            foreach (var panel in new[]{main,network,history,help,updates,look}) {
+            foreach (var panel in new[]{main,network,history,help,updates,look,addon}) {
                 panel.Visible=false;
                 Place(this,panel,0,Art.Banner,Art.W,Art.H-Art.Banner);
             }
@@ -769,6 +812,7 @@ namespace DiscLauncher {
             else {
                 string home=Game.DataFolder();
                 installed=File.Exists(Path.Combine(home,"game","ready.json"));
+                built=Game.Sources.Length>0 && File.Exists(Path.Combine(home,Game.AddonFile));
                 settings=Path.Combine(home,"launcher.ini");
                 try {
                     string[] saved=File.ReadAllLines(settings);
@@ -780,6 +824,7 @@ namespace DiscLauncher {
                             if (line.StartsWith("picture=")) LoadPicture(line.Substring(8).Split(' '),o);
                             if (line.StartsWith("display=") && o.Display==null && Array.IndexOf(Game.Displays,line.Substring(8))>=0)
                                 o.Display=line.Substring(8);
+                            if (Game.Sources.Length>0 && line==Game.Addon+"=off") withAddon=false;
                         }
                     }
                 } catch (IOException) {} catch (UnauthorizedAccessException) {}
@@ -792,6 +837,7 @@ namespace DiscLauncher {
             display=o.Display!=null ? Array.IndexOf(Game.Displays,o.Display) : detail==0 ? Math.Max(0,Game.Displays.Length-1) : 0;
             MainPage();
             PicturePage(o);
+            if (Game.Sources.Length>0) AddonPage();
             UpdatePage();
             NetworkPage();
             HelpPage();
@@ -804,6 +850,13 @@ namespace DiscLauncher {
                 if (o.State=="online") { SetRole(2); address.Text="relay.example:7847"; ShowPage(network); }
                 else if (o.State=="controls") ShowPage(help);
                 else if (o.State=="picture") ShowPage(look);
+                else if (o.State==Game.Addon && Game.Sources.Length>0) {
+                    for (int i=0;i<folders.Length;i++) SetFolder(i,Game.SourceExamples[i]);
+                    built=true;
+                    SetBuilding(false);
+                    addonText.Text=Game.AddonReady;
+                    ShowPage(addon);
+                }
                 else if (o.State=="update") Offer("v0.4.2");
                 else if (o.State=="working") { SetBusy(true); Report("Compiling player (42 of 75)...",false); }
                 else if (o.State!="setup" && o.State!="ready") throw new ArgumentException("Invalid preview state.");
@@ -840,7 +893,7 @@ namespace DiscLauncher {
             }
         }
         protected override bool ProcessCmdKey(ref Message m,Keys key) {
-            if (key==Keys.Escape && !main.Visible && !installing) {
+            if (key==Keys.Escape && !main.Visible && !installing && !building) {
                 if (network.Visible && online!=null) RestoreRole();
                 ShowPage(main);
                 return true;
@@ -851,6 +904,9 @@ namespace DiscLauncher {
             if (installing && e.CloseReason==CloseReason.UserClosing) {
                 e.Cancel=true;
                 updateText.Text="Wait for installation to finish before closing.";
+            } else if (building && e.CloseReason==CloseReason.UserClosing) {
+                e.Cancel=true;
+                addonText.Text="Wait until everything is built before closing.";
             } else if (busy && e.CloseReason==CloseReason.UserClosing) {
                 e.Cancel=true;
                 ShowPage(main);
@@ -868,6 +924,7 @@ namespace DiscLauncher {
             o.Widescreen=wide; o.ResScale=Game.Scales[detail];
             o.Plain3d=!steady.Checked; o.SmoothTextures=smooth.Checked; o.Fullscreen=full.Checked;
             if (Game.Displays.Length>0) o.Display=Game.Displays[display];
+            o.Addon=withAddon && built && online==null;
             return o;
         }
         bool SaveSettings() {
@@ -879,7 +936,8 @@ namespace DiscLauncher {
                                                    "picture="+(wide ? "wide " : "tv ")+Game.Scales[detail]+
                                                    (steady.Checked ? " steady" : " plain")+(smooth.Checked ? " linear" : " nearest")+
                                                    (full.Checked ? " full" : " window"),
-                                                   Game.Displays.Length>0 ? "display="+Game.Displays[display] : ""});
+                                                   Game.Displays.Length>0 ? "display="+Game.Displays[display] : "",
+                                                   Game.Sources.Length>0 ? Game.Addon+(withAddon ? "=on" : "=off") : ""});
                 return true;
             } catch (IOException) {} catch (UnauthorizedAccessException) {}
             return false;
@@ -924,6 +982,108 @@ namespace DiscLauncher {
             Caption(look,Game.Look,39,272,772,26,15,Game.Soft);
             ButtonAt(look,"&Back",40,306,127,47,delegate { ShowPage(main); });
             Caption(look,"During play: F1 sharpness, F2 textures, F3 screen, F11 full screen.",189,319,620,26,15,Game.Soft);
+        }
+        // What setup makes for this game from the player's own copies of others.
+        void AddonPage() {
+            Caption(addon,Game.AddonTitle,38,0,772,36,25,Game.Text,true);
+            Caption(addon,Game.AddonText,39,42,772,30,15,Game.Soft);
+            for (int i=0;i<folders.Length;i++) {
+                int n=i, y=79+79*i;
+                Caption(addon,Game.SourceNames[i],40,y,600,22,13,Game.Accent,true);
+                folders[i]=Field(addon,Game.SourceNames[i],40,y+24,601);
+                Cue(folders[i],"The folder where it is installed");
+                finders[i]=ButtonAt(addon,"Browse…",653,y+24,155,46,delegate {
+                    using (var picker=new FolderBrowserDialog { Description="Where is it installed?  "+Game.SourceNames[n],
+                            ShowNewFolderButton=false, SelectedPath=folders[n].Text })
+                        if (picker.ShowDialog(this)==DialogResult.OK) SetFolder(n,picker.SelectedPath);
+                });
+                finders[i].AccessibleName="Browse: "+Game.SourceNames[i];
+            }
+            useAddon.Text=Game.AddonUse; useAddon.Font=FontAt(15,false); useAddon.ForeColor=Game.Text; useAddon.Cursor=Cursors.Hand;
+            Place(addon,useAddon,40,231,170,30);
+            useAddon.Click+=delegate { withAddon=useAddon.Checked; SaveSettings(); Info(); };
+            Caption(addon,Game.AddonNote,220,236,592,24,14,Game.Soft);
+            addonText=Caption(addon,"",40,262,771,25,15,Game.Text);
+            Place(addon,addonProgress,40,287,768,7);
+            leave=ButtonAt(addon,"B&ack",40,306,127,47,delegate { ShowPage(main); });
+            build=ButtonAt(addon,"",510,302,298,54,delegate { BeginBuild(); },true);
+            SetBuilding(false);
+        }
+        void SetFolder(int i,string path) {
+            folders[i].Text=path;
+            folders[i].Select(path.Length,0);        // a long path shows its end
+            folders[i].ScrollToCaret();
+        }
+        void SetBuilding(bool active) {
+            busy=building=active;
+            addonProgress.Visible=active;
+            addonProgress.Style=ProgressBarStyle.Marquee;
+            foreach (var field in folders) field.ReadOnly=active;
+            foreach (var button in finders) button.Enabled=!active;
+            leave.Enabled=build.Enabled=close.Enabled=!active;
+            useAddon.Enabled=built && !active;
+            useAddon.Checked=built && withAddon;
+            build.Text=active ? "Building…" : built ? "&Build again" : "&Build";
+        }
+        void SayAddon(string text,Color color) {
+            addonText.ForeColor=color;
+            addonText.Text=text;
+            tips.SetToolTip(addonText,text);
+        }
+        // Setup knows where games are usually installed, and what it has built.
+        void OpenAddon() {
+            ShowPage(addon);
+            if (asked || preview) return;
+            asked=true;
+            SayAddon("Looking for your games…",Game.Text);
+            var worker=new BackgroundWorker();
+            worker.DoWork+=delegate(object sender,DoWorkEventArgs e) {
+                e.Result=Launcher.Ask("setup_game.py","--"+Game.Addon+"-state","Choose the folders of your games.");
+            };
+            worker.RunWorkerCompleted+=delegate(object sender,RunWorkerCompletedEventArgs e) {
+                worker.Dispose();
+                if (IsDisposed || Disposing || building) return;
+                if (e.Error!=null) { SayAddon(e.Error.Message,Game.Gold); return; }
+                foreach (string line in ((string)e.Result).Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)) {
+                    int equals=line.IndexOf('='), i=equals<0 ? -1 : Array.IndexOf(Game.Sources,line.Substring(0,equals));
+                    if (i>=0 && folders[i].Text=="") SetFolder(i,line.Substring(equals+1));
+                    if (line.StartsWith(Game.Addon+"=")) SayAddon(line.Substring(equals+1),Game.Text);
+                }
+            };
+            worker.RunWorkerAsync();
+        }
+        void BeginBuild() {
+            if (busy || preview || installing) return;
+            if (!installed) { SayAddon("Set the game up with your disc first.",Game.Gold); return; }
+            var o=new Options { BuildAddon=true };
+            for (int i=0;i<folders.Length;i++) o.Sources[i]=folders[i].Text.Trim().Trim('"');
+            if (Array.TrueForAll(o.Sources,delegate(string s) { return s==""; })) {
+                SayAddon("Choose the folder of at least one game.",Game.Gold);
+                return;
+            }
+            SetBuilding(true);
+            SayAddon("Reading your games…",Game.Accent);
+            lastError=null;
+            details.Clear();
+            var worker=new BackgroundWorker();
+            worker.DoWork+=delegate(object sender,DoWorkEventArgs e) {
+                e.Result=Launcher.Run(o,delegate(string line,bool error) {
+                    Invoke(new Action<string,bool>(Report),line,error);
+                });
+            };
+            worker.RunWorkerCompleted+=delegate(object sender,RunWorkerCompletedEventArgs e) {
+                worker.Dispose();
+                int code=e.Error!=null ? 70 : (int)e.Result;
+                if (code==0) built=withAddon=true;
+                SetBuilding(false);
+                if (code==0) {                     // setup's last line says what there is now
+                    SayAddon(addonText.Text,Game.Text);
+                    SaveSettings();
+                    Info();
+                } else SayAddon(e.Error!=null ? e.Error.Message : lastError ?? (code==10 ? "Set the game up with your disc first." :
+                                "This did not work. See the log for details."),Game.Gold);
+            };
+            worker.RunWorkerAsync();
         }
         void UpdatePage() {
             automatic.Text="Auto update checks";
@@ -1061,20 +1221,24 @@ namespace DiscLauncher {
             status=Caption(main,"",40,260,771,29,15,Game.Text);
             Place(main,progress,40,287,768,7);
             progress.Visible=false;
-            controls=ButtonAt(main,"&Controls",40,306,129,47,delegate { ShowPage(help); });
-            ButtonAt(main,"View &log",178,306,123,47,delegate { ShowPage(history); });
-            picture=ButtonAt(main,"Pic&ture",310,306,123,47,delegate { ShowPage(look); });
+            bool four=Game.Sources.Length>0;       // in the room of three
+            controls=ButtonAt(main,"&Controls",40,306,four ? 109 : 129,47,delegate { ShowPage(help); });
+            ButtonAt(main,"View &log",four ? 157 : 178,306,four ? 109 : 123,47,delegate { ShowPage(history); });
+            picture=ButtonAt(main,"Pic&ture",four ? 274 : 310,306,four ? 109 : 123,47,delegate { ShowPage(look); });
+            if (four) extra=ButtonAt(main,Game.AddonButton,391,306,109,47,delegate { OpenAddon(); });
             start=ButtonAt(main,"",510,302,298,54,delegate { BeginPlay(); },true);
 
             AllowDrop=true;
             DragEnter+=delegate(object sender,DragEventArgs e) {
-                if (!busy && main.Visible && e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect=DragDropEffects.Copy;
+                if (!busy && (main.Visible || addon.Visible) && e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect=DragDropEffects.Copy;
             };
             DragDrop+=delegate(object sender,DragEventArgs e) {
                 var files=e.Data.GetData(DataFormats.FileDrop) as string[];
                 if (!busy && main.Visible && files!=null && files.Length==1) {
                     DiscMode(true);
                     disc.Text=files[0];
+                } else if (!busy && addon.Visible && files!=null && files.Length==1) {      // into the field that is nearer
+                    SetFolder(addon.PointToClient(new Point(e.X,e.Y)).Y>S(165) ? 1 : 0,files[0]);
                 }
             };
         }
@@ -1123,6 +1287,10 @@ namespace DiscLauncher {
         void Info() {
             status.ForeColor=Game.Text;
             tips.SetToolTip(status,"");
+            if (built && withAddon && !choosing && (online!=null || mode==0)) {
+                status.Text=online!=null ? "Use matching builds. "+Game.AddonOffline : Game.AddonUsed;
+                return;
+            }
             status.Text=online!=null ? "Use matching builds. Network play is experimental." :
                         mode!=0 ? Game.Join : choosing ? "The first build may take a few minutes." :
                         (wasd ? "WASD" : "Arrow keys") + " for movement. Press Enter or Start to begin.";
@@ -1223,6 +1391,7 @@ namespace DiscLauncher {
             progress.Style=ProgressBarStyle.Marquee;
             foreach (var button in modes) button.Enabled=!busy;
             close.Enabled=start.Enabled=controls.Enabled=picture.Enabled=browse.Enabled=main.Controls["find"].Enabled=!busy;
+            if (extra!=null) extra.Enabled=!busy;
             disc.ReadOnly=busy;
             check.Enabled=!busy && !checking;
             automatic.Enabled=!busy;
@@ -1237,16 +1406,18 @@ namespace DiscLauncher {
         void Report(string line,bool error) {
             if (!error && line=="PLAYING") { Hide(); return; }
             if (error) lastError=line;
-            status.Text=line;
-            tips.SetToolTip(status,line);
+            var place=building ? addonText : status;
+            var bar=building ? addonProgress : progress;
+            place.Text=line;
+            tips.SetToolTip(place,line);
             var match=Regex.Match(line,@"\((\d+) of (\d+)\)");
             int n,total;
             if (match.Success && Int32.TryParse(match.Groups[1].Value,out n) &&
                 Int32.TryParse(match.Groups[2].Value,out total) && total>0 && n<=total) {
-                progress.Style=ProgressBarStyle.Continuous;
-                progress.Maximum=total;
-                progress.Value=n;
-            } else progress.Style=ProgressBarStyle.Marquee;
+                bar.Style=ProgressBarStyle.Continuous;
+                bar.Maximum=total;
+                bar.Value=n;
+            } else bar.Style=ProgressBarStyle.Marquee;
             if (details.TextLength>64000) details.Clear();
             details.AppendText(line+Environment.NewLine);
         }

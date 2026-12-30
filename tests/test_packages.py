@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import runpy
 import sys
 import unittest
@@ -11,6 +12,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import build_headless  # noqa: E402
+from jk_roster.manifest import ROSTER_SPECS  # noqa: E402
+import roster_setup  # noqa: E402
 
 sys.path.insert(0, str(build_headless.toolkit() / "tools"))
 import psxpackage  # noqa: E402
@@ -22,6 +25,7 @@ class WindowsPackage(unittest.TestCase):
         with mock.patch.object(psxpackage, "main") as main:
             runpy.run_path(str(ROOT / "tools/package_windows.py"), run_name="__main__")
         _, _, _, self.runtime, self.sources, self.extras = main.call_args.args
+        self.wheels = main.call_args.kwargs["wheels"]
 
     def test_every_native_function_the_configs_name_is_in_a_packaged_source(self):
         """Setup links what the config names against the objects in the ZIP, on the player's PC."""
@@ -52,6 +56,7 @@ class WindowsPackage(unittest.TestCase):
         with mock.patch.object(psxpackage_linux, "main") as main:
             runpy.run_path(str(ROOT / "tools/package_linux.py"), run_name="__main__")
         self.assertEqual(main.call_args.args[2:], (self.runtime, self.sources, self.extras))
+        self.assertEqual(main.call_args.kwargs, {"wheels": self.wheels})
 
     def test_both_launchers_offer_the_picture_options(self):
         """The same words in the setup script, in a source build and on the command line of both launchers."""
@@ -69,6 +74,34 @@ class WindowsPackage(unittest.TestCase):
                     self.assertIn(f'case "{flag}"' if launcher.suffix == ".cs" else f'{{"{flag}", &o->', text)   # understood
                     self.assertRegex(text, rf'(add(_value)?\("|args \+= " ){flag}')                              # and passed on
         self.assertIn("#define GAME_PICTURE", (ROOT / "launcher/linux/launcher.h").read_text(encoding="utf-8"))
+
+    def test_the_importer_is_packaged_with_what_it_needs(self):
+        """Every file of it, and the Python packages it imports."""
+        for path in (ROOT / "tools/roster_setup.py", ROOT / "tools/import_jk_roster.py", *(ROOT / "tools/jk_roster").glob("*.py")):
+            self.assertIn(path.relative_to(ROOT).as_posix(), self.extras)
+        imported = set()
+        for name in filter(lambda name: name.endswith(".py"), self.extras):
+            imported |= set(re.findall(r"^\s*(?:from|import) (\w+)", (ROOT / name).read_text(encoding="utf-8"), re.M))
+        ours = {Path(name).stem for name in self.extras} | {"jk_roster", "psxdisc"}
+        self.assertEqual(imported - ours - set(sys.stdlib_module_names), {"numpy", "PIL"})
+        self.assertEqual(self.wheels, ("numpy", "pillow"))
+        workflow = (ROOT / ".github/workflows/packages.yml").read_text(encoding="utf-8")
+        self.assertEqual(len(re.findall(r"get_build_tools\.py (?:windows|linux) \S+ numpy pillow$", workflow, re.M)), 2)
+
+    def test_both_launchers_have_the_same_page_for_the_fighters(self):
+        header = (ROOT / "launcher/linux/launcher.h").read_text(encoding="utf-8")
+        source = (ROOT / "launcher/Launcher.cs").read_text(encoding="utf-8").partition("#else\n        public const string Name = ")[2]
+        for name in ("", "_TITLE", "_TEXT", "_USE", "_NOTE", "_USED", "_OFFLINE", "_READY", "_FILE"):
+            text = re.search(rf'#define GAME_ADDON{name} "(.+)"', header)[1]
+            with self.subTest(name=name):
+                constant = "Addon" + name[1:].title()
+                self.assertEqual(re.search(rf'\b{constant} = @?"([^"]+)"', source)[1].replace("\\", "/"), text)
+        names = re.search(r"#define GAME_SOURCE_NAMES (.+)", header)[1]
+        self.assertIn(names, source)
+        self.assertEqual([name.upper() for name in (game.name for game in roster_setup.GAMES.values())], json.loads(f"[{names}]"))
+        self.assertEqual(json.loads(f"[{re.search(r'#define GAME_SOURCES (.+)', header)[1]}]"), ["--" + key for key in roster_setup.GAMES])
+        self.assertEqual(json.loads(f"[{re.search(r' Sources = . (.+) .;', source)[1]}]"), list(roster_setup.GAMES))
+        self.assertIn(f'#define GAME_ADDON_READY "{len(ROSTER_SPECS)} fighters and ', header)
 
     def test_the_linux_launcher_has_its_look_and_texts(self):
         folder = ROOT / "launcher/linux"

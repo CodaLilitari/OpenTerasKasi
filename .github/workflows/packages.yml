@@ -41,7 +41,7 @@ jobs:
           submodules: recursive
       - name: Build
         run: |
-          python -B psyq-recomp/tools/get_build_tools.py windows "$env:RUNNER_TEMP/downloads"
+          python -B psyq-recomp/tools/get_build_tools.py windows "$env:RUNNER_TEMP/downloads" numpy pillow
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B tools/package_windows.py --downloads "$env:RUNNER_TEMP/downloads" --out "$env:RUNNER_TEMP/package"
       - name: Try it
@@ -84,7 +84,7 @@ jobs:
           submodules: recursive
       - name: Build
         run: |
-          python3 -B psyq-recomp/tools/get_build_tools.py linux /tmp/downloads
+          python3 -B psyq-recomp/tools/get_build_tools.py linux /tmp/downloads numpy pillow
           psyq-recomp/tools/linux/build_sdl3.sh /tmp/downloads/SDL3-3.4.22.tar.gz /tmp/sdl3
           python3 -B tools/package_linux.py --downloads /tmp/downloads --sdl /tmp/sdl3 --out /tmp/package
           mkdir /tmp/check

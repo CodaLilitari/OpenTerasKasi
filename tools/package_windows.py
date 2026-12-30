@@ -7,7 +7,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_play  # noqa: E402
 
 TITLE = "OpenTerasKasi"
-EXTRAS = ["data/overlays-us.tsv", "runs/arcade-fight.txt", "tools/picture.py"]
+# What launcher/setup_game.py reads. The last ones make the fighters from Jedi Knight, with the two packages in WHEELS.
+EXTRAS = ["data/overlays-us.tsv", "runs/arcade-fight.txt", "tools/picture.py", "tools/roster_setup.py", "tools/import_jk_roster.py",
+          *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tools/jk_roster").glob("*.py"))]
+WHEELS = ("numpy", "pillow")
 
 
 def sources():
@@ -18,4 +21,4 @@ def sources():
 if __name__ == "__main__":
     sys.path.insert(0, str(build_play.headless.toolkit() / "tools"))
     import psxpackage
-    psxpackage.main(ROOT, TITLE, "TERAS", build_play.RUNTIME_SOURCES, sources(), EXTRAS)
+    psxpackage.main(ROOT, TITLE, "TERAS", build_play.RUNTIME_SOURCES, sources(), EXTRAS, wheels=WHEELS)
