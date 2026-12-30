@@ -83,21 +83,31 @@ These four show [what the settings do](../picture.md). The player drew them on 2
 | [carbon-freeze-widescreen.png](carbon-freeze-widescreen.png) | widescreen, 4×, Steady 3D | 1500 |
 | [floor-steady-3d.png](floor-steady-3d.png) | 4:3, 4×, Steady 3D off and on, part of the picture | 2162 |
 
+### The new display
+
+These show [the display that the player draws itself](../picture.md#the-new-display): `build/motk-play` with the disc, at 1280 × 720, widescreen, 4×, Steady 3D. [`roster_fight`](../roster.md#for-developers) chose the fighters and the arena, and the scripts wrote life and power into memory a second before.
+
+| Screenshot | `--display` | Frame |
+| --- | --- | --- |
+| [display-luke-vs-vader.png](display-luke-vs-vader.png) | `new`: Darth Vader hits Luke Skywalker in the Carbon Chamber | 1624 |
+| [display-choices.png](display-choices.png) | `original`, `new`, `aurebesh` and `basic`, the upper part of the same moment | 1624 |
+| [display-versus.png](display-versus.png) | `new`: the two names before the match | 1216 |
+
 ### Optional JKDF2 & MotS roster
 
-These show the [optional fighters from Jedi Knight and Mysteries of the Sith](../roster.md): `build/motk-play` with the disc and a roster made from both games, at 1280 × 720, widescreen, 4×, Steady 3D, with the roster's textures. Each came from a script of button presses and the option [`roster_fight`](../roster.md#for-developers), and the frame is the one after which the player stopped. The power bars were filled by the script. The arenas' pictures were taken the same way and then made smaller, to 960 × 540. In some of them the script has turned the line on which the fighters stand, to show another side.
+These show the [optional fighters from Jedi Knight and Mysteries of the Sith](../roster.md): `build/motk-play` with the disc and a roster made from both games, at 1280 × 720, widescreen, 4×, Steady 3D, with [the new display](../picture.md#the-new-display) and the roster's textures. Each came from a script of button presses and the option [`roster_fight`](../roster.md#for-developers), and the frame is the one after which the player stopped. The power bars were filled by the script. The arenas' pictures were taken the same way and then made smaller, to 960 × 540. In some of them the script has turned the line on which the fighters stand, to show another side.
 
 | Screenshot | What it shows | Frame |
 | --- | --- | --- |
-| [roster-charselect-jkdf2.png](roster-charselect-jkdf2.png) | Character select, page `JKDF2 1/3`: Kyle Katarn and the seven Dark Jedi, with Boc chosen | 1010 |
+| [roster-charselect-jkdf2.png](roster-charselect-jkdf2.png) | Character select, page `JKDF2 1/3`: Kyle Katarn and the seven Dark Jedi, with Boc chosen | 1050 |
 | [roster-boc-vs-gorc.png](roster-boc-vs-gorc.png) | Boc's double chop, Gorc's first cut, in the Carbon Chamber | 1680 |
 | [roster-jerec-lightning.png](roster-jerec-lightning.png) | Jerec holds Kyle Katarn in his lightning, in the Throne room | 1702 |
 | [roster-kyle-vs-vader.png](roster-kyle-vs-vader.png) | Kyle Katarn's second cut hits Darth Vader, on Bespin | 1756 |
-| [roster-bossk-concussion.png](roster-bossk-concussion.png) | Bossk's concussion rifle, fired at Chewbacca | 1648 |
+| [roster-bossk-concussion.png](roster-bossk-concussion.png) | Bossk's concussion rifle, fired at Chewbacca in the Rancor's cave | 1648 |
 | [roster-bolt-sent-back.png](roster-bolt-sent-back.png) | Kyle Katarn sends a scout trooper's bolt back, on Endor | 1651 |
 | [roster-arena-valley.png](roster-arena-valley.png) | Valley of the Jedi: Jerec hits Kyle Katarn | 1636 |
 | [roster-arena-temple.png](roster-arena-temple.png) | Dromund Kaas temple: Mara Jade against Dark Kyle | 1628 |
 | [roster-arena-oasis.png](roster-arena-oasis.png) | Canyon Oasis, turned by 45°: Yun against Kyle Katarn | 1684 |
-| [roster-arena-battleground.png](roster-arena-battleground.png) | Battleground Jedi, turned by 40°: Sariss against Kyle Katarn | 1636 |
+| [roster-arena-battleground.png](roster-arena-battleground.png) | Battleground Jedi, turned by 24°: Sariss against Kyle Katarn | 1636 |
 | [roster-arena-tower.png](roster-arena-tower.png) | Valley of the Jedi Tower: Maw's spin against Kyle Katarn | 1636 |
 | [roster-arena-school.png](roster-arena-school.png) | Jedi High School: Trainer Kyle against Dark Kyle | 1636 |

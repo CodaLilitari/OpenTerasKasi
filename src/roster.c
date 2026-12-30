@@ -7,6 +7,7 @@
  * PlayStation disc, and custom fighter `.bmd`, `shadow.bmd`, and optional `OWSF` v1
  * vocal patches are overlaid in RAM right after `CdReadSync` completes.
  */
+#include "hud.h"
 #include "roster.h"
 
 #include <ctype.h>
@@ -847,6 +848,10 @@ static int is_retail_fighter_name_ptr(uint32_t ptr) {
         if (guest_u32(ADDR_NAME_TABLE + i * 4u) == ptr) return 1;
     }
     return 0;
+}
+
+int motk_roster_is_name(uint32_t text) {
+    return is_retail_fighter_name_ptr(text) || (roster && (text == SCRATCH_P1_NAME || text == SCRATCH_P2_NAME));
 }
 
 static void write_match_names_to_scratch(void) {
@@ -1751,7 +1756,9 @@ void motk_roster_fight_hud(psx_cpu *c, psx_func original, uint32_t pc) {
         if (roster->active_custom[0] >= 0) put_u32(ADDR_HUD_NAME_P1, SCRATCH_P1_NAME);
         if (roster->active_custom[1] >= 0) put_u32(ADDR_HUD_NAME_P2, SCRATCH_P2_NAME);
     }
+    motk_hud_fight(1, guest_u32(ADDR_HUD_NAME_P1), guest_u32(ADDR_HUD_NAME_P2));
     original(c);
+    motk_hud_fight(0, 0, 0);
 }
 
 /* 0x80059fac: In-fight round/victory banner (<NAME> WINS!). */

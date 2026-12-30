@@ -71,6 +71,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stick-dpad", action=argparse.BooleanOptionalAction, default=True,
                         help="use the left stick for D-pad directions (default: on)")
     picture.add_options(parser)
+    parser.add_argument("--display", choices=("new", "aurebesh", "basic", "original"),
+                        help="with --run: life bars and lettering. new: lightsabers, names in Aurebesh with our letters "
+                             "below; aurebesh: without ours; basic: only ours; original: the game's own "
+                             "(default: new, and original with --res-scale 1)")
     parser.add_argument("--host", help="with --run: host 2P online match on UDP [ADDR:]PORT (default 7845)")
     parser.add_argument("--join", help="with --run: join 2P online match at HOST[:PORT]")
     parser.add_argument("--relay", help="with --run: connect via NAT-friendly UDP Relay at HOST[:PORT]")
@@ -210,6 +214,9 @@ def main(argv: list[str] | None = None) -> int:
         command += ["--disable-device", args.disable_device]
     if args.instant_cd:
         command += ["--instant-cd"]
+    display = args.display or ("original" if args.res_scale == 1 else "new")
+    if display != "original":
+        command += ["--option", f"hud={display}"]      # src/hud.c
     if args.roster and not online:
         command += ["--option", f"roster={args.roster}"]
         if not args.texture_pack:

@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "devices.h"
+#include "hud.h"
 #include "presentation.h"
 #include "roster.h"
 #include "roster_arenas.h"
@@ -76,7 +77,7 @@ typedef struct banner {
 } banner;
 
 typedef struct picture {
-    int smooth, wide;
+    int smooth, wide, hud;
     float narrow;                       /* 3/4 in the wide view: what 4:3 shows is that much of the width */
     corner *into;                       /* where to put what the geometry engine answers */
     unsigned heard, room;
@@ -281,15 +282,19 @@ void motk_panorama(psx_cpu *c, psx_func original, uint32_t pc) {
  * round: its text follows itself again and again. A letter outside 4:3 gets no packet, so note where those belong. */
 void motk_print(psx_cpu *c, psx_func original, uint32_t pc) {
     uint32_t light = c->r[5] & 0xFF, color = c->r[6], flags = c->r[7], sp = c->r[29], gp = c->r[28];
-    int32_t x = (int32_t)guest_word(sp + 16), y = (int32_t)guest_word(sp + 20), round = 0;
-    uint32_t font = guest_word(sp + 24), before = guest_word(gp + 2552);
+    uint32_t given[4], before = guest_word(gp + 2552);
     (void)pc;
+    psx_guest_read(sp + 16, given, sizeof given);                  /* in a fight the stack is in the scratchpad */
+    int32_t x = (int32_t)given[0], y = (int32_t)given[1], round = 0;
+    uint32_t font = given[2], format = given[3];
     motk_roster_before_print(c);
     original(c);
-    if (!pic || !(flags & PRINT_ROUND)) return;
+    if (!pic) return;
     uint32_t text = sp - PRINT_FRAME + 16;                         /* what it has printed is still there */
     uint32_t buffer = guest_word(DRAWN_BUFFER) & 1;
     uint32_t packets = guest_word(gp + 2348) + LETTER * (before + buffer * guest_word(gp + 2632));
+    if (pic->hud) motk_hud_printed(buffer, packets, packets + LETTER * (guest_word(gp + 2552) - before), font, format, flags, x, text);
+    if (!(flags & PRINT_ROUND)) return;
     banner *b = &pic->banners[buffer];
     b->packets = (range){packets, packets + LETTER * (guest_word(gp + 2552) - before)};
     b->first.h = 0;
@@ -310,7 +315,8 @@ void motk_print(psx_cpu *c, psx_func original, uint32_t pc) {
         for (int32_t at = x - round; it.h && at <= x + round; at += round) {
             it.x = (float)(at + aside);
             if (at <= -PRINT_EDGE || at >= SCREEN) {
-                if (b->missing < LETTERS) b->letter[b->missing++] = it;
+                if (pic->hud) motk_hud_beyond(buffer, it.x, it.y, cell, it.color);
+                else if (b->missing < LETTERS) b->letter[b->missing++] = it;
             } else if (!b->first.h) b->first = it;
         }
         x += it.w + aside;
@@ -331,6 +337,7 @@ void motk_new_screen(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
     motk_arenas_quiet();
     original(c);
+    motk_hud_new_screen();
     if (!pic) return;
     memset(pic->in_scene, 0, sizeof pic->in_scene);
     memset(pic->tiles, 0, sizeof pic->tiles);
@@ -617,7 +624,8 @@ static void arrange(psx_render_vertex *v, psx_render_edit *e, uint32_t n) {
     pic->wide = num != den;
     pic->patches = 0;
     psx_render_fills_wide = pic->wide;
-    if (!n || (!pic->wide && !pic->smooth)) return;
+    if (!n || (!pic->wide && !pic->smooth && !pic->hud)) return;
+    if (pic->hud) motk_hud_begin(e, n);
     if (pic->wide) {
         go_on(v, e, n);
         for (unsigned set = 0; set < 2; set++) go_round(v, e, n, &pic->banners[set]);
@@ -654,6 +662,10 @@ static void arrange(psx_render_vertex *v, psx_render_edit *e, uint32_t n) {
             for (uint32_t k = 3 * i; pic->smooth && k < 3 * next; k++) put(&v[k], star);
             continue;
         }
+        if (pic->hud && motk_hud_takes(v + 3 * i, e + i, next - i)) {
+            for (uint32_t k = 3 * i; k < 3 * next; k++) { v[k].x = left; v[k].y = e[i].area[1]; }         /* nothing to draw */
+            continue;
+        }
         uint32_t w = word_of(packet);
         if (!pic->wide || (pic->in_scene[w >> 3] >> (w & 7) & 1)) continue;
 
@@ -678,5 +690,6 @@ void motk_picture_init(void) {
     pic = calloc(1, sizeof *pic);
     if (!pic) return;
     pic->smooth = smooth && strcmp(smooth, "0") != 0;
+    pic->hud = motk_hud_init();
     psx_render_filter = arrange;
 }

@@ -112,6 +112,7 @@ int psx_sound_play(const int16_t *samples, uint32_t frames, unsigned channels, u
     return ++sounds_played + (sum == 0x7FFFFFFF);
 }
 void psx_sound_silence(void) {}
+void motk_hud_fight(int begins, uint32_t left, uint32_t right) { (void)begins; (void)left; (void)right; }
 void psx_sound_volume(int sound, int left, int right) { (void)sound; (void)left; (void)right; }
 void psx_sound_stop(int sound) { sounds_stopped += sound != 0; }
 int psx_sound_playing(int sound) { return sound != 0; }

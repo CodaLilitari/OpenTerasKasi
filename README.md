@@ -36,6 +36,8 @@ The native build runs the intro movies, Arcade and two-player Versus, with all 1
 
 **New in v0.4.0:** [the picture](docs/picture.md). Widescreen shows more of each arena and keeps menus and life bars in shape. At up to 8 times the console's resolution, fighters no longer tremble and floor lines are straight. The launcher has a page for all of it. The character select shows its holograms whole; so far half of each was missing. Movies are no longer stretched.
 
+**Not in a release yet,** and so far only in the [source tools](#build-from-source): [a new display](docs/picture.md#the-new-display), with lightsabers for life bars and the names in Aurebesh, and [34 fighters and six arenas](docs/roster.md) made from your own copy of Jedi Knight.
+
 Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-29-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
 
 [Screenshots](docs/screenshots/README.md) · [The picture](docs/picture.md) · [Optional JKDF2 & MotS Roster](docs/roster.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
@@ -168,7 +170,9 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, the optional [Jedi Knight roster](docs/roster.md) and its importer, build/check scripts, screenshots, and documentation
 - **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration.
-- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), [the picture](docs/picture.md): widescreen, steady models and textures in perspective, and the roster's movesets, weapons, sounds, campaign bosses and arenas
+- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), [the picture](docs/picture.md): widescreen, steady models and textures in perspective, [the new display](docs/picture.md#the-new-display), and the roster's movesets, weapons, sounds, campaign bosses and arenas
+
+The Aurebesh of the new display is from *Aurebesh AF* by [**AurekFonts**](https://aurekfonts.github.io), in the public domain (CC0).
 
 The roster's arena **Jedi High School** is after the landing pad and the entrance of *Jedi's High School*, a Jedi Knight level by **PeD_HeAd** (1999). Nothing of his level is used.
 

@@ -136,6 +136,12 @@ class SetupMetadataTest(unittest.TestCase):
                 self.assertNotIn("--stick-dpad", scripts)
                 self.assertEqual(scripts[scripts.index("--input2") + 1], "two.txt")
                 self.assertEqual(scripts[scripts.index("--input") + 1], "one.txt")
+                self.assertIn("hud=new", solo)
+                self.assertIn("hud=new", online)
+                self.assertIn("hud=aurebesh", command("--display", "aurebesh"))
+                for plain in (("--display", "original"), ("--res-scale", "1")):
+                    self.assertNotIn("hud=", " ".join(command(*plain)))
+                self.assertIn("hud=basic", command("--res-scale", "1", "--display", "basic"))
 
     def test_gui_disc_resolution_isolated_backups(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

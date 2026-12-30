@@ -13,6 +13,7 @@
 void motk_roster_init(psx_cpu *c);
 int  motk_roster_active(void);
 uint32_t motk_roster_blade(unsigned side);   /* the color of a fighter's lightsaber, 0xBBGGRR */
+int      motk_roster_is_name(uint32_t text); /* is this one of the game's texts with a fighter's name? */
 
 /* Call-outs from existing wrappers in src/picture.c (zero duplicate JSON keys). */
 void motk_roster_before_print(psx_cpu *c);   /* 0x8004fd14: motk_print */

@@ -71,6 +71,7 @@ python3 -B tools/build_play.py \
 - **From the source GUI** (`tools/gui.py`): put the folder into **Roster Pack Folder (optional)** and press **Launch Game**.
 - **With a player that is built already:** `build/motk-play` takes `--option roster=<folder>` and `--texture-pack <folder>/textures`.
 - **F6** switches the textures off and on.
+- **The life bars** are [the new display](picture.md#the-new-display), each in the color of the fighter's own blade. `--display original` gives back the game's.
 - **Online matches are always played without it.** Both launchers leave it out there, and the player refuses to start with it.
 
 ### In the character select
