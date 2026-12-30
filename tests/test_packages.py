@@ -57,10 +57,25 @@ class WindowsPackage(unittest.TestCase):
         cases = {c["name"]: c for c in json.loads((ROOT / "data/runs-us.json").read_text(encoding="utf-8"))["cases"]}
         presets = json.loads((ROOT / "launcher/agent.json").read_text(encoding="utf-8"))
         for name, preset in presets.items():
-            case = cases[preset["case"]] if "case" in preset else {}
+            case = cases[preset["case"]] if "case" in preset else preset
             for script in filter(None, (case.get("input"), case.get("input2"))):
                 with self.subTest(preset=name):
                     self.assertIn(script, self.extras)
+
+    def test_native_mcp_recordings_reach_the_title_without_early_start_presses(self):
+        from native_input import title_input
+        self.assertIn("tools/native_input.py", self.extras)
+        cases = {c["name"]: c for c in json.loads((ROOT / "data/runs-us.json").read_text(encoding="utf-8"))["cases"]}
+        entries = json.loads((ROOT / "launcher/agent.json").read_text(encoding="utf-8"))
+        self.assertTrue(entries["native-roster"]["roster"])
+        for preset in ("native-title", "native-select", "native-fight", "native-practice", "native-roster"):
+            entry = entries[preset]
+            self.assertIn(entry["target"], self.ports)
+            case = cases[entry["case"]] if "case" in entry else entry
+            script = (ROOT / case["input"]).read_text(encoding="utf-8")
+            self.assertTrue(title_input(script, preset).startswith("650 START 10\n"))
+        with self.assertRaisesRegex(ValueError, "before title"):
+            title_input("20 CROSS 6\n", "bad")
 
     def test_the_linux_package_has_the_same_contents(self):
         with mock.patch.object(psxpackage_linux, "main") as main:

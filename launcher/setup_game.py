@@ -151,15 +151,46 @@ def picture_options(scale, widescreen):
     return picture.player_options(parse_args(args))
 
 
-def roster_options(directory):
+def roster_options(directory, *, textures=True):
     """The player's options for the fighters from Jedi Knight that have been built for the game in `directory`."""
     roster = directory.parent / ROSTER
     if not (roster / "roster.tsv").is_file():
         raise ValueError("The fighters from Jedi Knight are not built yet. Choose Fighters in the launcher.")
     options = ["--option", f"roster=../{ROSTER}"]
-    if (roster / "textures").is_dir():
+    if textures and (roster / "textures").is_dir():
         options += ["--texture-pack", f"../{ROSTER}/textures"]
     return options
+
+
+def agent_input(entry, script):
+    """The C player reaches the title without pressing Start through the logos."""
+    if entry["target"] not in FINISHED:
+        return script
+    from native_input import title_input
+    return title_input(script, entry.get("case", entry.get("input", "recording")))
+
+
+def agent_command(folder, entry, version, cwd):
+    """Start only an installed, verified engine. Never add Classic or attach saves from MCP."""
+    target = entry["target"]
+    if target not in TARGETS + FINISHED:
+        raise ValueError("Unknown player.")
+    game = folder / "game"
+    manifest = json.loads((APP / "data/disc-us.json").read_text(encoding="utf-8"))
+    ready = installed_state(game, manifest, version)
+    if not ready:
+        raise RuntimeError("Set up this release in the launcher first. No installed game was changed.")
+    if target in TARGETS and ready["native_only"]:
+        raise RuntimeError("Choose the native preset, or turn off Native C in the launcher to add Classic.")
+    cmd = player_command(game, manifest, TARGETS[0])
+    if target in FINISHED:
+        cmd[0] = game / native_player()
+    # The adapter puts its private working folder beside game and roster.
+    cmd[1] = "../game/" + cmd[1]
+    cmd[cmd.index("--disc") + 1] = "../game/" + DISC
+    if entry.get("roster"):
+        cmd.extend(roster_options(game, textures=False))
+    return [*cmd, "--agent"]
 
 
 def play(directory, manifest, args):

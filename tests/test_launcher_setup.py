@@ -293,6 +293,35 @@ class WindowsSetup(unittest.TestCase):
             with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
                 setup.parse_args(["--native", "--roster", *flags])
 
+    def test_mcp_can_play_a_verified_native_only_install_without_touching_classic_or_saves(self):
+        self.assertEqual(setup.main(["--disc", str(self.source), "--native", "--setup-only"]), 0)
+        private = self.home / "local-agent-test"
+        private.mkdir()
+        native, classic = {"target": "motk-native"}, {"target": setup.TARGETS[0]}
+
+        def launch(entry):
+            return setup.agent_command(self.home, entry, "1", private)
+
+        cmd = launch(native)
+        self.assertEqual(cmd[:4], [self.game / setup.native_player(), "../game/SLUS_005.62", "--disc", "../game/disc.cue"])
+        self.assertEqual(cmd[-1], "--agent")
+        self.assertNotIn("--card", cmd)
+        self.assertNotIn("--card2", cmd)
+        with self.assertRaisesRegex(RuntimeError, "native preset"):
+            launch(classic)
+        with self.assertRaisesRegex(ValueError, "Unknown player"):
+            launch({"target": "other"})
+        with self.assertRaisesRegex(ValueError, "Fighters"):
+            launch(dict(native, roster=True))
+        self.assertEqual(self.build_roster("--jkdf2", self.jedi_knight()), 0)
+        self.assertEqual(launch(dict(native, roster=True))[-3:], ["--option", "roster=../roster", "--agent"])
+        self.assertFalse(self.built)
+        self.assertEqual(setup.main(["--setup-only"]), 0)
+        self.assertEqual(launch(classic)[0], self.game / setup.player(setup.TARGETS[0]))
+        (self.game / setup.native_player()).write_bytes(b"changed")
+        with self.assertRaisesRegex(RuntimeError, "Set up"):
+            launch(native)
+
     def test_first_use_can_be_native_only_and_later_add_classic(self):
         with mock.patch.object(setup, "compile_target", side_effect=AssertionError("translated")):
             self.assertEqual(setup.main(["--disc", str(self.source), "--port", "--setup-only"]), 0)

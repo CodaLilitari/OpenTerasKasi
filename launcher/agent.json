@@ -3,5 +3,11 @@
   "intro": {"target": "slus_00562", "case": "fmv-220"},
   "title": {"target": "slus_00562", "case": "title-550"},
   "select": {"target": "slus_00562", "case": "charselect-850"},
-  "fight": {"target": "slus_00562", "case": "fight-2200"}
+  "fight": {"target": "slus_00562", "case": "fight-2200"},
+  "native": {"target": "motk-native"},
+  "native-title": {"target": "motk-native", "case": "title-550"},
+  "native-select": {"target": "motk-native", "case": "charselect-850"},
+  "native-fight": {"target": "motk-native", "case": "fight-2200"},
+  "native-practice": {"target": "motk-native", "case": "practice-dropkick-2162"},
+  "native-roster": {"target": "motk-native", "input": "runs/roster-select.txt", "frames": 2408, "roster": true}
 }
