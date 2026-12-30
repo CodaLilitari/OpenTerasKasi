@@ -58,3 +58,16 @@ int32_t movie_finish(void) {
 }
 
 uint32_t count_blank(void) { return ++g_blank_counter; }
+
+void fade_area(int32_t x, int32_t y, int32_t width, int32_t height) {
+    int half = width / 2;
+    for (int i = 0; i < 2; ++i) {
+        for (int k = 0; k < 4; ++k) {
+            int left = x + (k >= 2 ? half : 0);
+            int line = y + (k & 1 ? 0 : height);
+            g_fade[i].left[k].x = left;
+            g_fade[i].right[k].x = left + half;
+            g_fade[i].left[k].y = g_fade[i].right[k].y = line;
+        }
+    }
+}

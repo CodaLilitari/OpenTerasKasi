@@ -372,12 +372,16 @@ void motk_picture_print(uint32_t light, uint32_t color, uint32_t flags, int32_t 
 }
 
 /* 0x8005F4B8: whirl the last picture away on a grid while the next screen loads. Returns when that is done. */
+void motk_grid_change(int begins) {
+    if (pic) pic->turning = begins;
+    if (!begins) psx_projection_hook = NULL;
+}
+
 void motk_transition(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (pic) pic->turning = 1;
+    motk_grid_change(1);
     original(c);
-    if (pic) pic->turning = 0;
-    psx_projection_hook = NULL;
+    motk_grid_change(0);
 }
 
 /* 0x80050F80: set up another screen. Its packets may be anywhere. */

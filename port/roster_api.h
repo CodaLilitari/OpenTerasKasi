@@ -44,6 +44,7 @@ void motk_ribbon_end(uint32_t it, uint32_t size);
 
 void motk_picture_copy(void);
 void motk_screen_change(int begins);
+void motk_grid_change(int begins);
 void motk_front_loaded(void);
 uint32_t motk_requested_arena(uint32_t number);
 void motk_match_begin(uint32_t choices[3]);

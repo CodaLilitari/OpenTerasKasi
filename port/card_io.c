@@ -38,23 +38,28 @@ static int wait_event(int type) {
     return TIMEOUT;
 }
 
+void drain_files(void) { drain(FILE_EVENT); }
+void drain_sectors(void) { drain(SECTOR_EVENT); }
+int32_t wait_file(void) { return wait_event(FILE_EVENT); }
+int32_t wait_sector(void) { return wait_event(SECTOR_EVENT); }
+
 static int refresh(int32_t channel) {
-    drain(SECTOR_EVENT);
+    drain_sectors();
     card_clear(channel);
-    if (wait_event(SECTOR_EVENT)) return -1;
-    drain(FILE_EVENT);
+    if (wait_sector()) return -1;
+    drain_files();
     bios_card_load(channel);
-    return wait_event(FILE_EVENT);
+    return wait_file();
 }
 
 static int has_header(int32_t channel) {
     struct port_room room = port_room_begin();
     uint8_t *sector = port_room_for(&room, 128);
     memset(sector, 0, 128);
-    drain(SECTOR_EVENT);
+    drain_sectors();
     bios_card_allow();
     bios_sector(channel, 0, sector);
-    int valid = !wait_event(SECTOR_EVENT) && sector[0] == 'M' && sector[1] == 'C';
+    int valid = !wait_sector() && sector[0] == 'M' && sector[1] == 'C';
     port_room_end(&room);
     return valid;
 }
@@ -62,9 +67,9 @@ static int has_header(int32_t channel) {
 int32_t card_probe(int32_t slot) {
     int channel = slot * 16;
     for (int retry = 0; retry < 10; ++retry) {
-        drain(FILE_EVENT);
+        drain_files();
         bios_card_info(channel);
-        int event = wait_event(FILE_EVENT);
+        int event = wait_file();
         if (!event) return -2;     /* present, unchanged */
         if (event != SLOT_CHANGE) return -1;
         event = refresh(channel);
@@ -94,9 +99,13 @@ uint32_t card_space(int32_t slot) {
     return remaining;
 }
 
+int32_t card_slot(ref name) {
+    return strncmp(AT(const char, name), g_device_paths[0], 5) != 0;
+}
+
 static int prepare_transfer(ref name) {
-    int slot = strncmp(AT(const char, name), g_device_paths[0], 5) != 0;
-    drain(FILE_EVENT);
+    int slot = card_slot(name);
+    drain_files();
     bios_card_wait(slot);
     return slot;
 }

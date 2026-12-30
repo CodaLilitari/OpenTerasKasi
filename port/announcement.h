@@ -12,6 +12,7 @@ DATA(800ab844, uint32_t g_last_banner)
 DATA(800ab860, int32_t g_last_number)
 
 /* 80059fac */ void fight_message(void);
+/* 80062088 */ void team_results(void);
 /* 800627a0 */ void versus_show(void);
 /* 80063148 */ void versus_wait(void);
 #endif

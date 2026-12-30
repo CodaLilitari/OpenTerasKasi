@@ -138,6 +138,22 @@ static void tint(int rgb[3], uint32_t index, uint8_t light) {
 
 /* Keep the unmodulated colour in the two unused packet halfwords.
  * The selection sweep modulates only the colour sent to the GPU. */
+static void submit_letter(ref address, uint8_t *p, const int rgb[3], int left, int top, int sweep) {
+    if (!sweep) {
+        for (int i = 0; i < 3; ++i) p[4 + i] = rgb[i];
+    } else {
+        int across = left & 0x7fff;
+        int fade = across - g_text_edge + 64;
+        if ((g_text_direction > 0) == (fade >= 0)) return;
+        int wave = 64 - (((across >> 1) + top + g_text_sweep) & 127);
+        if (wave < 0) wave = -wave;
+        if (g_text_direction) fade = -fade;
+        if (fade > 64) fade = 64;
+        for (int i = 0; i < 3; ++i) p[4 + i] = rgb[i] * fade * (wave + 72) >> 13;
+    }
+    AddPrim(AT(uint32_t, g_order + 4), address);
+}
+
 static void paint(int x, int y, int scale, const struct letter_cell *c, uint16_t clut, const int rgb[3]) {
     ref address = g_letter_pool + 40 * (g_text_count++ + g_buffer * g_letter_capacity);
     uint8_t *p = port_ram(address);
@@ -152,19 +168,19 @@ static void paint(int x, int y, int scale, const struct letter_cell *c, uint16_t
     *(uint16_t *)(p + 14) = clut;
     *(uint16_t *)(p + 30) = rgb[0] | (rgb[1] << 8);
     *(uint16_t *)(p + 38) = rgb[2];
-    if (!g_text_sweep) {
-        for (int i = 0; i < 3; ++i) p[4 + i] = rgb[i];
-    } else {
-        int across = left & 0x7fff;
-        int fade = across - g_text_edge + 64;
-        if ((g_text_direction > 0) == (fade >= 0)) return;
-        int wave = 64 - (((across >> 1) + top + g_text_sweep) & 127);
-        if (wave < 0) wave = -wave;
-        if (g_text_direction) fade = -fade;
-        if (fade > 64) fade = 64;
-        for (int i = 0; i < 3; ++i) p[4 + i] = rgb[i] * fade * (wave + 72) >> 13;
+    submit_letter(address, p, rgb, left, top, g_text_sweep);
+}
+
+void redraw_text(int32_t first, int32_t end) {
+    ref old = g_letter_pool + 40 * (first + !g_buffer * g_letter_capacity);
+    while (first++ < end && g_text_count < g_letter_capacity) {
+        ref address = g_letter_pool + 40 * (g_text_count++ + g_buffer * g_letter_capacity);
+        uint8_t *p = port_ram(address);
+        memcpy(p + 8, (uint8_t *)port_ram(old) + 8, 32);
+        old += 40;
+        int rgb[3] = {p[30], p[31], *(int16_t *)(p + 38)};
+        submit_letter(address, p, rgb, *(int16_t *)(p + 8), *(int16_t *)(p + 10), 1);
     }
-    AddPrim(AT(uint32_t, g_order + 4), address);
 }
 
 static void print_lines(int16_t scale, uint8_t light, uint32_t colour, uint32_t flags, int x, int y,

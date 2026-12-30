@@ -7,6 +7,7 @@
 #include "music.h"
 #include "options.h"
 #include "reactions.h"
+#include "records.h"
 #include "scene.h"
 #include "screen.h"
 #include "sound.h"
@@ -247,7 +248,7 @@ int32_t series_run(void) {
     case 0: return quit ? 64 : g_continuing || g_joining ? 16 : 1;
     case 1: return quit ? 96 : 2;
     case 2:
-        if (!quit) CALL(0x800547ccu);
+        if (!quit) record_survival();
         return quit ? 96 : 1;
     case 3: case 8: return quit ? 96 : 1;
     case 4: return 64;

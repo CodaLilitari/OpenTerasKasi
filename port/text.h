@@ -23,6 +23,7 @@ DATA(800ab84c, int32_t g_letter_capacity)
 /* 8004fa44 */ void text_init(ref pool, int32_t count);
 /* 8004fb38 */ int32_t font_measure(ref font, ref format, uint32_t first, uint32_t second);
 /* 8004fd14 */ void text_print(int32_t scale, uint32_t light, uint32_t colour, uint32_t flags, int32_t x, int32_t y, ref font, ref format);
+/* 800505e0 */ void redraw_text(int32_t first, int32_t end);
 HOST(800749ec, sprintf)
 
 void text_values(const uint32_t *values, unsigned count);

@@ -2,6 +2,7 @@
  * The upper bits select a prompt or a result within that page. */
 #include "card.h"
 #include "options.h"
+#include "text.h"
 #include "sound.h"
 #include "port_names.h"
 
@@ -137,3 +138,39 @@ int32_t options_save_now(void) {
 }
 
 int32_t options_save_auto(void) { return save_dialog(AUTOMATIC); }
+
+int32_t prompt_confirm(void) {
+    draw_text(4096, 128, 2, 6, 256, 160, SMALL_TYPE, 0x8001b97cu);
+    uint32_t keys = g_menu_keys;
+    g_menu_keys = 0;
+    if (keys & 0xf0) return -1;
+    return (keys & 0x800) != 0;
+}
+
+static int prompt(ref message) {
+    draw_text(4096, 128, 2, 6, 256, 144, SMALL_TYPE, message);
+    return prompt_confirm();
+}
+
+int32_t prompt_format(void) { return prompt(0x8001b91cu); }
+int32_t prompt_load(void) { return prompt(0x8001b93cu); }
+int32_t prompt_save(void) { return prompt(0x8001b95cu); }
+
+int32_t prompt_full(void) {
+    draw_text(4096, 128, 3, 2, 256, 82, SMALL_TYPE, 0x8001b9acu, g_slot + 1);
+    draw_text(4096, 128, 3, 2, 256, 92, SMALL_TYPE, 0x8001b9ccu);
+    draw_text(4096, 128, 3, 2, 256, 102, SMALL_TYPE, 0x8001b9e8u);
+    return prompt_continue();
+}
+
+int32_t prompt_choice(void) {
+    g_menu_keys = 0;
+    return g_choice == 1 ? -1 : 1;
+}
+
+int32_t prompt_continue(void) {
+    draw_text(4096, 128, 2, 2, 256, 144, SMALL_TYPE, 0x8001ba00u);
+    int pressed = g_menu_keys != 0;
+    g_menu_keys = 0;
+    return pressed;
+}

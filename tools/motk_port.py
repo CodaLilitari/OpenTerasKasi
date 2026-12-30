@@ -81,7 +81,10 @@ def runs() -> list:
     manifest = json.loads((ROOT / "data" / "runs-us.json").read_text(encoding="utf-8"))
     user = files()
     result = []
-    for case in manifest["cases"]:
+    # Exercise all four records pages against the disc itself. These extra
+    # comparisons do not overwrite the packaged player's pinned checks.
+    extra = [{"name": "records-1550", "input": "runs/records.txt", "frames": 1550}]
+    for case in manifest["cases"] + extra:
         name = case["name"]
         args = [user["exe"], "--stack", "0x" + DISC["system_cnf"]["STACK"], "--waits", "0",
                 "--frames", str(case["frames"]), "--disc", user["disc"],

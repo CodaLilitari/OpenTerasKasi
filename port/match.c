@@ -55,7 +55,7 @@ int32_t fighter_skill(int32_t side) {
     int level = g_contenders[side].cpu;
     if (level <= 0) return level;
     int column = g_difficulty > 9 ? 9 : g_difficulty;
-    ref at = ADDRESS_g_skills + (10u * level + column) * sizeof(int32_t);
+    ref at = ADDRESS_g_skills + (10u * (level - 1) + column) * sizeof(int32_t);
     return *AT(const int32_t, at);
 }
 

@@ -122,7 +122,7 @@ struct contender {
     int32_t health, power, wins;
 };
 DATA(800802a0, struct fighter g_fighters[3])
-DATA(8008f9e0, int32_t g_skills[10][10])
+DATA(8008fa08, int32_t g_skills[3][10])
 DATA(800ac268, struct contender g_contenders[2])
 DATA(800ac298, int8_t g_match_mode)
 DATA(800ac2a4, int8_t g_match_result)

@@ -1,4 +1,5 @@
 #include "load.h"
+#include "menu.h"
 #include "announcement.h"
 #include "archive.h"
 #include "library.h"
@@ -198,7 +199,7 @@ void match_load(uint32_t left, uint32_t right, int32_t stage) {
     left = choices[0]; right = choices[1]; stage = choices[2];
 #endif
     sound_play(0, 25, 0, 0);
-    CALL(0x8005f4b8u, 1, (g_match_mode == 8 && g_difficulty == 1) ? 0x80019fb0u : 0);
+    grid_transition(1, (g_match_mode == 8 && g_difficulty == 1) ? 0x80019fb0u : 0);
 
     /* Queue the next read while consuming the previous one. sound_upload
      * waits for the previous data and is also the roster file boundary. */

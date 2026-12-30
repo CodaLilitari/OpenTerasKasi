@@ -109,6 +109,7 @@ struct directory_entry {
 /* 8006c7e4 B0:42 */ ref bios_first(ref pattern, struct directory_entry *entry);
 /* 8006c7f4 B0:43 */ ref bios_next(struct directory_entry *entry);
 /* 8006c804 B0:45 */ void bios_remove(ref name);
+/* 8007499c A0:31 */ void bios_sort(ref base, uint32_t count, uint32_t size, ref compare);
 /* 80075cbc A0:AB */ void bios_card_info(int32_t channel);
 /* 80075ccc A0:AC */ void bios_card_load(int32_t channel);
 /* 80075cdc B0:4F */ void bios_sector(int32_t channel, int32_t index, uint8_t sector[128]);

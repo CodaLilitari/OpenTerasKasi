@@ -4,6 +4,10 @@
 #define OTK_PORT_CARD_H
 #include "port.h"
 
+struct survival_score {
+    uint8_t initials[4], fighter, wins;
+    int16_t tenths;
+};
 struct save_game {
     uint8_t options[11], pad;
     uint8_t scores[80], records[26], versus[52];
@@ -17,9 +21,9 @@ struct icon {
 DATA(8001385c, uint8_t g_icon_palette[32])
 DATA(80013888, uint8_t g_icon_frames[384])
 DATA(8001bb40, char g_card_title[33])
-DATA(8008f968, uint8_t g_records[26])
+DATA(8008f968, uint16_t g_records[13])
 DATA(8008f984, uint16_t g_versus[13][2])
-DATA(8008f9b8, uint8_t g_scores[80])
+DATA(8008f9b8, struct survival_score g_scores[10])
 DATA(80091534, uint16_t g_card_alphabet[3][2])
 DATA(80091540, uint16_t g_card_punctuation[33])
 DATA(800ab4ec, char g_device_paths[2][8])
@@ -54,8 +58,13 @@ DATA(800bef5f, uint8_t g_auto_save)     // 0 to 1
 /* 80061734 */ int32_t options_save_now(void);
 /* 800618d4 */ int32_t options_save_auto(void);
 
+/* 80063ac4 */ void drain_files(void);
+/* 80063b0c */ void drain_sectors(void);
+/* 80063b54 */ int32_t wait_file(void);
+/* 80063be4 */ int32_t wait_sector(void);
 /* 80063c74 */ int32_t card_probe(int32_t slot);   // slot: 0 to 1
 /* 80063fd4 */ int32_t card_format(int32_t slot);   // slot: 0 to 1
+/* 8006418c */ int32_t card_slot(ref name);
 /* 800641b4 */ int32_t card_header_bytes(void);
 /* 800641bc */ int32_t card_sector_bytes(void);
 /* 800641c4 */ int32_t card_write(ref name, struct icon *icon, ref data, int32_t bytes);   // bytes: 170 to 170

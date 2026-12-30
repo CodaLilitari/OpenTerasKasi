@@ -4,6 +4,7 @@
 #include "archive.h"
 #include "display.h"
 #include "library.h"
+#include "options.h"
 #include "scene.h"
 #include "sound.h"
 #include "specials.h"
@@ -19,7 +20,7 @@ static ref head_icon(unsigned code) {
                        640 + (index & 7) * 16, 384 + (index >> 3) * 32, 32, 32, 1);
 }
 
-static void small_icon(int slot, unsigned code, int x, int y, int defeated) {
+static void small_icon(int slot, unsigned code, int x, int y, int defeated, int dim_cross) {
     ref icon = head_icon(code);
     g_match_icons[slot] = icon;
     quad_size(icon, 64, 32);
@@ -31,7 +32,14 @@ static void small_icon(int slot, unsigned code, int x, int y, int defeated) {
         g_match_icons[slot + 1] = cross;
         quad_size(cross, 64, 32);
         quad_place(cross, x, y, 9);
-        quad_tint(cross, 96, 96, 96);
+        if (dim_cross) quad_tint(cross, 96, 96, 96);
+    }
+}
+
+static void clear_icons(void) {
+    for (int i = 0; i < 26; ++i) {
+        if (g_match_icons[i]) quad_discard(g_match_icons[i]);
+        g_match_icons[i] = 0;
     }
 }
 
@@ -49,7 +57,7 @@ static void portraits(void) {
                 x = 32 - 32 * g_difficulty;
                 y += 32;
             }
-            small_icon(2 + 2 * i, g_ladder[!CURRENT_HUMAN][i], x + 64 * i, y, 1);
+            small_icon(2 + 2 * i, g_ladder[!CURRENT_HUMAN][i], x + 64 * i, y, 1, 1);
         }
     } else if (g_match_mode == 3 || g_match_mode == 8) {
         int seen[2] = {0}, slot = 2;
@@ -59,7 +67,7 @@ static void portraits(void) {
                 if (p->team[member] == 255 || member == p->picked) continue;
                 int x = side ? 276 + 64 * seen[side] : 172 - 64 * seen[side];
                 int defeated = member < p->picked;
-                small_icon(slot, p->team[member], x, 180, defeated);
+                small_icon(slot, p->team[member], x, 180, defeated, 1);
                 slot += 1 + defeated;
                 ++seen[side];
             }
@@ -146,13 +154,66 @@ void versus_wait(void) {
         draw_text(8192, 128, 3, 1, 332, 160, SMALL_TYPE, 0x800ab4b4, left / 30);
         draw_icons();
     }
-    for (int i = 0; i < 26; ++i) {
-        if (g_match_icons[i]) quad_discard(g_match_icons[i]);
-        g_match_icons[i] = 0;
-    }
+    clear_icons();
     g_text_sweep = 0;
     g_read_pending = 0;
 #ifndef SPY_REPLAY
     motk_vs_wait(0);
 #endif
+}
+
+void team_results(void) {
+    memset(g_match_icons, 0, sizeof g_match_icons);
+    frame_setup(512, 240, 256, 1);
+    /* The line packets are still in use while frame_end consumes the
+     * ordering table. Keep them in the game's two buffers until then. */
+    struct port_room room = port_room_begin();
+    uint8_t (*lines)[8][16] = port_room_for(&room, 0x178);
+    int bouts = g_difficulty;
+    limit_value(&bouts, 0, 8);
+    for (int i = 0; i < 8; ++i) {
+        for (int b = 0; b < 2; ++b) {
+            uint8_t *line = lines[b][i];
+            SetLineF2(line);
+            line[4] = 48;
+            line[5] = 80;
+            line[6] = 128;
+            if (i < bouts) {
+                int16_t *ends = (int16_t *)(line + 8);
+                for (int side = 0; side < 2; ++side) {
+                    ends[2 * side] = side ? 348 : 164;
+                    ends[2 * side + 1] = 76 + 40 * g_ladder[side][i];
+                }
+            }
+        }
+    }
+    int slot = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (g_contenders[0].team[i] == 255 && g_contenders[1].team[i] == 255) break;
+        for (int side = 0; side < 2; ++side) {
+            struct contender *p = &g_contenders[side];
+            if (p->team[i] == 255) continue;
+            int defeated = i < p->picked;
+            small_icon(slot, p->team[i], side ? 348 : 100, 60 + 40 * i, defeated, 0);
+            slot += !side || defeated ? 2 : 1;
+        }
+    }
+    g_text_sweep = 1;
+    for (int n = 0; n < 7200; ++n) {
+        frame_begin();
+        stars_queue(star_field(g_star_points, g_star_packets[g_buffer], 3795));
+        uint32_t keys = pad_read(0, 0, &g_previous_pad);
+        g_menu_keys = keys | (keys >> 16);
+        g_text_sweep += 4;
+        draw_text(4096, 128, 2, 2, 256, 24, LARGE_TYPE, 0x8001baa4u);
+        draw_text(4096, g_pulse, 8, 2, 256, 217, SMALL_TYPE, 0x8001bab4u);
+        for (int i = 0; i < bouts; ++i)
+            AddPrim(AT(uint32_t, g_order + 4), ADDRESS(lines[g_buffer][i]));
+        effects_tick();
+        quads_tick();
+        frame_end();
+        if (g_menu_keys & 0x850) break;
+    }
+    clear_icons();
+    port_room_end(&room);
 }

@@ -1,0 +1,16 @@
+# Open Records, flip forward three pages and back one, then return to the menu.
+200 START 10
+350 START 10
+500 START 10
+650 START 10
+730 DOWN 6
+750 DOWN 6
+770 DOWN 6
+790 DOWN 6
+810 DOWN 6
+830 CROSS 6
+960 RIGHT 6
+1080 RIGHT 6
+1200 RIGHT 6
+1320 LEFT 6
+1440 CROSS 6

@@ -11,11 +11,14 @@ struct display_area {
     uint8_t interlaced, rgb24, pad[2];
 };
 struct rgb { uint8_t red, green, blue; };
+struct fade_vertex { int16_t x, y; uint32_t uv; };
 struct fade_polygons {
     union {
         SIZE(80)
         FIELD(4, struct rgb first)
+        FIELD(8, struct fade_vertex left[4])
         FIELD(44, struct rgb second)
+        FIELD(48, struct fade_vertex right[4])
     };
 };
 DATA(800ab5e0, int32_t g_movie_width)
@@ -43,6 +46,7 @@ DATA(800baae0, int32_t g_stream_interrupt)
 DATA(800becb0, struct fade_polygons g_fade[2])
 
 /* 80042334 */ void movie_volume(int32_t level);   // level: 0 to 256
+/* 80063460 */ void fade_area(int32_t x, int32_t y, int32_t width, int32_t height);
 /* 8005128c */ void movie_flip(void);
 /* 80051340 */ int32_t movie_strip(void);
 /* 80051b94 */ void fade_tone(uint8_t grey);
