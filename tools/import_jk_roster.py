@@ -29,6 +29,7 @@ _TOOLS_DIR = Path(__file__).resolve().parent
 if str(_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_TOOLS_DIR))
 
+from jk_roster import VERSION  # noqa: E402
 from jk_roster.bmd import build_fighter_bmds, validate_bmd  # noqa: E402
 from jk_roster.texpack import emit_fighter_texpack  # noqa: E402
 from jk_roster.tk_disc import TkDiscExtractor  # noqa: E402
@@ -148,7 +149,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def run_import(args: argparse.Namespace) -> int:
+def run_import(args: argparse.Namespace, report=print, progress=lambda name, number, total: None) -> int:
+    """`report` gets a line about everything that is finished, `progress` the name of what is about to be made."""
     if args.jkdf2 is None and args.mots is None:
         print("error: supply at least one of --jkdf2 or --mots", file=sys.stderr)
         return 2
@@ -181,8 +183,10 @@ def run_import(args: argparse.Namespace) -> int:
 
     assets = SithAssets(args.jkdf2, args.mots)
     needed_templates = sorted({s.template for s in specs})
+    places = [] if args.no_arenas else arenas.available(args.jkdf2 is not None, args.mots is not None)
+    total = len(specs) + len(places)
 
-    print(
+    report(
         f"OTK-ROSTER v1 importer: {len(specs)} fighter(s), "
         f"{len(needed_templates)} TK template(s) ({', '.join(needed_templates)})"
     )
@@ -209,6 +213,7 @@ def run_import(args: argparse.Namespace) -> int:
             return known[stem]
 
         for idx, spec in enumerate(specs, start=1):
+            progress(spec.name, idx, total)
             rig = rigs[spec.template]
             jk_model = load_jk_model(assets, spec)
             weapon, gun = arm(assets, spec.weapon)
@@ -281,7 +286,7 @@ def run_import(args: argparse.Namespace) -> int:
                     "texpack_pngs": png_count,
                 }
             )
-            print(
+            report(
                 f"  [{idx:2d}/{len(specs)}] {spec.id:<16} ({spec.group:<5} -> {spec.template}) "
                 f"bmd={m_stats['bytes']:5d}B ({m_stats['num_nodes']:2d}n/{m_stats['num_polys']:3d}p, maxv={m_stats['max_node_verts']:2d}) "
                 f"shd={s_stats['bytes']:4d}B cluts={len(built.used_body_cluts):2d} "
@@ -289,8 +294,9 @@ def run_import(args: argparse.Namespace) -> int:
             )
 
         arena_entries: list[dict] = []
-        for name in [] if args.no_arenas else arenas.available(args.jkdf2 is not None, args.mots is not None):
+        for idx, name in enumerate(places, start=len(specs) + 1):
             title = arenas.ARENAS[name].title
+            progress(title, idx, total)
             arena = arenas.build(assets, name)
             png_count = 0
             if not args.dry_run and out_dir is not None:
@@ -299,7 +305,7 @@ def run_import(args: argparse.Namespace) -> int:
                     png_count = write_textures(arena, out_dir / "textures", written_hashes)
                     total_pngs += png_count
             arena_entries.append({"id": name, "title": title, **arena.counts, "texpack_pngs": png_count})
-            print(f"  arena {title}: {arena.counts['faces']} faces, {arena.counts['bytes']} bytes, pngs={png_count}")
+            report(f"  arena {title}: {arena.counts['faces']} faces, {arena.counts['bytes']} bytes, pngs={png_count}")
 
     if args.move_list is not None:
         args.move_list.write_text(as_page(move_list), encoding="utf-8")
@@ -310,6 +316,8 @@ def run_import(args: argparse.Namespace) -> int:
         (out_dir / "moves.txt").write_text(as_text(move_list), encoding="utf-8")
         manifest_doc = {
             "format": "OTK-ROSTER v1",
+            "version": VERSION,
+            "games": {key: str(folder.resolve()) for key, folder in (("jkdf2", args.jkdf2), ("mots", args.mots)) if folder},
             "fighter_count": len(tsv_rows),
             "texture_pack_pngs": total_pngs,
             "fighters": manifest_entries,
@@ -319,12 +327,12 @@ def run_import(args: argparse.Namespace) -> int:
             json.dumps(manifest_doc, indent=2) + "\n",
             encoding="utf-8",
         )
-        print(
+        report(
             f"Wrote {len(tsv_rows)} fighter(s) and {len(arena_entries)} arena(s) to {out_dir} "
             f"(roster.tsv, manifest.json, {total_pngs} texture-pack PNGs)"
         )
     else:
-        print(f"Dry run OK: {len(tsv_rows)} fighter(s) and {len(arena_entries)} arena(s) validated with 0 errors.")
+        report(f"Dry run OK: {len(tsv_rows)} fighter(s) and {len(arena_entries)} arena(s) validated with 0 errors.")
 
     return 0
 

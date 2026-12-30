@@ -174,6 +174,110 @@ class WindowsSetup(unittest.TestCase):
         with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
             setup.parse_args(["--res-scale", "3"])
 
+    def jedi_knight(self, key="jkdf2"):
+        """A folder with as much of the game as setup looks for."""
+        folder = self.app.parent / f"Games é/{key}"
+        (folder / "Resource").mkdir(parents=True, exist_ok=True)
+        (folder / "Resource" / setup.roster_setup.GAMES[key].archive.upper()).write_bytes(b"")
+        return folder
+
+    def build_roster(self, *words, texture=b"new", version=setup.roster_setup.VERSION):
+        """Setup with an importer that makes one fighter."""
+        def run(disc, roster, games, say):
+            self.assertEqual(disc, self.game / setup.DISC)
+            self.games = games
+            (roster / "textures").mkdir(parents=True)
+            (roster / "textures/one.png").write_bytes(texture)
+            (roster / "roster.tsv").write_text("# OTK-ROSTER v1")
+            (roster / "manifest.json").write_text(json.dumps(dict(version=version, fighter_count=1, arenas=[{}], games={})))
+        with mock.patch.object(setup.roster_setup, "build", run), mock.patch.object(setup.roster_setup, "places", return_value=[]):
+            return setup.main(["--build-roster", *map(str, words)])
+
+    def said(self):
+        return setup.say.call_args.args[0]
+
+    def test_a_roster_is_built_beside_the_game_and_again(self):
+        jkdf2, mots, roster = self.jedi_knight(), self.jedi_knight("mots"), self.home / "roster"
+        self.assertEqual(self.build_roster("--jkdf2", jkdf2), 10)             # there is no game to build it for
+        self.install()
+        built = list(self.built)
+        self.assertEqual(self.build_roster("--jkdf2", jkdf2, "--mots", mots / "Resource/JKMRES.GOO"), 0)
+        self.assertEqual(self.games, {"jkdf2": jkdf2, "mots": mots / "Resource"})
+        self.assertEqual(self.said(), "1 fighters and 1 arena are ready.")
+        self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["game", "roster"])
+        self.assertEqual(self.built, built)                                  # nothing of the game is compiled again
+        # What was built before goes, and what the player has changed in it stays.
+        self.assertEqual(self.build_roster("--jkdf2", jkdf2), 0)
+        self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["game", "roster"])
+        (roster / "textures/one.png").write_bytes(b"his own")
+        self.assertEqual(self.build_roster("--mots", mots, texture=b"newer"), 0)
+        self.assertEqual((roster / "textures/one.png").read_bytes(), b"newer")
+        self.assertEqual([p.read_bytes() for p in self.home.glob("preserved-*/roster/textures/one.png")], [b"his own"])
+        self.assertEqual(len(list(self.home.glob("preserved-*/roster/*"))), 1)
+        # A disc and a roster in one go.
+        self.assertEqual(self.build_roster("--disc", self.source, "--mots", mots), 0)
+        self.assertEqual(len(self.built), 2 * len(built))
+
+    def test_a_roster_that_fails_leaves_the_one_there_is(self):
+        self.install()
+        jkdf2, roster = self.jedi_knight(), self.home / "roster"
+        self.assertEqual(self.build_roster("--jkdf2", jkdf2), 0)
+        with self.assertRaisesRegex(ValueError, "No JKMRES.GOO there. Choose the folder where Mysteries .*, not .*jkdf2"):
+            self.build_roster("--mots", jkdf2)
+        with self.assertRaisesRegex(ValueError, "Choose the folder of Jedi Knight"):
+            self.build_roster()
+        with mock.patch.object(setup.shutil, "disk_usage", return_value=mock.Mock(free=9_000_000)):
+            with self.assertRaisesRegex(ValueError, "The fighters need 130 MB of space on .* but only 9 MB are free"):
+                self.build_roster("--jkdf2", jkdf2)
+        with mock.patch.object(setup, "move", side_effect=[None, OSError("no")]), self.assertRaises(OSError):
+            self.build_roster("--jkdf2", jkdf2, texture=b"newer")
+        self.assertEqual((roster / "textures/one.png").read_bytes(), b"new")
+        self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["game", "roster"])
+        # Switched off between the two moves: the old one is back, and then replaced.
+        roster.rename(self.home / "previous-roster")
+        self.assertEqual(self.build_roster("--jkdf2", jkdf2, texture=b"newer"), 0)
+        self.assertEqual((roster / "textures/one.png").read_bytes(), b"newer")
+        self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["game", "roster"])
+
+    def test_what_the_page_gets_to_know(self):
+        def state():
+            with mock.patch.object(setup.roster_setup, "places", return_value=[self.jedi_knight()]):
+                self.assertEqual(setup.main(["--roster-state"]), 0)
+            return [call.args[0] for call in setup.say.call_args_list[-3:]]
+        self.assertEqual(state(), [f"jkdf2={self.jedi_knight()}", "mots=",
+                                   "roster=Nothing is built yet. It takes a minute or two and 130 MB of space."])
+        self.install()
+        self.build_roster("--jkdf2", self.jedi_knight(), version=0)
+        self.assertEqual(state()[2], "roster=1 fighters and 1 arena are ready. This release makes better ones: build them again.")
+
+    def test_play_with_the_roster(self):
+        self.install()
+        with self.assertRaisesRegex(ValueError, "not built yet"):
+            setup.main(["--roster"])
+        self.build_roster("--jkdf2", self.jedi_knight())
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            self.assertEqual(setup.main(["--roster"]), 0)
+            self.assertEqual(run.call_args.args[0][-4:], ["--option", "roster=../roster", "--texture-pack", "../roster/textures"])
+            self.assertEqual(setup.main([]), 0)
+            self.assertNotIn("--texture-pack", run.call_args.args[0])
+        for words in (["--roster", "--join", "192.0.2.1"], ["--jkdf2", "somewhere"]):
+            with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                setup.parse_args(words)
+
+    def test_a_virus_scanner_delays_a_move(self):
+        folder, place = self.home / "one", self.home / "two"
+        folder.mkdir(parents=True)
+        real, tries = Path.rename, []
+
+        def rename(path, target):
+            tries.append(path)
+            if len(tries) < 3:
+                raise PermissionError("in use")
+            return real(path, target)
+        with mock.patch.object(Path, "rename", rename), mock.patch.object(setup.time, "sleep"):
+            setup.move(folder, place)
+        self.assertTrue(place.is_dir() and not folder.exists())
+
     def test_live_player_uses_cue_and_both_cards(self):
         self.install()
         with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:

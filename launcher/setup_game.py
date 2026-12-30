@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 APP = Path(__file__).resolve().parent
 KIT = APP / "psyq-recomp"
@@ -22,15 +23,18 @@ ENGINE = APP / "engine"
 sys.path[:0] = [str(APP), str(APP / "tools"), str(KIT / "tools")]
 import picture  # noqa: E402
 import psxhost  # noqa: E402  what differs between Windows and Linux
+import roster_setup  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PROJECT = "OpenTerasKasi"
 DISC = "disc.cue"
 MEDIA = (DISC, *(f"track{n:02d}.bin" for n in range(1, 18)))
 TARGETS = ("slus_00562",)
-PAGES = ("setup", "ready", "online", "controls", "picture", "update", "working")     # psyq-recomp/tests/check_package.py draws them
+PAGES = ("setup", "ready", "online", "controls", "picture", "roster", "update", "working")     # psyq-recomp/tests/check_package.py
+MODULES = ("numpy", "PIL")                                        # draws the pages and looks for these, which the roster needs
 MOVIE = "fmv-220"
 BUILD = 34_000_000                                                # bytes that setup needs beside its copy of the disc
+ROSTER = "roster"                                                 # the fighters from Jedi Knight, a folder beside the game
 
 
 def player(target):
@@ -142,8 +146,21 @@ def picture_options(scale, widescreen):
     return picture.player_options(parse_args(args))
 
 
+def roster_options(directory):
+    """The player's options for the fighters from Jedi Knight that have been built for the game in `directory`."""
+    roster = directory.parent / ROSTER
+    if not (roster / "roster.tsv").is_file():
+        raise ValueError("The fighters from Jedi Knight are not built yet. Choose Fighters in the launcher.")
+    options = ["--option", f"roster=../{ROSTER}"]
+    if (roster / "textures").is_dir():
+        options += ["--texture-pack", f"../{ROSTER}/textures"]
+    return options
+
+
 def play(directory, manifest, args):
     cmd = player_command(directory, manifest, TARGETS[0]) + picture.player_options(args) + controls(args)
+    if args.roster:
+        cmd += roster_options(directory)
     say("PLAYING")
     result = subprocess.run(cmd, cwd=directory, creationflags=NO_WINDOW)
     if result.returncode not in (0, 5):
@@ -204,23 +221,57 @@ def cached(directory, manifest, version):
         return False
 
 
-def retire(directory, manifest):
+def move(folder, place):
+    """Rename a folder. A virus scanner may still be reading what is new in it, so try for some seconds."""
+    for wait in (.1, .3, 1, 2, 4):
+        try:
+            return folder.rename(place)
+        except PermissionError:
+            time.sleep(wait)
+    return folder.rename(place)
+
+
+def retire(directory, name):
     """Remove only known, unchanged setup files. Preserve any additions or edits."""
     try:
         marker = directory / "ready.json"
         record = json.loads(marker.read_text(encoding="utf-8"))
         if record["project"] != PROJECT or not isinstance(record["files"], dict):
             raise ValueError("Unknown setup receipt")
-        for name in installed_files(manifest):
-            path = directory / name
-            if path.is_file() and not path.is_symlink() and digest(path) == record["files"].get(name):
+        for path in sorted(directory.rglob("*"), reverse=True):   # a folder comes after what is in it
+            if path.is_symlink():
+                continue
+            if path.is_dir():
+                if not any(path.iterdir()):
+                    path.rmdir()
+            elif digest(path) == record["files"].get(path.relative_to(directory).as_posix()):
                 path.unlink()
         marker.unlink()
         directory.rmdir()
     except (OSError, ValueError, KeyError, TypeError):
-        preserved = Path(tempfile.mkdtemp(prefix="preserved-", dir=directory.parent)) / "game"
-        directory.rename(preserved)
+        preserved = Path(tempfile.mkdtemp(prefix="preserved-", dir=directory.parent)) / name
+        move(directory, preserved)
         say(f"Additional or modified files were preserved in {preserved}.")
+
+
+def promote(new, current, old):
+    """Put `new` in the place of `current`, which stays whole until that has succeeded."""
+    if current.exists():
+        move(current, old)
+    try:
+        move(new, current)
+    except OSError:
+        if old.exists():
+            move(old, current)
+        raise
+    if old.exists():
+        retire(old, current.name)
+
+
+def check_space(folder, needed, what):
+    free = shutil.disk_usage(folder).free
+    if free < needed:
+        raise ValueError(f"{what} {needed // 10**6} MB of space on {folder.drive or folder} but only {free // 10**6} MB are free.")
 
 
 def install(source, folder, manifest, version):
@@ -228,10 +279,8 @@ def install(source, folder, manifest, version):
     current, old = folder / "game", folder / "previous"
     if old.exists() or (current.exists() and not (current / "ready.json").is_file()):
         raise RuntimeError(f"Please check the existing setup folders in {folder} before retrying.")
-    needed = manifest["image"]["bytes"] + sum(track["bytes"] for track in manifest.get("audio", [])) + BUILD
-    free = shutil.disk_usage(folder).free
-    if free < needed:
-        raise ValueError(f"Setup needs {needed // 10**6} MB of space on {folder.drive or folder} but only {free // 10**6} MB are free.")
+    disc_size = manifest["image"]["bytes"] + sum(track["bytes"] for track in manifest.get("audio", []))
+    check_space(folder, disc_size + BUILD, "Setup needs")
     with tempfile.TemporaryDirectory(prefix="setup-", dir=folder) as staging:
         game = Path(staging) / "game"
         game.mkdir()
@@ -242,18 +291,27 @@ def install(source, folder, manifest, version):
         say("Checking the new player...")
         check_player(game, manifest)
         (game / "ready.json").write_text(json.dumps(receipt(game, manifest, version)), encoding="utf-8")
-        # Cards live one level up. Keep the entire previous game intact until promotion succeeds.
-        if current.exists():
-            current.rename(old)
-        try:
-            game.rename(current)
-        except OSError:
-            if old.exists():
-                old.rename(current)
-            raise
-        if old.exists():
-            retire(old, manifest)
+        promote(game, current, old)                               # the cards are one level up
     say("Setup complete.")
+
+
+def install_roster(args, folder):
+    """Make fighters and arenas from the player's own Jedi Knight games, for the game that is installed."""
+    games = {key: roster_setup.game_folder(path, key) for key in roster_setup.GAMES if (path := getattr(args, key))}
+    games = games or roster_setup.find_games()
+    if not games:
+        raise ValueError("Choose the folder of Jedi Knight: Dark Forces II, of Mysteries of the Sith, or both.")
+    current, old = folder / ROSTER, folder / f"previous-{ROSTER}"
+    if old.exists():                                              # the last time was interrupted
+        retire(old, ROSTER) if current.exists() else move(old, current)
+    check_space(folder, roster_setup.SPACE, "The fighters need")
+    with tempfile.TemporaryDirectory(prefix="setup-", dir=folder) as staging:
+        new = Path(staging) / ROSTER
+        roster_setup.build(folder / "game" / DISC, new, games, say)
+        files = {path.relative_to(new).as_posix(): digest(path) for path in new.rglob("*") if path.is_file()}
+        (new / "ready.json").write_text(json.dumps({"project": PROJECT, "files": files}), encoding="utf-8")
+        promote(new, current, old)
+    say(roster_setup.describe(current))
 
 
 def parse_args(argv):
@@ -266,6 +324,12 @@ def parse_args(argv):
     parser.add_argument("--kb-layout", choices=("classic", "wasd"), default="classic")
     parser.add_argument("--stick-dpad", action=argparse.BooleanOptionalAction, default=True)
     picture.add_options(parser)
+    group = parser.add_argument_group("fighters from Jedi Knight")
+    group.add_argument("--roster", action="store_true", help="play with them")
+    group.add_argument("--build-roster", action="store_true", help="make them from your own Jedi Knight games and exit")
+    for key, game in roster_setup.GAMES.items():
+        group.add_argument("--" + key, type=Path, metavar="FOLDER", help=f"where {game.name} is installed (default: look for it)")
+    group.add_argument("--roster-state", action="store_true", help="for the launchers: where the games are, and what is built")
     online = parser.add_mutually_exclusive_group()
     online.add_argument("--host")
     online.add_argument("--join")
@@ -282,6 +346,10 @@ def parse_args(argv):
         parser.error("Room codes must be between 1 and 999999.")
     if args.input_delay is not None and not (args.host or args.relay_host):
         parser.error("--input-delay requires --host or --relay-host.")
+    if args.roster and (args.host or args.join or args.relay):
+        parser.error("Online matches are played without the fighters from Jedi Knight.")
+    if (args.jkdf2 or args.mots) and not args.build_roster:
+        parser.error("--jkdf2 and --mots require --build-roster.")
     return args
 
 
@@ -292,10 +360,17 @@ def main(argv=None):
     folder = home()
     folder.mkdir(parents=True, exist_ok=True)
     current, old = folder / "game", folder / "previous"
+    if args.roster_state:
+        for line in roster_setup.state(folder / ROSTER):
+            say(line)
+        return 0
     if not current.exists() and (old / "ready.json").is_file():
         old.rename(current)
     if args.disc is None and not (current / DISC).is_file():
         return 10
+    if args.build_roster and args.disc is None:
+        install_roster(args, folder)
+        return 0
     say("Checking the disc and local installation...")
     rebuilt = args.disc is not None or not cached(current, manifest, version)
     if rebuilt:
@@ -304,6 +379,9 @@ def main(argv=None):
         check_player(current, manifest)
     if args.verify_reference:
         check_player(current, manifest, reference=True)
+    if args.build_roster:
+        install_roster(args, folder)
+        return 0
     if not (args.setup_only or args.smoke_test or args.verify_reference):
         play(current, manifest, args)
     return 0

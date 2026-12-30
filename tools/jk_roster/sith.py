@@ -325,7 +325,8 @@ def decode_mat(data: bytes, cmp_rgb: bytes, name: str, *, force_solid: bool = Fa
 # SithAssets multi-archive resolver
 # ---------------------------------------------------------------------------
 
-def _find_case_insensitive(root: Path, filename: str) -> Path | None:
+def find_archive(root: Path, filename: str) -> Path | None:
+    """One of the games' archives, in the folder of an installed game or where its archives are themselves."""
     target = filename.lower()
     candidates = [root, root / "Resource", root / "resource", root / "Episode", root / "episode"]
     seen: set[Path] = set()
@@ -359,16 +360,16 @@ class SithAssets:
         self.mots_snd: GobArchive | None = None
 
         if self.jkdf2_dir is not None:
-            p2 = _find_case_insensitive(self.jkdf2_dir, "Res2.gob")
-            p1 = _find_case_insensitive(self.jkdf2_dir, "Res1hi.gob") or _find_case_insensitive(self.jkdf2_dir, "Res1lo.gob")
+            p2 = find_archive(self.jkdf2_dir, "Res2.gob")
+            p1 = find_archive(self.jkdf2_dir, "Res1hi.gob") or find_archive(self.jkdf2_dir, "Res1lo.gob")
             if p2 is not None:
                 self.jk_res2 = GobArchive(p2)
             if p1 is not None:
                 self.jk_res1 = GobArchive(p1)
 
         if self.mots_dir is not None:
-            pm = _find_case_insensitive(self.mots_dir, "JKMRES.GOO")
-            ps = _find_case_insensitive(self.mots_dir, "JKMSNDLO.GOO") or _find_case_insensitive(self.mots_dir, "JKMSND.GOO")
+            pm = find_archive(self.mots_dir, "JKMRES.GOO")
+            ps = find_archive(self.mots_dir, "JKMSNDLO.GOO") or find_archive(self.mots_dir, "JKMSND.GOO")
             if pm is not None:
                 self.mots_res = GobArchive(pm)
             if ps is not None:

@@ -13,6 +13,25 @@
 #define GAME_DISPLAY "LIFE BARS AND NAMES"
 #define GAME_DISPLAY_OPTIONS "new", "aurebesh", "basic", "original"
 #define GAME_DISPLAY_NAMES "Aurebesh + readable", "Aurebesh", "Readable", "Original"
+/* A page for the fighters that setup_game.py makes from the player's own Jedi Knight games: --roster plays with them,
+ * --build-roster makes them, --roster-state says where the games are. The files are in roster/ beside the game. */
+#define GAME_ADDON "roster"
+#define GAME_ADDON_FILE "roster/roster.tsv"
+#define GAME_ADDON_BUTTON "Fighters"
+#define GAME_ADDON_TITLE "Fighters from Jedi Knight"
+#define GAME_ADDON_TEXT "34 fighters and six arenas, made on this PC from your own games. One of the two is enough for most of them."
+#define GAME_ADDON_USE "Play with them"
+#define GAME_ADDON_NOTE "Up and Down turn the pages in the character select. Online matches are played without them."
+#define GAME_ADDON_USED "With the fighters from Jedi Knight: Up and Down turn the pages in the character select."
+#define GAME_ADDON_OFFLINE "Online matches are played without the fighters from Jedi Knight."
+#define GAME_ADDON_READY "34 fighters and 6 arenas are ready."
+#define GAME_ADDON_EXAMPLES "/home/kyle/.local/share/Steam/steamapps/common/Star Wars Jedi Knight", \
+                            "/home/kyle/.local/share/Steam/steamapps/common/Jedi Knight Mysteries of the Sith"
+#define GAME_ADDON_HELP "  --build-roster [--jkdf2 FOLDER] [--mots FOLDER]\n" \
+                        "                               Make fighters from your own Jedi Knight games\n" \
+                        "  --roster                     Play with them"
+#define GAME_SOURCES "--jkdf2", "--mots"
+#define GAME_SOURCE_NAMES "JEDI KNIGHT: DARK FORCES II", "MYSTERIES OF THE SITH"
 
 #define GAME_BODY 0x0b1725u
 #define GAME_FIELD 0x06101cu
