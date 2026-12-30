@@ -22,7 +22,7 @@ If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of th
 
 1. Set the game up first, on [Windows](windows-launcher.md#first-run) or [Linux](linux-launcher.md#first-run).
 2. Choose **Fighters**. The launcher looks where Steam, GOG, the old installers and OpenJKDF2 keep the two games. If a field stays empty, choose the folder with **Browse…**, drop it on the field, or paste its path.
-3. Choose **Build**. It takes a minute or two and 130 MB of space, and works offline.
+3. Choose **Build**. It takes a few minutes and 130 MB of space, and works offline.
 4. Go **Back** and choose **Play**. **Play with them** switches the roster off and on.
 
 [![The Fighters page: a folder for each of the two games, a switch to play with them and a button that builds](screenshots/windows-roster.png)](screenshots/windows-roster.png)

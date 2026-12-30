@@ -76,7 +76,7 @@ For a local fight, **P1 chooses VS MODE** from the main menu.
 
 ### Fighters from Jedi Knight
 
-**Fighters** on the main page makes [up to 34 fighters and six arenas](roster.md) from your own copy of *Jedi Knight: Dark Forces II*, *Mysteries of the Sith* or both. Set the game up first. If the launcher does not find the folders of the two games, choose them. **Build** takes a minute or two and works offline. From then on **Play** starts with them. In the character select, **Up** and **Down** turn the pages.
+**Fighters** on the main page makes [up to 34 fighters and six arenas](roster.md) from your own copy of *Jedi Knight: Dark Forces II*, *Mysteries of the Sith* or both. Set the game up first. If the launcher does not find the folders of the two games, choose them. **Build** takes a few minutes and works offline. From then on **Play** starts with them. In the character select, **Up** and **Down** turn the pages.
 
 [![A folder for each of the two games, a switch to play with them and a button that builds](screenshots/windows-roster.png)](screenshots/windows-roster.png)
 

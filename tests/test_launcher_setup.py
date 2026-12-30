@@ -245,7 +245,7 @@ class WindowsSetup(unittest.TestCase):
                 self.assertEqual(setup.main(["--roster-state"]), 0)
             return [call.args[0] for call in setup.say.call_args_list[-3:]]
         self.assertEqual(state(), [f"jkdf2={self.jedi_knight()}", "mots=",
-                                   "roster=Nothing is built yet. It takes a minute or two and 130 MB of space."])
+                                   "roster=Nothing is built yet. It takes a few minutes and 130 MB of space."])
         self.install()
         self.build_roster("--jkdf2", self.jedi_knight(), version=0)
         self.assertEqual(state()[2], "roster=1 fighters and 1 arena are ready. This release makes better ones: build them again.")

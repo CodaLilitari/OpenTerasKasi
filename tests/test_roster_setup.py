@@ -57,6 +57,7 @@ class Finding(unittest.TestCase):
         keys = {
             ("HKLM", r"SOFTWARE\GOG.com\Games"): {},
             ("HKLM", r"SOFTWARE\GOG.com\Games\1422286819"): {"gameName": "Jedi Knight", "path": r"C:\GOG Games\JK", "ver": 3},
+            ("HKLM", r"SOFTWARE\GOG.com\Games\1422286820"): {"GAMENAME": "Mysteries of the Sith", "PATH": r"D:\Old\MotS", "PATHS": "no"},
             ("HKLM", r"SOFTWARE\LucasArts Entertainment Company LLC\Mysteries of the Sith\v1.0"): {"Install Path": r"D:\MotS"},
             ("HKLM", r"SOFTWARE\LucasArts Entertainment Company\JediKnight\v1.0\more"): {"Install Path": "too deep"},
             ("HKCU", r"SOFTWARE\Valve\Steam"): {"SteamPath": "e:/steam"},
@@ -85,7 +86,7 @@ class Finding(unittest.TestCase):
             QueryInfoKey=lambda key: (len(below(key)), len(keys.get(key, ())), 0), EnumKey=lambda key, i: below(key)[i],
             EnumValue=lambda key, i: (*list(keys[key].items())[i], 1))
         with mock.patch.dict(sys.modules, {"winreg": winreg}):
-            self.assertEqual(list(roster_setup.registry(r"SOFTWARE\GOG.com\Games", "path", 1)), [r"C:\GOG Games\JK"])
+            self.assertEqual(list(roster_setup.registry(r"SOFTWARE\GOG.com\Games", "path", 1)), [r"C:\GOG Games\JK", r"D:\Old\MotS"])
             company = r"SOFTWARE\LucasArts Entertainment Company"
             self.assertEqual(list(roster_setup.registry(company + " LLC", "Install Path", 2)), [r"D:\MotS"])
             self.assertEqual(list(roster_setup.registry(company, "Install Path", 2)), [])

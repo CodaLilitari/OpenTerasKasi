@@ -56,7 +56,7 @@ def registry(path, value, depth=0):
                 keys, values, _ = winreg.QueryInfoKey(key)
                 below = [winreg.EnumKey(key, i) for i in range(keys)] if depth else []
                 found = [text for name, text, _ in (winreg.EnumValue(key, i) for i in range(values))
-                         if name == value and isinstance(text, str)]
+                         if name.casefold() == value.casefold() and isinstance(text, str)]     # GOG has path and PATH
         except OSError:
             continue
         yield from found
@@ -134,7 +134,7 @@ def contents(roster):
 def describe(roster):
     made = contents(roster)
     if not made:
-        return "Nothing is built yet. It takes a minute or two and 130 MB of space."
+        return "Nothing is built yet. It takes a few minutes and 130 MB of space."
     arenas, voices = len(made.get("arenas", ())), {}
     for fighter in made.get("fighters", ()):
         key = fighter["spec"]["source_game"]
