@@ -82,7 +82,7 @@ The tool `graphics` opens a window. If your client does not hand `DISPLAY` or `W
 
 ## Building the package
 
-GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:
+GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/5bfab0ea624253ea25675aea6aa58f4444116ed0/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:
 
 ```sh
 python3 -B psyq-recomp/tools/get_build_tools.py linux ../downloads numpy pillow
@@ -90,4 +90,4 @@ bash psyq-recomp/tools/linux/build_sdl3.sh ../downloads/SDL3-3.4.22.tar.gz ../sd
 python3 -B tools/package_linux.py --downloads ../downloads --sdl ../sdl3 --out ../OpenTerasKasi-linux
 ```
 
-What is in it and why, for both systems: [Packages for Windows and Linux](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/docs/packaging.md).
+What is in it and why, for both systems: [Packages for Windows and Linux](https://github.com/CodaLilitari/psyq-recomp/blob/5bfab0ea624253ea25675aea6aa58f4444116ed0/docs/packaging.md).

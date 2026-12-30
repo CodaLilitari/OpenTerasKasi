@@ -38,7 +38,7 @@ The launcher verifies your disc and builds the player locally. **View log** show
 
 ### How these previews were made
 
-The v0.5.0 launchers rendered the 848 × 594 previews offscreen: the [Windows one](../../launcher/Launcher.cs) on the Windows machine where [GitHub built it](../../.github/workflows/packages.yml), the [Linux one](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/tools/linux/launcher.c) from its package. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
+The v0.5.0 launchers rendered the 848 × 594 previews offscreen: the [Windows one](../../launcher/Launcher.cs) on the Windows machine where [GitHub built it](../../.github/workflows/packages.yml), the [Linux one](https://github.com/CodaLilitari/psyq-recomp/blob/5bfab0ea624253ea25675aea6aa58f4444116ed0/tools/linux/launcher.c) from its package. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
 
 To reproduce them, open the extracted release folder and run the following loop, on Windows in PowerShell:
 
