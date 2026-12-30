@@ -104,6 +104,19 @@ class Finding(unittest.TestCase):
             roster_setup.game_folder(folder, "mots")
 
 
+class Describing(unittest.TestCase):
+    def test_silent_fighters(self):
+        """After a small installation from the CD the sounds are still there, and only there."""
+        def said(**voices):
+            fighters = [dict(spec=dict(source_game=key), voice_bytes=size) for key, sizes in voices.items() for size in sizes]
+            made = dict(version=roster_setup.VERSION, fighter_count=len(fighters), arenas=[1, 2], fighters=fighters)
+            with mock.patch.object(roster_setup, "contents", return_value=made):
+                return roster_setup.describe(Path())
+        self.assertEqual(said(jkdf2=[0, 9], mots=[7]), "3 fighters and 2 arenas are ready.")
+        self.assertEqual(said(jkdf2=[0, 0], mots=[7]), "3 fighters and 2 arenas are ready. Some are silent, for want of Res1hi.gob.")
+        self.assertRegex(said(jkdf2=[0], mots=[0]), "for want of Res1hi.gob and JKMSNDLO.GOO.$")
+
+
 class Building(unittest.TestCase):
     """What setup hands to the importer, and what it says about it."""
 

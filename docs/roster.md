@@ -1,8 +1,8 @@
-# Optional JKDF2 & MotS fighter roster
+# Fighters from Jedi Knight
 
 If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of the Sith** (1998), OpenTerasKasi can bring their characters into the game: up to **34 fighters** on pages of their own in the character select. Each has a moveset, a weapon and sounds of his own, all made from your games. All seven Dark Jedi are there as in Jedi Knight's campaign, Boc with both his lightsabers. And they bring [six arenas](#the-arenas) along.
 
-**This repository contains no game data.** You build the roster on your computer, from your own *Masters of Teräs Käsi* disc and your own copy of Jedi Knight. Without it the game plays as ever: the eight [recorded runs](../data/runs-us.json) come out the same, cycle for cycle.
+**Neither this repository nor a release contains game data.** You build the roster on your computer, from your own *Masters of Teräs Käsi* disc and your own copy of Jedi Knight. Your games are only read. Without a roster the game plays as ever: the eight [recorded runs](../data/runs-us.json) come out the same, cycle for cycle.
 
 | Character select, `JKDF2 1/3` | Boc against Gorc | Jerec's lightning |
 | :---: | :---: | :---: |
@@ -18,7 +18,26 @@ If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of th
 | **Valley of the Jedi Tower** | **Jedi High School** |
 | [![Maw against Kyle Katarn on a round landing pad before a grey tower in a canyon](screenshots/roster-arena-tower.png)](screenshots/roster-arena-tower.png) | [![Trainer Kyle against Dark Kyle on a round landing pad before a lawn and a tall school](screenshots/roster-arena-school.png)](screenshots/roster-arena-school.png) |
 
-## Build the roster
+## Build the roster in the launcher
+
+1. Set the game up first, on [Windows](windows-launcher.md#first-run) or [Linux](linux-launcher.md#first-run).
+2. Choose **Fighters**. The launcher looks where Steam, GOG, the old installers and OpenJKDF2 keep the two games. If a field stays empty, choose the folder with **Browse…**, drop it on the field, or paste its path.
+3. Choose **Build**. It takes a minute or two and 130 MB of space, and works offline.
+4. Go **Back** and choose **Play**. **Play with them** switches the roster off and on.
+
+[![The Fighters page: a folder for each of the two games, a switch to play with them and a button that builds](screenshots/windows-roster.png)](screenshots/windows-roster.png)
+
+| You have | Fighters | Arenas |
+| --- | --- | --- |
+| both games | all 34 | all six |
+| Jedi Knight | 23 | all but the Dromund Kaas temple |
+| Mysteries of the Sith | 30. Boc, Gorc, Pic and Maw are only in Jedi Knight's campaign. Jerec, Sariss and Yun wear their plainer player skins | Dromund Kaas temple |
+
+**Build it again** when you get the other game, or when the page says that a new release makes better ones. The roster is in the folder `roster` beside [the installed game](windows-launcher.md#saves-and-recovery). If you have put pictures of your own there, building again moves them to a folder named `preserved-…`. To be rid of the roster, delete the folder.
+
+**On the command line,** `--build-roster` builds and `--roster` plays with it: `./OpenTerasKasi --build-roster --jkdf2 FOLDER --mots FOLDER`, then `./OpenTerasKasi --play --roster`. Without a folder it takes the games it finds.
+
+## Build it from source
 
 You need:
 
@@ -35,15 +54,9 @@ python3 -B tools/import_jk_roster.py \
   --out "../psx-work/roster-jk-mots"
 ```
 
-It takes one to two minutes. Keep the disc image, the games and the roster outside this repository. Leave out `--mots` or `--jkdf2` if you only have one of the two:
+Keep the disc image, the games and the roster outside this repository. Leave out `--mots` or `--jkdf2` if you only have one of the two.
 
-| You have | Fighters | Arenas |
-| --- | --- | --- |
-| both games | all 34 | all six |
-| Jedi Knight | 23 | all but the Dromund Kaas temple |
-| Mysteries of the Sith | 30. Boc, Gorc, Pic and Maw are only in Jedi Knight's campaign. Jerec, Sariss and Yun wear their plainer player skins | Dromund Kaas temple |
-
-**Build it again if yours has fewer than six lines in `arenas.tsv`.** An older one still loads, but it lacks what has been added since.
+**Build it again if there is no `"version": 1` in its `manifest.json`.** An older one still loads, but it lacks what has been added since.
 
 | Option | What it does |
 | --- | --- |
@@ -56,7 +69,7 @@ It takes one to two minutes. Keep the disc image, the games and the roster outsi
 
 ## Play with it
 
-`--roster` takes the folder that you built, and its textures with it:
+From the launcher, just choose **Play**. From source, `--roster` takes the folder that you built, and its textures with it:
 
 ```sh
 python3 -B tools/build_play.py \
@@ -204,6 +217,7 @@ Only the first five of a fighter's files are needed. Without `moves.bin`, `arms.
 [How the game keeps a fighter's moves](fighters.md) and [an arena](arenas.md) has what was found out about it.
 
 - **The player's side** is in `src/`: [roster.c](../src/roster.c) (character select, loading, models, names), [roster_moves.c](../src/roster_moves.c) (movesets, strings, Boc's second lightsaber), [roster_shots.c](../src/roster_shots.c) (weapons and powers), [roster_arenas.c](../src/roster_arenas.c) and [roster_sounds.c](../src/roster_sounds.c). Twenty-seven [wrappers](../config/slus_00562.json), `motk_roster_*`, `motk_moves_*` and `motk_arenas_*`, call it. With a roster the game gets 4 MB of memory in place of 2, for the animations.
+- **The launchers' page** goes through [setup_game.py](../launcher/setup_game.py) and [roster_setup.py](../tools/roster_setup.py), which finds the games. If a change makes better rosters, raise `VERSION` in [jk_roster](../tools/jk_roster/__init__.py). The page then says so to everyone whose roster is older.
 - **The importer's** is in [tools/jk_roster/](../tools/jk_roster/): [fighters.py](../tools/jk_roster/fighters.py) has a function for each fighter, which says what he can do, in the words of [styles.py](../tools/jk_roster/styles.py). [weapons.py](../tools/jk_roster/weapons.py) has the guns, [sabers.py](../tools/jk_roster/sabers.py) the lightsabers, [manifest.py](../tools/jk_roster/manifest.py) the list. The arenas are in [arenas.py](../tools/jk_roster/arenas.py), built with [arena.py](../tools/jk_roster/arena.py). The readers for Jedi Knight's files are in [sith.py](../tools/jk_roster/sith.py).
 - **To try a fighter:** `--option roster_fight=bossk,kyle_katarn` sends these two into the next match, whoever was chosen. The game's own fighters go by the names of their files, `dv` for Darth Vader. `-` leaves a side as it is. Behind a second comma comes the arena, `0` to `8` for the game's or `valley`, `temple`, `oasis`, `battleground`, `tower` or `school`.
 - **Tests:** `tests/test_roster_*.py`, `tests/test_jk_*.py`. They need neither the disc nor Jedi Knight. [A made-up fighter](../tests/made_up_fighter.py) stands in for the game's.

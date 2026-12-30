@@ -6,17 +6,19 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 | Windows 10 or 11, x64 | Linux, x64 |
 | :---: | :---: |
-| **[OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/OpenTerasKasi-US-win64.zip)** | **[OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/OpenTerasKasi-US-linux-x64.tar.gz)** |
+| **[OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/OpenTerasKasi-US-win64.zip)** | **[OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/OpenTerasKasi-US-linux-x64.tar.gz)** |
 | with .NET Framework 4.8 | with glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 or Fedora 36 |
 | [Windows guide](docs/windows-launcher.md) | [Linux guide](docs/linux-launcher.md) |
 
-[v0.4.1 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/SHA256SUMS.txt)
+[v0.5.0 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/SHA256SUMS.txt)
 
 1. Extract the entire package and open **`OpenTerasKasi.exe`** on Windows, or **`OpenTerasKasi`** on Linux. Keep the `app` folder beside it.
 2. Drop your US **CUE** (`SLUS-00562`) onto the window, or choose **Browse…**. Keep all [17 tracks](docs/disc-notes.md) with it, including the 16 music tracks. A data-only ISO will not work.
 3. Choose **Set up and play**. The launcher verifies the disc, copies it and builds the player offline. The first build can take a few minutes. The package includes Python, the compiler and SDL3.
 
 **Next time**, open the same file and choose **Play**. You can put away your original disc image after setup. Keep a backup in case you need to reinstall.
+
+**Do you own Jedi Knight or Mysteries of the Sith too?** Choose **Fighters** in the launcher. It makes [up to 34 more fighters and six arenas](#fighters-from-jedi-knight) from your own copy.
 
 | First launch · Set up and play | Later launches · Play |
 | --- | --- |
@@ -30,17 +32,18 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 The native build runs the intro movies, Arcade and two-player Versus, with all 18 fighter overlays, SPU sound effects and Red Book music from the disc. See [the combat and audio notes](docs/second-run.md).
 
-**Coming from an earlier version?** [Updating](docs/windows-launcher.md#coming-from-an-earlier-version) keeps your disc copy and saves. For online play, both players need v0.4.0 or v0.4.1.
+**Coming from an earlier version?** [Updating](docs/windows-launcher.md#coming-from-an-earlier-version) keeps your disc copy, saves and settings. For online play, both players need v0.5.0.
 
-**New in v0.4.1:** the Windows launcher opens in the middle of the screen. Until now it opened too far down and to the right. On a 1920 × 1080 screen at 150 %, as many laptops have it, **Play** lay below the edge.
+**New in v0.5.0:**
 
-**New in v0.4.0:** [the picture](docs/picture.md). Widescreen shows more of each arena and keeps menus and life bars in shape. At up to 8 times the console's resolution, fighters no longer tremble and floor lines are straight. The launcher has a page for all of it. The character select shows its holograms whole; so far half of each was missing. Movies are no longer stretched.
+- **[Fighters from Jedi Knight](docs/roster.md).** Up to 34 fighters and six arenas, made on your PC from your own copy of *Dark Forces II*, *Mysteries of the Sith* or both. The launcher has a page for it.
+- **[A new display](docs/picture.md#the-new-display).** Lightsabers for life bars, names in Aurebesh, and new letters for all other texts. The launcher's **Picture** page has the game's own display too.
 
-**Not in a release yet:** [a new display](docs/picture.md#the-new-display), with lightsabers for life bars and the names in Aurebesh, and [34 fighters and six arenas](docs/roster.md) made from your own copy of Jedi Knight. So far only the [source tools](#build-from-source) take these.
+v0.4.0 brought [the picture](docs/picture.md): widescreen, up to 8 times the console's resolution, steady fighters and straight floors.
 
 Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-29-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
 
-[Screenshots](docs/screenshots/README.md) · [The picture](docs/picture.md) · [Optional JKDF2 & MotS Roster](docs/roster.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
+[Screenshots](docs/screenshots/README.md) · [The picture](docs/picture.md) · [Fighters from Jedi Knight](docs/roster.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
 
 ## Gameplay screenshots
 
@@ -92,9 +95,9 @@ The keyboard map uses physical key positions on a US keyboard. Open **Controls**
 
 For `tools/build_play.py --run`, add `--p2` for two local players or `--gamepad-port 2` for keyboard versus one controller. These launchers enable digital left-stick movement by default. Pass `--no-stick-dpad` to use just the D-pad for digital movement. If starting a compiled SDL binary directly, add `--stick-dpad` to enable this translation.
 
-### Optional JKDF2 & MotS fighter roster
+### Fighters from Jedi Knight
 
-If you own **Star Wars Jedi Knight: Dark Forces II** or **Mysteries of the Sith**, OpenTerasKasi can bring their characters into the game: up to **34 fighters**, among them Kyle Katarn and all seven Dark Jedi. Each has a moveset, a weapon and sounds of his own, made on your computer from your own disc and your own games. Six arenas come with them: the **Valley of the Jedi** and its **tower**, the Sith temple on **Dromund Kaas**, **Canyon Oasis**, **Battleground Jedi** and **Jedi High School**. [`tools/import_jk_roster.py`](tools/import_jk_roster.py) builds the roster, and `--roster <folder>` of `tools/build_play.py` plays with it. Without one the game is unchanged. See [the roster guide](docs/roster.md) and [what each fighter can do](docs/roster-moves.md).
+If you own **Star Wars Jedi Knight: Dark Forces II** or **Mysteries of the Sith**, OpenTerasKasi can bring their characters into the game: up to **34 fighters**, among them Kyle Katarn and all seven Dark Jedi. Each has a moveset, a weapon and sounds of his own, made on your computer from your own disc and your own games. Six arenas come with them: the **Valley of the Jedi** and its **tower**, the Sith temple on **Dromund Kaas**, **Canyon Oasis**, **Battleground Jedi** and **Jedi High School**. Choose **Fighters** in the launcher, or [build them from source](docs/roster.md#build-it-from-source). Without them the game is unchanged. See [the guide](docs/roster.md) and [what each fighter can do](docs/roster-moves.md).
 
 | Jerec's lightning | Canyon Oasis |
 | :---: | :---: |
@@ -102,7 +105,7 @@ If you own **Star Wars Jedi Knight: Dark Forces II** or **Mysteries of the Sith*
 
 ## Build from source
 
-The [Windows and Linux packages](#play-on-windows-or-linux) handle compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.4.1 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/OpenTerasKasi-v0.4.1-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
+The [Windows and Linux packages](#play-on-windows-or-linux) handle compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.5.0 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/OpenTerasKasi-v0.5.0-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
 
 The source GUI uses Python 3.10+ with Tk or a local browser. Building the windowed player from source also requires a C11 compiler and SDL3 development files. In the source GUI, choose a mode under **Players, Controls & Online Lobbies**. Rebuild after updating the toolkit.
 

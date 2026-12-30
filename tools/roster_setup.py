@@ -21,11 +21,12 @@ SPACE = 130_000_000                 # bytes. A roster has 103 MB in about 1,800 
 @dataclass(frozen=True)
 class Source:
     name: str
-    archive: str                    # the importer can do without the others
+    archive: str                    # the importer cannot do without this one
+    sounds: str                     # a small installation from the CD leaves this one there
 
 
-GAMES = {"jkdf2": Source("Jedi Knight: Dark Forces II", "Res2.gob"),
-         "mots": Source("Mysteries of the Sith", "JKMRES.GOO")}
+GAMES = {"jkdf2": Source("Jedi Knight: Dark Forces II", "Res2.gob", "Res1hi.gob"),
+         "mots": Source("Mysteries of the Sith", "JKMRES.GOO", "JKMSNDLO.GOO")}
 
 
 # ---- finding the games
@@ -134,9 +135,15 @@ def describe(roster):
     made = contents(roster)
     if not made:
         return "Nothing is built yet. It takes a minute or two and 130 MB of space."
-    arenas = len(made.get("arenas", ()))
+    arenas, voices = len(made.get("arenas", ())), {}
+    for fighter in made.get("fighters", ()):
+        key = fighter["spec"]["source_game"]
+        voices[key] = voices.get(key, 0) + fighter["voice_bytes"]
     text = f"{made.get('fighter_count', 0)} fighters and {arenas} arena{'s' * (arenas != 1)} are ready."
-    return text if made.get("version", 0) >= VERSION else text + " This release makes better ones: build them again."
+    if made.get("version", 0) < VERSION:
+        return text + " This release makes better ones: build them again."
+    missing = " and ".join(GAMES[key].sounds for key, size in voices.items() if not size)
+    return text + f" Some are silent, for want of {missing}." * bool(missing)
 
 
 def state(roster):

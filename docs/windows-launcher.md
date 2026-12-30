@@ -1,6 +1,6 @@
 # OpenTerasKasi for Windows
 
-**[Download OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/OpenTerasKasi-US-win64.zip)** · [Release v0.4.1](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.4.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.4.1/SHA256SUMS.txt) · [Six launcher screens](screenshots/README.md#windows-launcher)
+**[Download OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/OpenTerasKasi-US-win64.zip)** · [Release v0.5.0](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/SHA256SUMS.txt) · [Launcher screens](screenshots/README.md#windows-launcher)
 
 On Linux? See [the Linux guide](linux-launcher.md).
 
@@ -8,15 +8,15 @@ Use Windows 10 or 11 x64 with .NET Framework 4.8. The launcher is unsigned. Use 
 
 ## Coming from an earlier version
 
-v0.4.1 repairs the launcher's window. It opened too far down and to the right. On a 1920 × 1080 screen at 150 %, **Play** lay below the edge. During play, **F1** now goes up to 8×.
+v0.5.0 brings [the fighters from Jedi Knight](#fighters-from-jedi-knight) and [a new display](picture.md#the-new-display). If you prefer the game's own life bars and names, choose **Original** on the [**Picture**](#picture) page.
 
-v0.4.0 brought [the picture](picture.md): widescreen, up to 8 times the console's resolution, steady models and straight floors. The character select has shown its holograms whole since then, and movies are no longer stretched. v0.3.1 repaired the running drop kick, the prompts of the save screens and movies that did not end ([details](handoff.md#faults-in-v030-fixed-in-v031)).
+v0.4.1 repaired the launcher's window. It opened too far down and to the right. v0.4.0 brought [the picture](picture.md): widescreen, up to 8 times the console's resolution, steady models and straight floors. v0.3.1 repaired the running drop kick, the prompts of the save screens and movies that did not end ([details](handoff.md#faults-in-v030-fixed-in-v031)).
 
-Choose **Check now** in the launcher you have, or extract the new ZIP beside the old folder. The first start builds the player again from the disc copy already on your PC, which can take a few minutes. Your saves and settings stay. For online play, both players need v0.4.0 or v0.4.1. Earlier versions are refused.
+Choose **Check now** in the launcher you have, or extract the new ZIP beside the old folder. The first start builds the player again from the disc copy already on your PC, which can take a few minutes. Your saves and settings stay. For online play, both players need v0.5.0. Earlier versions are refused.
 
 ## First run
 
-Choose the Windows ZIP for one-time setup. If you previously used the v0.2.0 source release, download v0.4.1 and select your original disc image once. The source GUI and the Windows launcher use separate work folders. Back up any existing memory cards before changing installations.
+Choose the Windows ZIP for one-time setup. If you previously used the v0.2.0 source release, download v0.5.0 and select your original disc image once. The source GUI and the Windows launcher use separate work folders. Back up any existing memory cards before changing installations.
 
 1. Download the Windows ZIP and `SHA256SUMS.txt` from the same release. Run the following PowerShell command in your download folder and compare its result with the entry for that ZIP. If they differ, download it again before opening it.
 
@@ -32,7 +32,7 @@ Choose the Windows ZIP for one-time setup. If you previously used the v0.2.0 sou
 | --- | --- |
 | [![OpenTerasKasi one-time disc setup](screenshots/windows-setup.png)](screenshots/windows-setup.png) | [![OpenTerasKasi ready to play after setup](screenshots/windows-ready.png)](screenshots/windows-ready.png) |
 
-The [launcher previews](screenshots/README.md#windows-launcher) show the two states. The extracted ZIP takes 170 MB. Setup needs about 490 MB of free space on the drive that holds `%LOCALAPPDATA%`, and an update as much again until it is done. With less, it stops and leaves an installed game as it is.
+The [launcher previews](screenshots/README.md#windows-launcher) show the two states. The extracted ZIP takes 220 MB. Setup needs about 490 MB of free space on the drive that holds `%LOCALAPPDATA%`, and an update as much again until it is done. With less, it stops and leaves an installed game as it is.
 
 ### Disc requirements
 
@@ -66,13 +66,19 @@ For a local fight, **P1 chooses VS MODE** from the main menu.
 | Start | Enter | Enter | Right Ctrl | Start or Menu |
 | Select | Right Shift | Tab or Right Shift | Backspace | Back or equivalent |
 
-**F11** toggles fullscreen. **Escape** exits. On the GPU renderer, **F1** cycles resolution, **F2** toggles filtering, **F3** changes aspect offline and **F4** toggles dithering ([more](picture.md#the-settings)). See the [player source](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/runtime/play.c) for the mappings.
+**F11** toggles fullscreen. **Escape** exits. On the GPU renderer, **F1** cycles resolution, **F2** toggles filtering, **F3** changes aspect offline and **F4** toggles dithering ([more](picture.md#the-settings)). See the [player source](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/runtime/play.c) for the mappings.
 
 ### Picture
 
 **Picture** on the main page has widescreen, four levels of sharpness, the new or the original life bars and names, **Steady 3D**, **Smooth textures** and full screen. The launcher keeps your choice. [What each setting does](picture.md).
 
 [![Screen shape, sharpness and Steady 3D on the Picture page](screenshots/windows-picture.png)](screenshots/windows-picture.png)
+
+### Fighters from Jedi Knight
+
+**Fighters** on the main page makes [up to 34 fighters and six arenas](roster.md) from your own copy of *Jedi Knight: Dark Forces II*, *Mysteries of the Sith* or both. Set the game up first. If the launcher does not find the folders of the two games, choose them. **Build** takes a minute or two and works offline. From then on **Play** starts with them. In the character select, **Up** and **Down** turn the pages.
+
+[![A folder for each of the two games, a switch to play with them and a button that builds](screenshots/windows-roster.png)](screenshots/windows-roster.png)
 
 ### Online play
 
@@ -91,7 +97,8 @@ Open `%LOCALAPPDATA%\OpenTerasKasi\us` in Windows. Close the game and any MCP se
 | Item | Purpose |
 | --- | --- |
 | `save.mcd` and `save2.mcd` | Offline memory cards, 128 KiB each. Use the game’s save function and back up both files. Changing the disc keeps them. |
-| `launcher.ini` | Offline mode, keyboard layout, update preference and picture settings. |
+| `launcher.ini` | Offline mode, keyboard layout, update preference, picture settings and whether you play with the roster. |
+| `roster` | The fighters and arenas made from your Jedi Knight games, about 105 MB. Private like `game`. Delete the folder to be rid of them. |
 | `setup.log` | Most recent setup or play log. Save a copy before another attempt. |
 | `game` | Private player files, `ready.json`, `disc.cue` and `track01.bin` through `track17.bin`. Keep the entire folder private. |
 
@@ -106,7 +113,7 @@ The **Auto update checks** option starts off. The launcher saves your choice imm
 
 A newer stable `vMAJOR.MINOR.PATCH` release prompts you before downloading. Choose **Play current** or **Back** to keep the current version. **Install and play** rechecks the offered version, downloads the ZIP, verifies the published size and SHA-256, checks the archive structure and package digest, and opens the new launcher. During first setup the buttons read **Use current** and **Install and open**.
 
-The [updater](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/tools/psxupdate.py) creates a sibling folder such as `OpenTerasKasi-v0.4.2`. It refuses to overwrite an existing folder. Use the new EXE for future launches. Versions share the same local files and cards, so switching back can trigger another build. The updater contacts GitHub for release information and approved downloads. It sends no game files or local settings.
+The [updater](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/tools/psxupdate.py) creates a sibling folder such as `OpenTerasKasi-v0.5.1`. It refuses to overwrite an existing folder. Use the new EXE for future launches. Versions share the same local files and cards, so switching back can trigger another build. The updater contacts GitHub for release information and approved downloads. It sends no game files or local settings.
 
 ## Command line and verification
 
@@ -124,7 +131,8 @@ Run these examples individually from the extracted folder in PowerShell. Piping 
 - `--verify-reference` runs the [fmv-220 movie case](../data/runs-us.json) for 220 frames using the CPU renderer and dummy SDL drivers. It checks the final frame hash and counters. The audio waveform, controller hardware and network play are outside this check.
 - `--play` starts directly. Select `--mode solo`, `two` or `mixed` and `--kb-layout classic` or `wasd`. Direct launches default to `solo` and `classic`. For one local player online, use `--host PORT`, `--join HOST:PORT` or `--relay HOST:PORT --room NUMBER`. The relay host adds `--relay-host`. Only hosts set `--input-delay FRAMES`.
 - `--widescreen`, `--res-scale 1`, `2`, `4` or `8`, `--display new`, `aurebesh`, `basic` or `original`, `--plain-3d`, `--smooth-textures` and `--fullscreen` set [the picture](picture.md) for this start. `--play` without them uses 4:3, 4×, the new display and Steady 3D, not your choice on the **Picture** page.
-- `--check-updates` alone performs a manual check and prints `CURRENT` or an offer such as `UPDATE v0.4.2`. It never installs an update.
+- `--build-roster` makes [the fighters from Jedi Knight](roster.md) for the installed game, from the games it finds or from `--jkdf2 FOLDER` and `--mots FOLDER`. `--play --roster` plays with them. Online play leaves them out.
+- `--check-updates` alone performs a manual check and prints `CURRENT` or an offer such as `UPDATE v0.5.1`. It never installs an update.
 
 A successful command returns 0. Exit 10 means setup needs your disc. Exit 64 indicates invalid launcher arguments. Exit 70 can indicate an incomplete ZIP, a second running launcher or a process startup failure.
 
@@ -147,9 +155,9 @@ Merge the `openteraskasi` entry into your client’s `mcpServers` section, or co
 | `stop` | `{}` | Ends the server’s own player and removes its temporary files. Stop before starting a new session. |
 | `graphics` | `{"preset":"fight","scale":8}` | Plays the preset in a window on your graphics card and sends the last picture, with the card’s name, the speed and the sound device. |
 
-`graphics` is for trying a build on a real card. The recorded run goes as fast as the PC allows and without sound. Its window never takes the keyboard and closes by itself after some seconds. `scale` is 1, 2, 4 or 8, `driver` is `direct3d12` or `vulkan`, and `widescreen` is true or false. The picture is the launcher’s with **Steady 3D**, and at 1× the console’s own. [What the answer says](https://github.com/CodaLilitari/psyq-recomp/blob/8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9/docs/agent.md#check-a-graphics-card). It cannot replace your ears or a controller in your hands.
+`graphics` is for trying a build on a real card. The recorded run goes as fast as the PC allows and without sound. Its window never takes the keyboard and closes by itself after some seconds. `scale` is 1, 2, 4 or 8, `driver` is `direct3d12` or `vulkan`, and `widescreen` is true or false. The picture is the launcher’s with **Steady 3D**, and at 1× the console’s own. [What the answer says](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/docs/agent.md#check-a-graphics-card). It cannot replace your ears or a controller in your hands.
 
-Use a single hold or a sequence such as `{"sequence":[{"frames":4,"p1":["start"]},{"frames":12}]}`. Each hold takes at least one frame. A call can contain up to 128 holds totaling at most 7,200 frames. The [adapter](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/tools/psxmcp.py) allows 120 seconds for player responses per call. Each pad takes up to 16 names from `up`, `left`, `down`, `right`, `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `start` and `select`.
+Use a single hold or a sequence such as `{"sequence":[{"frames":4,"p1":["start"]},{"frames":12}]}`. Each hold takes at least one frame. A call can contain up to 128 holds totaling at most 7,200 frames. The [adapter](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/tools/psxmcp.py) allows 120 seconds for player responses per call. Each pad takes up to 16 names from `up`, `left`, `down`, `right`, `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `start` and `select`.
 
 [Presets](../launcher/agent.json) replay the project’s [recorded inputs](../data/runs-us.json) where applicable. Frame numbers count vertical blanks.
 
@@ -168,12 +176,12 @@ A session has no game window, audio output, physical controller input, online pl
 GitHub builds the released package, on Windows x64 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself, use Windows x64 with Python 3.13 and the .NET Framework 4.8 C# compiler, and run this in PowerShell:
 
 ```powershell
-git clone --branch v0.4.1 --recursive https://github.com/CodaLilitari/OpenTerasKasi.git
+git clone --branch v0.5.0 --recursive https://github.com/CodaLilitari/OpenTerasKasi.git
 Set-Location .\OpenTerasKasi
-python -B psyq-recomp/tools/get_build_tools.py windows ..\downloads
+python -B psyq-recomp/tools/get_build_tools.py windows ..\downloads numpy pillow
 python -B tools/package_windows.py --downloads ..\downloads --out ..\OpenTerasKasi-release
 ```
 
-The first tool [downloads](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/tools/get_build_tools.py) Python, SDL3 and the compiler from their projects and checks their SHA-256. The second builds the runtime objects, launcher and icons, checks the finished ZIP and writes `SHA256SUMS.txt`. It needs a new output folder outside Git and takes no disc. [What is in a package and why](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/docs/packaging.md).
+The first tool [downloads](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/tools/get_build_tools.py) Python with NumPy and Pillow, SDL3 and the compiler from their projects and checks their SHA-256. The second builds the runtime objects, launcher and icons, checks the finished ZIP and writes `SHA256SUMS.txt`. It needs a new output folder outside Git and takes no disc. [What is in a package and why](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/docs/packaging.md).
 
-If you pass a package on, pass on the clean ZIP with its checksum file. Keep the installed `game` folder, disc files, generated code, linked players and saves private. Preserve the licenses and attribution in `app\notices`, `app\python` and `app\cc`. The [compiler file list](https://github.com/CodaLilitari/psyq-recomp/blob/25f22e03cb1f76b9b4390351000e684125797c10/tools/windows/llvm-mingw-files.txt) specifies what ships alongside the [LLVM-MinGW wrapper notice](https://github.com/mstorsjo/llvm-mingw/blob/20261215/wrappers/clang-target-wrapper.c). The installer and packaging workflow draw on [OpenMKSF](https://github.com/CodaLilitari/OpenMKSF/blob/main/docs/windows-launcher.md).
+If you pass a package on, pass on the clean ZIP with its checksum file. Keep the installed `game` folder, disc files, generated code, linked players and saves private. Preserve the licenses and attribution in `app\notices`, `app\python` and `app\cc`. The [compiler file list](https://github.com/CodaLilitari/psyq-recomp/blob/417f4ff98b43dc6514daec44628d67e5e0038bb5/tools/windows/llvm-mingw-files.txt) specifies what ships alongside the [LLVM-MinGW wrapper notice](https://github.com/mstorsjo/llvm-mingw/blob/20261215/wrappers/clang-target-wrapper.c). The installer and packaging workflow draw on [OpenMKSF](https://github.com/CodaLilitari/OpenMKSF/blob/main/docs/windows-launcher.md).

@@ -857,7 +857,7 @@ namespace DiscLauncher {
                     addonText.Text=Game.AddonReady;
                     ShowPage(addon);
                 }
-                else if (o.State=="update") Offer("v0.4.2");
+                else if (o.State=="update") Offer("v0.5.1");
                 else if (o.State=="working") { SetBusy(true); Report("Compiling player (42 of 75)...",false); }
                 else if (o.State!="setup" && o.State!="ready") throw new ArgumentException("Invalid preview state.");
             }

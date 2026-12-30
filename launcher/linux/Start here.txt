@@ -1,4 +1,4 @@
-OpenTerasKasi   /   US   /   Linux x64   /   v0.4.1
+OpenTerasKasi   /   US   /   Linux x64   /   v0.5.0
 
 Keep this folder together, in a place you can write to. Open OpenTerasKasi
 from your file manager, or run ./OpenTerasKasi in a terminal.
@@ -12,7 +12,11 @@ Leave the launcher open while it verifies the disc and builds the player.
 Python and the compiler are bundled, so setup works offline and there is
 nothing to install. Open the same file to play again. Use the controls
 page for keyboard and SDL3 gamepad mappings, and the picture page for
-widescreen and sharpness.
+widescreen, sharpness and the life bars.
+
+Do you own Star Wars Jedi Knight: Dark Forces II or Mysteries of the Sith?
+The fighters page makes up to 34 more fighters and six arenas from your own
+copy. It finds the games of Steam, or choose their folders.
 
 It needs glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12, Fedora 36,
 SteamOS 3 and later versions. Musl systems such as Alpine will not do.
@@ -36,5 +40,5 @@ Add the printed entry only to a trusted client. It can receive game frames.
 No MCP service or client registration is enabled by default.
 
 Guide and source
-https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.4.1/docs/linux-launcher.md
+https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.5.0/docs/linux-launcher.md
 Credits and licenses are under app/notices.
