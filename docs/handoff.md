@@ -93,6 +93,7 @@ Tried with the real disc and the packages from [this run](https://github.com/Cod
 - **The edges, on a real Windows PC,** the one [above](#on-a-real-windows-pc): the recorded Arcade fight at 2× in widescreen, in a window of 1278 × 720, through Direct3D 12 and Vulkan. v0.5.0 has the line there, this version has none. The two drivers give the same picture, to the bit, and away from the edges it is v0.5.0's. The fight's picture in the console's own size is v0.5.0's to the last pixel.
 - **The edges in other windows,** drawn by Mesa's software Vulkan: from 1280 × 720 to 3840 × 2160, at 1× and 4×. The toolkit has [a test](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/tests/test_gpu_hw.py) for them now.
 - **Online:** [a Windows against a Linux player](online.md#windows-against-linux), v0.5.1 with itself, with v0.5.0 and with v0.4.1.
+- **The published release,** on both: its files are the ones that were tried. **Check now** in v0.5.0 finds it, installs it and goes on into the game, with the save, the settings and the roster kept.
 - **Not checked:** the same as for v0.5.0.
 
 ## Release v0.5.0, for Windows and Linux
