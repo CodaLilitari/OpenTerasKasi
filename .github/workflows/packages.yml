@@ -29,6 +29,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
+      - run: python -m pip install numpy Pillow     # for the tests of the roster's importer
       - run: python -B -m unittest discover tests
 
   windows:

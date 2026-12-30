@@ -7,6 +7,7 @@ import unittest
 import wave
 from types import SimpleNamespace
 
+import extra_packages  # noqa: F401  (or skip)
 import numpy as np
 
 import made_up_fighter  # it also puts the importer on the path

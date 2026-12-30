@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import extra_packages  # noqa: F401  (or skip)
 import numpy as np
 
 from made_up_fighter import ROOT

@@ -14,6 +14,7 @@ import unittest
 import wave
 from pathlib import Path
 
+import extra_packages  # noqa: F401  (or skip)
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent

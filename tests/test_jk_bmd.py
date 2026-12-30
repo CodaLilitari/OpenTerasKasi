@@ -13,6 +13,8 @@ import tempfile
 import unittest
 import zlib
 
+import extra_packages  # noqa: F401  (or skip)
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 

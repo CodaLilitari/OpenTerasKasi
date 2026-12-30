@@ -7,11 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-try:
-    from jk_roster.manifest import ROSTER_SPECS, select_roster
-    from jk_roster.movelist import TEMPLATES, carries
-except ImportError as error:                # numpy or Pillow is missing
-    raise unittest.SkipTest(str(error))
+import extra_packages  # noqa: E402,F401  (or skip)
+from jk_roster.manifest import ROSTER_SPECS, select_roster  # noqa: E402
+from jk_roster.movelist import TEMPLATES, carries  # noqa: E402
 
 GAMES = {"jkdf2": "Jedi Knight", "mots": "MotS"}
 
