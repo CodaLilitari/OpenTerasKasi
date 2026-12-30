@@ -48,7 +48,7 @@ Vespera made the first [roster](roster.md), with 30 fighters from Jedi Knight an
 - **Recorded runs:** all eight, on Linux with gcc. **Online:** [direct and through the relay](online.md#end-to-end-verification-29-december-2026), 59 of 59.
 - **Without a graphics driver** the player starts in a window, says so and draws in software.
 - **When you compare drawing lists, take an odd step.** In the recorded Arcade fight the game draws on odd frames only. Every 20th frame shows its menus and not one moment of the fight.
-- **Both packages,** as GitHub built them: [Release v0.5.0](#release-v050-for-windows-and-linux), [v0.4.1](#release-v041-for-windows-and-linux) and [v0.4.0](#release-v040-for-windows-and-linux).
+- **Both packages,** as GitHub built them: [Release v0.5.1](#release-v051-for-windows-and-linux), [v0.5.0](#release-v050-for-windows-and-linux), [v0.4.1](#release-v041-for-windows-and-linux) and [v0.4.0](#release-v040-for-windows-and-linux).
 - **On a Windows PC with a graphics card:** [below](#on-a-real-windows-pc).
 - **Not checked:** sound output and controllers on either system; two PCs over the internet.
 
@@ -80,6 +80,20 @@ Tried with the real disc and the packages from [this run](https://github.com/Cod
 2. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
 3. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
 4. **PAL and Japanese discs**, if anyone wants them.
+
+## Release v0.5.1, for Windows and Linux
+
+**What is new.** The picture's edges, and nothing else. Until v0.5.0 a thin line of stray colors ran along the bottom and the sides of the picture whenever the window had more pixels than the picture. At 4× on a 4K screen it was one pixel wide. The picture is enlarged with a smooth filter, which mixed in what lies beside it in video memory. The [shader](https://github.com/CodaLilitari/psyq-recomp/commit/7039f32ffbae13472a28ac69a4b13139510b07b1) now stays inside the picture. It has another cause than the line that v0.5.0 repaired.
+
+**How it was built.** Like v0.5.0, in [one run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52680613192) of the [Packages workflow](../.github/workflows/packages.yml). [v0.5.1.sha256](releases/v0.5.1.sha256) has the hashes. Besides the version, the packages differ from v0.5.0's only in that shader and in the renderer compiled with it. SDL3 for Linux is compiled anew for each package, and has the name of a temporary folder in it.
+
+**How it was checked,** with those two files and the real disc:
+
+- **Linux** (Ubuntu 24.04) **and Windows** (under Wine 9): one-time setup; an update of a v0.5.0 installation, without the disc and with its save, settings and roster kept; `--smoke-test` and `--verify-reference`; the [recorded runs](../tools/check_runs.py) after the setup and again after the update; every MCP preset. v0.5.0's updater unpacks both files.
+- **The edges, on a real Windows PC,** the one [above](#on-a-real-windows-pc): the recorded Arcade fight at 2× in widescreen, in a window of 1278 × 720, through Direct3D 12 and Vulkan. v0.5.0 has the line there, this version has none. The two drivers give the same picture, to the bit, and away from the edges it is v0.5.0's. The fight's picture in the console's own size is v0.5.0's to the last pixel.
+- **The edges in other windows,** drawn by Mesa's software Vulkan: from 1280 × 720 to 3840 × 2160, at 1× and 4×. The toolkit has [a test](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/tests/test_gpu_hw.py) for them now.
+- **Online:** [a Windows against a Linux player](online.md#windows-against-linux), v0.5.1 with itself, with v0.5.0 and with v0.4.1.
+- **Not checked:** the same as for v0.5.0.
 
 ## Release v0.5.0, for Windows and Linux
 
