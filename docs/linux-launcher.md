@@ -1,6 +1,6 @@
 # OpenTerasKasi for Linux
 
-**[Download OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/OpenTerasKasi-US-linux-x64.tar.gz)** · [Release v0.5.0](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/SHA256SUMS.txt) · [Launcher screens](screenshots/README.md#linux-launcher)
+**[Download OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/OpenTerasKasi-US-linux-x64.tar.gz)** · [Release v0.5.1](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/SHA256SUMS.txt) · [Launcher screens](screenshots/README.md#linux-launcher)
 
 You need a 64-bit x86 PC, a system with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later versions of them, a current Arch Linux, openSUSE Tumbleweed or SteamOS), and your own unmodified US disc (`SLUS-00562`). There is nothing to install: Python, the compiler and SDL3 are in the package, and setup works offline. Alpine and other systems without glibc will not do. Nobody has tried it on a Steam Deck yet.
 
@@ -50,7 +50,7 @@ Everything is in `~/.local/share/OpenTerasKasi/us`, or in `$XDG_DATA_HOME/OpenTe
 
 ## Updates
 
-**Check now** looks for a newer release. **Auto update checks** does so once a day and is off until you turn it on. If you accept an update, it is downloaded, checked and put in a folder of its own beside the current one, for example `OpenTerasKasi-v0.5.1`. Your disc copy and saves stay in use. [Details](windows-launcher.md#optional-updates).
+**Check now** looks for a newer release. **Auto update checks** does so once a day and is off until you turn it on. If you accept an update, it is downloaded, checked and put in a folder of its own beside the current one, for example `OpenTerasKasi-v0.5.2`. Your disc copy and saves stay in use. [Details](windows-launcher.md#optional-updates).
 
 ## If something goes wrong
 
@@ -82,7 +82,7 @@ The tool `graphics` opens a window. If your client does not hand `DISPLAY` or `W
 
 ## Building the package
 
-GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:
+GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:
 
 ```sh
 python3 -B psyq-recomp/tools/get_build_tools.py linux ../downloads numpy pillow
@@ -90,4 +90,4 @@ bash psyq-recomp/tools/linux/build_sdl3.sh ../downloads/SDL3-3.4.22.tar.gz ../sd
 python3 -B tools/package_linux.py --downloads ../downloads --sdl ../sdl3 --out ../OpenTerasKasi-linux
 ```
 
-What is in it and why, for both systems: [Packages for Windows and Linux](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/docs/packaging.md).
+What is in it and why, for both systems: [Packages for Windows and Linux](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/packaging.md).

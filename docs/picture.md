@@ -25,7 +25,7 @@ During play, **F1** changes the sharpness, **F2** the textures, **F3** the shape
 
 **Movies** stay as they are on the disc: 512 × 128 pixels in a cinema shape. They get as wide as the window, with bars above and below.
 
-Without a graphics driver (Vulkan or Direct3D 12) the player still starts. It then draws in software, at the console's resolution and in 4:3, whatever is chosen. That picture is [the console's, pixel for pixel](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/docs/architecture.md#the-picture-measured), as far as it could be measured.
+Without a graphics driver (Vulkan or Direct3D 12) the player still starts. It then draws in software, at the console's resolution and in 4:3, whatever is chosen. That picture is [the console's, pixel for pixel](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/architecture.md#the-picture-measured), as far as it could be measured.
 
 On the command line of the launcher and of [`tools/build_play.py`](../tools/build_play.py), the same settings are `--widescreen`, `--res-scale 1|2|4|8`, `--plain-3d`, `--smooth-textures`, `--display new|aurebesh|basic|original` and `--fullscreen` ([picture.py](../tools/picture.py)).
 
@@ -55,7 +55,7 @@ The launcher's **Picture** page chooses, or `--display` on the command line. The
 
 Without a choice it is `new`. Whoever has set the sharpness to **Console** gets `original` until he chooses. A player that is built already takes the same words: `build/motk-play` with `--option hud=new`, `aurebesh` or `basic`. Online, each player chooses for himself. Drawn in software, without a graphics driver, the game keeps its own display.
 
-**How it works.** The game goes on drawing its display, into its own memory and video memory. Before a picture is shown, [picture.c](../src/picture.c) hands its flat parts to [hud.c](../src/hud.c). That knows the 24 pieces of the display by the address of their drawing commands, and every letter by where its picture lies in the game's two fonts. It holds them back and notes what they say: how long a bar is, which letter stands where, and in which color. The new display is drawn from these notes, [over the finished picture](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/docs/presentation.md#a-drawing-over-the-picture). So it is there whenever the game's own is, fades where that fades, and stays behind the pause menu.
+**How it works.** The game goes on drawing its display, into its own memory and video memory. Before a picture is shown, [picture.c](../src/picture.c) hands its flat parts to [hud.c](../src/hud.c). That knows the 24 pieces of the display by the address of their drawing commands, and every letter by where its picture lies in the game's two fonts. It holds them back and notes what they say: how long a bar is, which letter stands where, and in which color. The new display is drawn from these notes, [over the finished picture](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/presentation.md#a-drawing-over-the-picture). So it is there whenever the game's own is, fades where that fades, and stays behind the pause menu.
 
 The letters are outlines ([hud_font.h](../src/hud_font.h)), made by [make_hud_font.py](../tools/make_hud_font.py). The Aurebesh is from [*Aurebesh AF*](https://aurekfonts.github.io) by **AurekFonts**, by its font file in the public domain (CC0). Ours are drawn for this game, to go with it.
 
@@ -95,6 +95,7 @@ On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driv
 - **By eye:** every entry of the main menu, all nine arenas, the movies, the change between two screens, the pause menu, a lost match and its continue screen; character select with all fighters unlocked in a test build; and F3 pressed in a fight, in the middle of a change of screens and in the pause menu.
 - **On a graphics card,** in a Windows PC, through Direct3D 12: movies, menus, character select and two arenas, in 4:3 and in widescreen, from 1× to 8×. At 8× the game still ran at full speed ([more](handoff.md#on-a-real-windows-pc)).
 - **Vulkan on a graphics card,** later that day, in the same PC: the recorded Arcade fight at 1×, 4× and 8×, at more than 600 frames a second. At 1× the picture is the same as through Direct3D 12, to the bit, and 0.07 % of its pixels differ from the software renderer's. In a window of 1278 × 720 a line of stray colors stood below the picture. v0.5.0 keeps to whole pixels there. On the same PC the line is gone.
+- **The picture's edges.** Until v0.5.0 a thin line of stray colors remained at the bottom and at the sides, whenever the window had more pixels than the picture, as at 4× on a 4K screen. The picture is enlarged with a smooth filter, which mixed in what lies beside it in video memory. Since v0.5.1 it stays inside. The recorded Arcade fight, before and after, in windows from 1280 × 720 to 3840 × 2160: only the outermost pixels are different.
 
 **Not checked:** a graphics card under Linux. There Mesa's software Vulkan has drawn everything.
 
@@ -109,6 +110,6 @@ On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driv
 
 ## For developers
 
-The addresses of the thirteen routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/docs/presentation.md).
+The addresses of the thirteen routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/presentation.md).
 
-Texture packs work too. The player takes `--dump-textures DIR` and `--texture-pack DIR` ([how](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/docs/architecture.md#4-what-exists)), and F6 switches a pack on and off. The launcher has no field for one yet, and nobody has made one for this game.
+Texture packs work too. The player takes `--dump-textures DIR` and `--texture-pack DIR` ([how](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/architecture.md#4-what-exists)), and F6 switches a pack on and off. The launcher has no field for one yet, and nobody has made one for this game.

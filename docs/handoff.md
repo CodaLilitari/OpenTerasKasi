@@ -2,7 +2,7 @@
 
 ## Pick up here (29 December 2026)
 
-**v0.5.0 is the current release.** It has [fighters and arenas from Jedi Knight](roster.md), which the launcher makes from the player's own games, and [a new display](picture.md#the-new-display) for the fights. The releases before it brought [the picture](#new-since-v031) and ran [on a real Windows PC](#on-a-real-windows-pc) for the first time.
+**v0.5.1 is the current release.** It is v0.5.0 with [clean edges around the picture](#release-v051-for-windows-and-linux), on the toolkit's [`7039f32`](https://github.com/CodaLilitari/psyq-recomp/tree/7039f32ffbae13472a28ac69a4b13139510b07b1). v0.5.0 brought [fighters and arenas from Jedi Knight](roster.md), which the launcher makes from the player's own games, and [a new display](picture.md#the-new-display) for the fights. The releases before it brought [the picture](#new-since-v031) and ran [on a real Windows PC](#on-a-real-windows-pc) for the first time.
 
 ### New in v0.5.0
 
@@ -16,17 +16,16 @@ Vespera made the first [roster](roster.md), with 30 fighters from Jedi Knight an
 - **Six arenas** after Jedi Knight's places: the Valley of the Jedi, its tower with Maw's landing pad, the temple on Dromund Kaas, Canyon Oasis, Battleground Jedi and Jedi High School. They are built anew around this game's ring, from the levels' textures, props and sounds. **L2** and **R2** choose them. PeD_HeAd asks that nobody change his level without his permission. So the last one is built after it, and has nothing of it.
 - **[A new display](picture.md#the-new-display),** for the game with and without the roster: lightsabers for life bars, names in Aurebesh, and new letters for every text. [hud.c](../src/hud.c) notes what the game's own display says, and draws. [hud_draw.c](../src/hud_draw.c) has the shapes, [hud_font.h](../src/hud_font.h) the letters. Both launchers have it on their **Picture** page, and [picture.py](../tools/picture.py) as `--display`. `new` is the default. Andrei has seen it with both kinds of names and has not chosen between them yet.
 - **New in the player:** [roster_moves.c](../src/roster_moves.c), [roster_shots.c](../src/roster_shots.c), [roster_arenas.c](../src/roster_arenas.c) and [roster_sounds.c](../src/roster_sounds.c). New in the importer: most of [tools/jk_roster/](../tools/jk_roster/) from [anim.py](../tools/jk_roster/anim.py) to [weapons.py](../tools/jk_roster/weapons.py). What they rest on: [how the game keeps a fighter's moves](fighters.md) and [an arena](arenas.md).
-- **The pin** is [`8536043`](https://github.com/CodaLilitari/psyq-recomp/tree/85360435d7b43fc95bfbdbbad56cda3121bc4484). A game can draw over the finished picture with it and play recordings beside the console's sound, and its launchers have the new row and the new page. If the port's own C crashes, the log now says where.
-- **Online,** both players need v0.5.0. The toolkit now counts a triangle's texture from [another of its corners](https://github.com/CodaLilitari/psyq-recomp/commit/8e4321e). That changes three pixels in the pictures of the eight recorded runs, and so the state that two players compare. Earlier versions are refused before the match.
+- **v0.5.0's pin** is [`8536043`](https://github.com/CodaLilitari/psyq-recomp/tree/85360435d7b43fc95bfbdbbad56cda3121bc4484). A game can draw over the finished picture with it and play recordings beside the console's sound, and its launchers have the new row and the new page. If the port's own C crashes, the log now says where.
+- **Online,** both players need v0.5.0 or v0.5.1. The toolkit now counts a triangle's texture from [another of its corners](https://github.com/CodaLilitari/psyq-recomp/commit/8e4321e). That changes three pixels in the pictures of the eight recorded runs, and so the state that two players compare. Earlier versions are refused before the match.
 - **[How the roster was checked](roster.md#how-it-was-checked),** and [the release](#release-v050-for-windows-and-linux).
 
 **To pick it up:**
 
-1. **The next release needs the toolkit's branch `smooth-edges`** ([why](#release-v050-for-windows-and-linux)).
-2. **Play it** with sound and a gamepad on a PC. Damage and what the computer picks are set by measuring, not by feel.
-3. **A match with the roster begins with a hitch** of about a tenth of a second, while its textures load.
-4. **The guns of the game's own fighters** go through a lightsaber that turns the roster's bolts aside.
-5. **More arenas,** if anyone wants them. [arenas.py](../tools/jk_roster/arenas.py) has a function for each, and [arenas.md](arenas.md) the rules that the console and the camera set. Nothing splashes yet when someone falls into Canyon Oasis's pool.
+1. **Play it** with sound and a gamepad on a PC. Damage and what the computer picks are set by measuring, not by feel.
+2. **A match with the roster begins with a hitch** of about a tenth of a second, while its textures load.
+3. **The guns of the game's own fighters** go through a lightsaber that turns the roster's bolts aside.
+4. **More arenas,** if anyone wants them. [arenas.py](../tools/jk_roster/arenas.py) has a function for each, and [arenas.md](arenas.md) the rules that the console and the camera set. Nothing splashes yet when someone falls into Canyon Oasis's pool.
 
 ### New since v0.3.1
 
@@ -97,7 +96,7 @@ Tried with the real disc and the packages from [this run](https://github.com/Cod
 - **The published release,** on both: its files are the ones that were tried. **Check now** in v0.4.1 finds it, installs it and goes on into the game, with the save and the settings kept.
 - **Not checked:** the same as [before](#checked). The Fighters page's window has not been used by hand on a real Windows PC either.
 
-**Found right after it was published:** a thin line of stray colors at the bottom of the picture and at its sides, when the window has more pixels than the picture. That is so at 4× on a 4K screen, where the line is one pixel wide, and it was so in every release before. It has another cause than the line that v0.5.0 repaired. The picture is enlarged with a smooth filter, which mixed in what lies beside it in video memory. The toolkit's branch [`smooth-edges`](https://github.com/CodaLilitari/psyq-recomp/tree/smooth-edges) stays inside the picture. With it the eight recorded runs come out the same, and in the recorded Arcade fight, compared in windows of four sizes, only the outermost pixels change.
+**Found right after it was published:** the line of stray colors that [v0.5.1](#release-v051-for-windows-and-linux) clears.
 
 ## Release v0.4.1, for Windows and Linux
 

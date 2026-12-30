@@ -1,4 +1,4 @@
-OpenTerasKasi   /   US   /   Linux x64   /   v0.5.0
+OpenTerasKasi   /   US   /   Linux x64   /   v0.5.1
 
 Keep this folder together, in a place you can write to. Open OpenTerasKasi
 from your file manager, or run ./OpenTerasKasi in a terminal.
@@ -40,5 +40,5 @@ Add the printed entry only to a trusted client. It can receive game frames.
 No MCP service or client registration is enabled by default.
 
 Guide and source
-https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.5.0/docs/linux-launcher.md
+https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.5.1/docs/linux-launcher.md
 Credits and licenses are under app/notices.

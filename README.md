@@ -6,11 +6,11 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 | Windows 10 or 11, x64 | Linux, x64 |
 | :---: | :---: |
-| **[OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/OpenTerasKasi-US-win64.zip)** | **[OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/OpenTerasKasi-US-linux-x64.tar.gz)** |
+| **[OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/OpenTerasKasi-US-win64.zip)** | **[OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/OpenTerasKasi-US-linux-x64.tar.gz)** |
 | with .NET Framework 4.8 | with glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 or Fedora 36 |
 | [Windows guide](docs/windows-launcher.md) | [Linux guide](docs/linux-launcher.md) |
 
-[v0.5.0 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/SHA256SUMS.txt)
+[v0.5.1 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/SHA256SUMS.txt)
 
 1. Extract the entire package and open **`OpenTerasKasi.exe`** on Windows, or **`OpenTerasKasi`** on Linux. Keep the `app` folder beside it.
 2. Drop your US **CUE** (`SLUS-00562`) onto the window, or choose **Browse…**. Keep all [17 tracks](docs/disc-notes.md) with it, including the 16 music tracks. A data-only ISO will not work.
@@ -32,12 +32,14 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 The native build runs the intro movies, Arcade and two-player Versus, with all 18 fighter overlays, SPU sound effects and Red Book music from the disc. See [the combat and audio notes](docs/second-run.md).
 
-**Coming from an earlier version?** [Updating](docs/windows-launcher.md#coming-from-an-earlier-version) keeps your disc copy, saves and settings. For online play, both players need v0.5.0.
+**Coming from an earlier version?** [Updating](docs/windows-launcher.md#coming-from-an-earlier-version) keeps your disc copy, saves and settings. For online play, both players need v0.5.0 or v0.5.1.
 
 **New in v0.5.0:**
 
 - **[Fighters from Jedi Knight](docs/roster.md).** Up to 34 fighters and six arenas, made on your PC from your own copy of *Dark Forces II*, *Mysteries of the Sith* or both. The launcher has a page for it.
 - **[A new display](docs/picture.md#the-new-display).** Lightsabers for life bars, names in Aurebesh, and new letters for all other texts. The launcher's **Picture** page has the game's own display too.
+
+v0.5.1 clears a thin line of stray colors from the picture's edges.
 
 v0.4.0 brought [the picture](docs/picture.md): widescreen, up to 8 times the console's resolution, steady fighters and straight floors.
 
@@ -105,7 +107,7 @@ If you own **Star Wars Jedi Knight: Dark Forces II** or **Mysteries of the Sith*
 
 ## Build from source
 
-The [Windows and Linux packages](#play-on-windows-or-linux) handle compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.5.0 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.0/OpenTerasKasi-v0.5.0-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
+The [Windows and Linux packages](#play-on-windows-or-linux) handle compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.5.1 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/OpenTerasKasi-v0.5.1-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
 
 The source GUI uses Python 3.10+ with Tk or a local browser. Building the windowed player from source also requires a C11 compiler and SDL3 development files. In the source GUI, choose a mode under **Players, Controls & Online Lobbies**. Rebuild after updating the toolkit.
 

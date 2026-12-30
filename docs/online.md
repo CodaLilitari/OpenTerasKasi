@@ -2,7 +2,7 @@
 
 ## With the launcher
 
-1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs, and the same screen on the **Picture** page: both 4:3 or both widescreen. One can run Windows and the other Linux. A match needs v0.5.0 on both sides. Earlier versions are refused.
+1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs, and the same screen on the **Picture** page: both 4:3 or both widescreen. One can run Windows and the other Linux. A match needs v0.5.0 or v0.5.1 on both sides. Earlier versions are refused.
 2. Choose **Online…**. For a direct match, choose **Direct host** on one PC and **Direct join** on the other. For a relay match, choose **Relay host** and **Relay join** with the same relay address and room code.
 3. Choose **Use connection**, then **Play**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
 
@@ -77,7 +77,7 @@ python3 -B tools/build_play.py \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
-- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
+- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
 - Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
 - Both peers must agree on expanded widescreen projection. If they do not, the guest reads “the host runs a different build, or only one of you plays in widescreen”, and no match begins. F3 is locked online. The rest of [the picture](picture.md), window scale and mute can differ.
 - While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).
@@ -99,7 +99,7 @@ Two independent `motk-headless` processes over `127.0.0.1` UDP, with `--disable-
 | Desyncs | **0** | **0** |
 | Final frame, both peers | `22def29ce96b1c85...` | `22def29ce96b1c85...` |
 
-The same match ended on `fd7f6824c482cb51...` with v0.3.1. Nothing in it has changed since but the picture, which the software renderer now draws [as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/docs/architecture.md#the-picture-measured).
+The same match ended on `fd7f6824c482cb51...` with v0.3.1. Nothing in it has changed since but the picture, which the software renderer now draws [as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/architecture.md#the-picture-measured).
 
 ![Han Solo vs. Boba Fett Online Versus](screenshots/online-versus.png)
 
