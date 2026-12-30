@@ -98,9 +98,12 @@ def default_config() -> dict:
 
 def load_config() -> dict:
     cfg = default_config()
-    if CONFIG_FILE.exists():
+    source = CONFIG_FILE
+    if not source.exists() and not os.environ.get("OTK_WORK"):
+        source = ROOT / "build" / "gui-config.json"  # Read legacy preferences, never write back here.
+    if source.exists():
         try:
-            saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            saved = json.loads(source.read_text(encoding="utf-8"))
             if isinstance(saved, dict):
                 cfg.update({k: v for k, v in saved.items() if k in cfg})
         except (OSError, json.JSONDecodeError):

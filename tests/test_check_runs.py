@@ -16,6 +16,19 @@ sys.path.insert(0, str(ROOT / "tools"))
 import check_runs  # noqa: E402
 
 
+class WorkFolders(unittest.TestCase):
+    def test_external_default_and_explicit_location(self):
+        with tempfile.TemporaryDirectory() as root:
+            checkout = Path(root).resolve() / "OpenTerasKasi"
+            module = check_runs.build_headless
+            with patch.object(module.platform, "system", return_value="Windows"):
+                self.assertEqual(module.work_folder(checkout, None), checkout.parent / "OpenTerasKasi-work/windows")
+            with patch.object(module.platform, "system", return_value="Linux"):
+                self.assertEqual(module.work_folder(checkout, ""), checkout.parent / "OpenTerasKasi-work/linux")
+            other = checkout.parent / "somewhere else"
+            self.assertEqual(module.work_folder(checkout, str(other)), other)
+
+
 class AudioCheck(unittest.TestCase):
     def test_standalone_uses_its_own_build_keys_and_pins(self):
         args = ["--exe", "test.exe", "--disc", "test.cue", "--native", "--case", "fight-2200"]

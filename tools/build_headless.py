@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Recompile SLUS_005.62, build the headless runner, and run it.
+"""Build the US headless runner and optionally run it.
+
+    python -B tools/build_headless.py --native
+
+The standalone player builds from source alone. Set OTK_WORK to place output on another disk.
+Classic builds from the user's files instead.
 
     python -B tools/build_headless.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi (Track 01).bin" --run
 
@@ -29,9 +34,16 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# Keep development builds, captures and the private files derived from the disc
-# together, including when a check launches a second build script.
-WORK = Path(os.environ["OTK_WORK"]).expanduser().resolve() if os.environ.get("OTK_WORK") else ROOT
+
+
+def work_folder(checkout: Path, override: str | None) -> Path:
+    """Keep builds and captures beside the checkout, separate for Windows and Linux."""
+    if override:
+        return Path(override).expanduser().resolve()
+    return (checkout.parent / (checkout.name + "-work") / platform.system().lower()).resolve()
+
+
+WORK = work_folder(ROOT, os.environ.get("OTK_WORK"))
 
 
 def build_jobs() -> int:
