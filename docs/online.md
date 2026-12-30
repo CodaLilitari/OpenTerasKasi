@@ -114,3 +114,5 @@ python3 -B tools/check_online.py \
 ## Windows against Linux
 
 The [two packages of v0.4.0](handoff.md#release-v040-for-windows-and-linux) were set up from the disc, the Windows one under Wine, and played the match above against each other, with the same simulated latency: Windows as host and Linux as host, each direct and through the relay. All four matches agreed in 59 of 59 state fingerprints and ended on the same frame, `22def29ce96b1c85...`. With the [packages of v0.4.1](handoff.md#release-v041-for-windows-and-linux) they ended the same way, and so did all eight between a v0.4.1 and a v0.4.0.
+
+With the [packages of v0.5.0](handoff.md#release-v050-for-windows-and-linux) all four agreed in 59 of 59 as well, and ended on `7abf7cd208bce17a...`. That is another frame, because the toolkit now counts a triangle's texture from [another of its corners](https://github.com/CodaLilitari/psyq-recomp/commit/8e4321e). So v0.5.0 and v0.4.1 refuse each other before the match, whichever of them hosts. The joining player's log says that the host runs a different build.

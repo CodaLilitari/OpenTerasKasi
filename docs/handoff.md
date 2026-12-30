@@ -16,7 +16,7 @@ Vespera made the first [roster](roster.md), with 30 fighters from Jedi Knight an
 - **Six arenas** after Jedi Knight's places: the Valley of the Jedi, its tower with Maw's landing pad, the temple on Dromund Kaas, Canyon Oasis, Battleground Jedi and Jedi High School. They are built anew around this game's ring, from the levels' textures, props and sounds. **L2** and **R2** choose them. PeD_HeAd asks that nobody change his level without his permission. So the last one is built after it, and has nothing of it.
 - **[A new display](picture.md#the-new-display),** for the game with and without the roster: lightsabers for life bars, names in Aurebesh, and new letters for every text. [hud.c](../src/hud.c) notes what the game's own display says, and draws. [hud_draw.c](../src/hud_draw.c) has the shapes, [hud_font.h](../src/hud_font.h) the letters. Both launchers have it on their **Picture** page, and [picture.py](../tools/picture.py) as `--display`. `new` is the default. Andrei has seen it with both kinds of names and has not chosen between them yet.
 - **New in the player:** [roster_moves.c](../src/roster_moves.c), [roster_shots.c](../src/roster_shots.c), [roster_arenas.c](../src/roster_arenas.c) and [roster_sounds.c](../src/roster_sounds.c). New in the importer: most of [tools/jk_roster/](../tools/jk_roster/) from [anim.py](../tools/jk_roster/anim.py) to [weapons.py](../tools/jk_roster/weapons.py). What they rest on: [how the game keeps a fighter's moves](fighters.md) and [an arena](arenas.md).
-- **The pin** is [`PINSHORT`](https://github.com/CodaLilitari/psyq-recomp/tree/PINLONG). A game can draw over the finished picture with it and play recordings beside the console's sound, and its launchers have the new row and the new page. If the port's own C crashes, the log now says where.
+- **The pin** is [`8536043`](https://github.com/CodaLilitari/psyq-recomp/tree/85360435d7b43fc95bfbdbbad56cda3121bc4484). A game can draw over the finished picture with it and play recordings beside the console's sound, and its launchers have the new row and the new page. If the port's own C crashes, the log now says where.
 - **Online,** both players need v0.5.0. The toolkit now counts a triangle's texture from [another of its corners](https://github.com/CodaLilitari/psyq-recomp/commit/8e4321e). That changes three pixels in the pictures of the eight recorded runs, and so the state that two players compare. Earlier versions are refused before the match.
 - **[How the roster was checked](roster.md#how-it-was-checked),** and [the release](#release-v050-for-windows-and-linux).
 
@@ -48,7 +48,7 @@ Vespera made the first [roster](roster.md), with 30 fighters from Jedi Knight an
 - **Recorded runs:** all eight, on Linux with gcc. **Online:** [direct and through the relay](online.md#end-to-end-verification-29-december-2026), 59 of 59.
 - **Without a graphics driver** the player starts in a window, says so and draws in software.
 - **When you compare drawing lists, take an odd step.** In the recorded Arcade fight the game draws on odd frames only. Every 20th frame shows its menus and not one moment of the fight.
-- **Both packages,** as GitHub built them: [Release v0.4.1](#release-v041-for-windows-and-linux) and [Release v0.4.0](#release-v040-for-windows-and-linux).
+- **Both packages,** as GitHub built them: [Release v0.5.0](#release-v050-for-windows-and-linux), [v0.4.1](#release-v041-for-windows-and-linux) and [v0.4.0](#release-v040-for-windows-and-linux).
 - **On a Windows PC with a graphics card:** [below](#on-a-real-windows-pc).
 - **Not checked:** sound output and controllers on either system; two PCs over the internet.
 
@@ -68,11 +68,11 @@ What is left to try on real hardware needed a person at the PC each time. A prog
 
 - **A graphics check in the [MCP adapter](windows-launcher.md#local-mcp-control).** Its new tool `graphics` plays a recorded run in a window on the PC's graphics card, through Direct3D 12 or Vulkan, at 1× to 8×. It answers with the last picture, the card's name, the frames a second and the sound device that opened. At 1× it also counts the pixels that differ from the software renderer's picture.
 - **[A small server for a test PC](https://github.com/CodaLilitari/psyq-recomp/blob/8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9/docs/agent.md#try-builds-on-a-test-pc)** in the toolkit. Registered there once, it sets up any package beside the installed game and runs that check with it.
-- **Here** it takes a newer pin, [`8e8f46b`](https://github.com/CodaLilitari/psyq-recomp/tree/8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9), and `picture_options` in [setup_game.py](../launcher/setup_game.py), which asks for the launcher's picture. The pin's [other changes since v0.4.1](https://github.com/CodaLilitari/psyq-recomp/compare/25f22e03cb1f76b9b4390351000e684125797c10...8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9) are for another port's launcher, which shares a source file with the Linux launcher here, and for the packages' own checks.
+- **Here** it needs a toolkit from [`8e8f46b`](https://github.com/CodaLilitari/psyq-recomp/tree/8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9) on, and `picture_options` in [setup_game.py](../launcher/setup_game.py), which asks for the launcher's picture. Its [other changes since v0.4.1](https://github.com/CodaLilitari/psyq-recomp/compare/25f22e03cb1f76b9b4390351000e684125797c10...8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9) are for another port's launcher, which shares a source file with the Linux launcher here, and for the packages' own checks.
 
 Tried with the real disc and the packages from [this run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52518244657), on Linux and under Wine: `graphics` with every preset, all of it through the server; the other tools and the eight recorded runs, which came out as recorded. The Linux launcher's seven pages are the same to the byte as v0.4.1's. In the fight at 1×, 0.07 % of the pixels differ from the software renderer's, with Mesa's software Vulkan.
 
-**Then on a real PC,** through that server: the packages of the branch `feat/jk-mots-roster` from [this run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52655532050), on an NVIDIA card, through Direct3D 12 and Vulkan, at 1×, 4× and 8×. All of it was right but one line of pixels ([more](picture.md#how-it-was-checked)), which the branch's toolkit repairs.
+**Then on a real PC,** through that server: the packages of the branch `feat/jk-mots-roster` from [this run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52655532050), on an NVIDIA card, through Direct3D 12 and Vulkan, at 1×, 4× and 8×. All of it was right but one line of pixels ([more](picture.md#how-it-was-checked)), which v0.5.0 repairs.
 
 ### Next, in order
 
@@ -80,6 +80,20 @@ Tried with the real disc and the packages from [this run](https://github.com/Cod
 2. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
 3. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
 4. **PAL and Japanese discs**, if anyone wants them.
+
+## Release v0.5.0, for Windows and Linux
+
+**How it was built.** Like v0.4.1, in [one run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52673757781) of the [Packages workflow](../.github/workflows/packages.yml). [v0.5.0.sha256](releases/v0.5.0.sha256) has the hashes. New in that run: it presses **Fighters** in the Windows launcher and waits for the page's answer, and on every system it also starts the player without a graphics driver.
+
+**How it was checked,** with those two files and the real disc:
+
+- **Linux** (Ubuntu 24.04) **and Windows** (under Wine 9): one-time setup; an update of a v0.4.1 installation, without the disc and with its save and settings kept; `--smoke-test` and `--verify-reference`; the [recorded runs](../tools/check_runs.py) after the setup and again after the update; every MCP preset. v0.4.1's updater unpacks both files.
+- **The Fighters page,** by mouse on both: a roster from both games, and then a fight with one of them. The two rosters are the same but for the games' folders, which `manifest.json` names. Wine 9 lacks a function of Windows that NumPy asks for, so the copy tried there had a small library with it.
+- **What can go wrong on that page** was tried on both with earlier builds: a folder without the game, no installed game, only one of the two games, and closing the window during a build.
+- **On a real Windows PC,** the one [above](#on-a-real-windows-pc): this package was set up there in 34 seconds, unpacking included. It drew the recorded Arcade fight through Direct3D 12 and through Vulkan. At 1× the two pictures are the same to the bit, and 0.07 % of their pixels differ from the software renderer's. With Vulkan the stray line below the picture is gone.
+- **The roster on that PC:** a test copy of the package before this one, whose importer is the same, found both games by itself and built the roster in three minutes. Its files are the same as on Linux. Sariss against Kyle Katarn in Battleground Jedi ran at 187 frames a second, at 4× in widescreen through Direct3D 12.
+- **Online:** [a Windows against a Linux player](online.md#windows-against-linux), v0.5.0 with itself and with v0.4.1.
+- **Not checked:** the same as [before](#checked). The Fighters page's window has not been used by hand on a real Windows PC either.
 
 ## Release v0.4.1, for Windows and Linux
 
