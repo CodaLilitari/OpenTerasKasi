@@ -31,6 +31,9 @@ int motk_moves_mark(unsigned side);
 enum { NO_PARRY, MAY_GLANCE, SENDS_BACK };
 int motk_moves_parry(uint32_t player, int32_t *sound);
 
+/* Shared services used by both the native joint code and the wrappers. */
+#include "../port/roster_api.h"
+
 /* Wrappers registered in config/slus_00562.json. */
 void motk_moves_fighter(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x8002a36c: a fighter's record set up */
 void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc);   /* 0x8004f484: the computer's repertoire */

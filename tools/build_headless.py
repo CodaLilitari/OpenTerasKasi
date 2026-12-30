@@ -29,10 +29,20 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Keep development builds, captures and the private files derived from the disc
+# together, including when a check launches a second build script.
+WORK = Path(os.environ["OTK_WORK"]).expanduser().resolve() if os.environ.get("OTK_WORK") else ROOT
+
+
+def build_jobs() -> int:
+    return max(1, int(os.environ.get("OTK_JOBS") or os.cpu_count() or 2))
+
+
 RUNTIME_SOURCES = ["cpu.c", "memory.c", "bios.c", "gte.c", "time.c", "irq.c", "timers.c", "gpu.c", "dma.c",
                    "cdrom.c", "spu.c", "audio_pack.c", "sio0.c", "mdec.c", "fiber.c", "card.c", "libapi.c", "libetc.c",
                    "libcd_direct.c", "libgpu_direct.c", "libpad.c", "libmcrd.c", "libpress.c", "libspu.c",
-                   "net.c", "headless.c"]
+                   "net.c", "port.c", "psyq_api.c", "psyq_gpu.c", "psyq_gte.c", "psyq_press.c", "psyq_spu.c",
+                   "headless.c"]
 
 
 def toolkit() -> Path:
@@ -128,6 +138,33 @@ def overlays(kit: Path, disc_image: str | None, out: Path) -> list[tuple[str, Pa
     return [(name, out / f"{name}.bin", base) for name, _, _, _, base in wanted]
 
 
+def build_paths(use_port: bool) -> tuple[Path, Path]:
+    """Keep the reference and the in-progress C port independently runnable."""
+    root = WORK / "port" if use_port else WORK
+    return root / "generated" / "slus_00562", root / "build"
+
+
+def generate(kit: Path, exe: Path, disc: str | None, use_port: bool, generated: Path, build: Path) -> None:
+    command = [sys.executable, "-B", str(kit / "recomp" / "psxrecomp.py"), str(exe), "--out", str(generated),
+               "--config", str(ROOT / "config" / "slus_00562.json")]
+    if use_port:
+        command += ["--port", str(ROOT / "port")]
+    images = overlays(kit, disc, build / "overlays")
+    if use_port and not images:
+        raise SystemExit("The C port needs --disc for the fighter overlays.")
+    for name, path, base in images:
+        command += ["--overlay", f"{name}={path}@{base:#x}"]
+    sys.stdout.flush()
+    subprocess.run(command, check=True)
+
+
+def port_jobs(generated: Path, objects: Path, flags: list[str]) -> list[tuple[Path, Path, list[str]]]:
+    folder = ROOT / "port"
+    sources = [generated / "port_glue.c", *sorted(folder.glob("*.c"))]
+    return [(src, objects / f"port_{src.stem}.o", [*flags, "-I", str(folder), "-O2", "-Wall"])
+            for src in sources]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--exe", required=True, help="the boot executable extracted from your disc (SLUS_005.62)")
@@ -144,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--net-log", help="with --run: write 30-frame online state fingerprints here")
     parser.add_argument("--cc", help="the C compiler (default: $CC, else gcc or clang, whichever compiles C11)")
     parser.add_argument("--opt", default="-O1", help="optimisation for the generated C (default -O1)")
-    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    parser.add_argument("--jobs", type=int, default=build_jobs())
     parser.add_argument("--run", action="store_true", help="run it after building")
     parser.add_argument("--trace", help="with --run: write every BIOS call and register access here")
     parser.add_argument("--waits", type=int, default=0, help="with --run: waits to log and run past before stopping")
@@ -160,8 +197,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--instant-cd", action="store_true", help="with --run: skip drive latency on non-streaming direct-disc CD reads")
     parser.add_argument("--roster", help="with --run: optional enhanced fighter roster pack directory")
     parser.add_argument("--option", action="append", default=[], help="with --run: pass --option NAME=VALUE to the game")
+    parser.add_argument("--port", action="store_true",
+                        help="use the C functions in port/ with translated fallbacks, in a separate build")
     parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
     args = parser.parse_args(argv)
+    if args.force and args.port:
+        parser.error("--port requires the verified US executable")
 
     disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
     exe = Path(args.exe)
@@ -170,18 +211,11 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"{exe}: sha256 {digest} is not the US boot executable "
                          f"({disc['boot']['sha256']}); use --force to build anyway")
     kit = toolkit()
-    generated = ROOT / "generated" / "slus_00562"
-    config = ROOT / "config" / "slus_00562.json"
-    build = ROOT / "build"
+    generated, build = build_paths(args.port)
     objects_dir = build / "obj"
     objects_dir.mkdir(parents=True, exist_ok=True)
 
-    recompile = [sys.executable, "-B", str(kit / "recomp" / "psxrecomp.py"), str(exe), "--out", str(generated),
-                 "--config", str(config)]
-    for name, path, base in overlays(kit, args.disc, build / "overlays"):
-        recompile += ["--overlay", f"{name}={path}@{base:#x}"]
-    sys.stdout.flush()
-    subprocess.run(recompile, check=True)
+    generate(kit, exe, args.disc, args.port, generated, build)
 
     cc = args.cc or find_cc()
     if not cc:
@@ -196,6 +230,9 @@ def main(argv: list[str] | None = None) -> int:
     jobs += [(source, objects_dir / f"src_{source.stem}.o", flags + ["-O2", "-Wall"])
              for source in sorted((ROOT / "src").glob("*.c"))]
     headers = [*(kit / "runtime").glob("*.h"), *generated.glob("*.h"), *(ROOT / "src").glob("*.h")]
+    if args.port:
+        jobs += port_jobs(generated, objects_dir, flags)
+        headers += list((ROOT / "port").glob("*.h"))
     newest_header = max(h.stat().st_mtime for h in headers)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         messages = [m for m in pool.map(lambda j: compile_one(cc, j[2], j[0], j[1], newest_header), jobs) if m]
@@ -210,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     elif platform.system() == "Windows":
         link.append("-lws2_32")
     subprocess.run(link, check=True)
-    print(f"built {binary.relative_to(ROOT)} from {len(jobs)} sources with {cc}", flush=True)
+    print(f"built {binary} from {len(jobs)} sources with {cc}", flush=True)
     if not args.run:
         return 0
 

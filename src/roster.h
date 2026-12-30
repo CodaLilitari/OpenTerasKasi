@@ -9,6 +9,7 @@
 #define MOTK_ROSTER_H
 
 #include "runtime.h"
+#include "../port/roster_api.h"
 
 void motk_roster_init(psx_cpu *c);
 int  motk_roster_active(void);

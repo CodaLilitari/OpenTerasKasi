@@ -17,6 +17,21 @@ import check_runs  # noqa: E402
 
 
 class AudioCheck(unittest.TestCase):
+    def test_port_uses_a_separate_player_and_cannot_update_references(self):
+        args = ["--exe", "test.exe", "--disc", "test.cue", "--port", "--case", "fight-2200"]
+        with (patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(args, 0)) as build,
+              patch.object(check_runs.psxruns, "check_cases", return_value=0) as cases,
+              redirect_stderr(io.StringIO())):
+            self.assertEqual(check_runs.main(args), 0)
+            self.assertIn("--port", build.call_args.args[0])
+            _, out = check_runs.build_headless.build_paths(True)
+            self.assertEqual(Path(cases.call_args.args[2][0][1][0]).parent, out)
+            self.assertEqual(cases.call_args.args[3], out / "check-runs")
+            with self.assertRaises(SystemExit):
+                check_runs.main(args + ["--update"])
+            build.assert_called_once()
+
+
     def test_cdda_sector_mismatch_fails_fight(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -42,6 +57,7 @@ class AudioCheck(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 6, "", "")
 
             with (patch.object(check_runs, "ROOT", root), patch.object(check_runs, "MANIFEST", manifest),
+                  patch.object(check_runs.build_headless, "WORK", root),
                   patch.object(subprocess, "run", side_effect=runner), redirect_stdout(io.StringIO()) as log):
                 sectors = 1552
                 self.assertEqual(check_runs.main(args + ["--update"]), 0)

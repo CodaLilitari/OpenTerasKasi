@@ -21,6 +21,7 @@
  * file asks for happens here, with the game's own flames and mist.
  */
 #include "roster_arenas.h"
+#include "../port/roster_api.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -339,8 +340,10 @@ static void effect(psx_cpu *c, uint32_t what, uint32_t pictures, const uint8_t *
  * the model is drawn first. So a piece of a cliff can cover the pillar in front of it, if one of its corners is nearer
  * than the pillar's. What the file marks as scenery goes into the last step altogether, in the order that the importer
  * has chosen. Corners that are too near for the game stay where they are. */
+int motk_scenery_faces(uint32_t flags) { return my.on && (flags & SCENERY); }
+
 void motk_arenas_faces(psx_cpu *c, psx_func original) {
-    if (!my.on || !(c->r[7] & SCENERY)) { original(c); return; }
+    if (!motk_scenery_faces(c->r[7])) { original(c); return; }
     uint32_t depths[PART_CORNERS], moved[PART_CORNERS], first;
     psx_guest_read(ADDR_FIRST_STEP, &first, sizeof first);
     psx_guest_read(ADDR_DEPTHS, depths, sizeof depths);
@@ -359,7 +362,11 @@ void motk_arenas_frame(psx_cpu *c, psx_func original, uint32_t pc) {
     put_u8(ADDR_ARENA, THE_GAMES);                      /* the routine has something to do for 0 to 8 */
     original(c);
     put_u8(ADDR_ARENA, arena);
+    motk_arenas_ambience(c);
+}
 
+int motk_arenas_ambience(psx_cpu *c) {
+    if (!my.on) return 0;
     const uint8_t *f = my.file;
     uint32_t rounds = le16(f + 0x18), others = le16(f + 0x1A), every = le16(f + 0x1C), fires = le16(f + 0x1E);
     my.clock++;
@@ -382,6 +389,7 @@ void motk_arenas_frame(psx_cpu *c, psx_func original, uint32_t pc) {
             break;
         }
     }
+    return 1;
 }
 
 void motk_arenas_quiet(void) {

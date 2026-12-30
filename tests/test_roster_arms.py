@@ -5,6 +5,7 @@ import io
 import struct
 import unittest
 import wave
+from dataclasses import replace
 from types import SimpleNamespace
 
 import extra_packages  # noqa: F401  (or skip)
@@ -19,6 +20,7 @@ from jk_roster.manifest import ROSTER_SPECS, select_roster
 from jk_roster.movelist import as_page, as_text, spelled
 from jk_roster.sabers import KYLE_GRIP, KYLE_LENGTH, SABERS, load_saber
 from jk_roster.sounds import OWN, Sounds
+from jk_roster.types import VoiceTake
 from jk_roster.styles import Built, Style
 from jk_roster.tk_disc import ParsedBmdNode, _merge_bbox
 from jk_roster.weapons import CHARGE, FLASH, THERMAL, WEAPONS
@@ -120,6 +122,20 @@ class TestPictures(unittest.TestCase):
 class TestSounds(unittest.TestCase):
     def setUp(self) -> None:
         self.sounds = Sounds(Archives(wavs={f"{n}.wav": recording(0.1 * (i + 1)) for i, n in enumerate("abcd")}), "jkdf2")
+
+    def test_short_voice_takes_and_missing_or_short_alternates(self) -> None:
+        spec = replace(ROSTER_SPECS[0], voice_clips={0: ["a.wav"], 1: ["b.wav"], 2: ["absent.wav"]},
+                       voice_takes={0: (VoiceTake("d.wav", 20, 195), VoiceTake("d.wav", 210, 370)),
+                                    1: (VoiceTake("unknown.wav", 5, 70), VoiceTake("a.wav", 10, 370))})
+        self.sounds.voices(spec)
+        self.assertEqual([(row[0], row[4]) for row in self.sounds.table], [(0, 2), (0, 1), (1, 1)])
+        first, second, fallback = [np.frombuffer(row[2], "<i2") for row in self.sounds.table]
+        self.assertGreater(len(first), len(second))
+        self.assertLess(len(first), 11025 * 0.18)
+        self.assertEqual(len(fallback), 2205)
+        for cue in (first, second):
+            self.assertEqual((cue[0], cue[-1]), (0, 0))
+            self.assertGreater(np.abs(cue).max(), 25000)
 
     def test_numbers(self) -> None:
         self.assertEqual([self.sounds.number(n) for n in ("a", "none", "b|c", "none/d", "a", "")], [0, -1, 1, 2, 0, -1])

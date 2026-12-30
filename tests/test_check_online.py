@@ -12,6 +12,15 @@ import gui  # noqa: E402
 
 
 class OnlineLauncherTest(unittest.TestCase):
+    def test_source_gui_builds_and_checks_selected_engine(self):
+        cfg = dict(gui.default_config(), roster_dir="private-pack")
+        for use_port in (False, True):
+            cfg["use_port"] = use_port
+            for action in ("build_play", "play", "verify_runs", "verify_disc"):
+                command = gui.build_action_command(action, cfg, Path("disc.cue"), Path("game.exe"))
+                self.assertEqual("--port" in command, use_port and action != "verify_disc")
+                self.assertEqual("--roster" in command, action == "play")
+
     def test_failed_relay_fails_the_command(self):
         result = {
             "frames": 1780, "delay": 4, "lag": "25:5", "elapsed_s": 0.1,

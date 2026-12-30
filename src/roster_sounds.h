@@ -6,6 +6,9 @@
 
 enum { ARENA_SOUNDS = 2 };              /* beside the two fighters' */
 
+/* Optional diagnostics to stderr. Off for ordinary play. */
+void motk_sounds_trace(int enabled);
+
 /* Read a side's sounds.bin before the game loads the match; path NULL for a fighter of the game's own. */
 void motk_sounds_load(int side, const char *path);
 

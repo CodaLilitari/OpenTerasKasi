@@ -1,6 +1,7 @@
 /* What the Linux launcher (psyq-recomp/tools/linux/launcher.c) shows for this game. The same texts and colours as
  * Launcher.cs. banner.png and icon.png are drawn by Launcher.cs and MakeIcon.cs, without disc data: see Artwork.cs. */
 #define GAME_NAME "OpenTerasKasi"
+#define GAME_C_PREVIEW "C port preview (offline)"
 #define GAME_SERIAL "SLUS-00562"
 #define GAME_NEED "Drop your original US CUE sheet below, or browse for it. Keep all 17 tracks together with the CUE."
 #define GAME_DROP "Drop your CUE sheet here, or paste its path"

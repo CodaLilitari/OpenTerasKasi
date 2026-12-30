@@ -39,7 +39,7 @@ import build_headless as headless  # noqa: E402
 import build_play as play_tool  # noqa: E402
 import lobby_server as lobby_mod  # noqa: E402
 
-CONFIG_FILE = ROOT / "build" / "gui-config.json"
+CONFIG_FILE = headless.WORK / "build" / "gui-config.json"
 DEFAULT_WORK = (ROOT.parent / "psx-work" / "motk").resolve()
 ALL_DEVICES = "sio0,cdrom,gpu,mdec,spu,dma,irq,timers"
 GAME_ID = "SLUS-00562"
@@ -80,6 +80,7 @@ def default_config() -> dict:
         "work_dir": str(DEFAULT_WORK),
         "sdl_dir": os.environ.get("SDL3_DIR", ""),
         "roster_dir": "",
+        "use_port": False,
         "disable_devices": True,
         "extract_all": False,
         "instant_cd": False,
@@ -355,7 +356,8 @@ def inspect_status(cfg: dict) -> dict:
 
     cc = headless.find_cc()
     sdl_ok, sdl_detail = detect_sdl3(cfg.get("sdl_dir", ""))
-    play_bin = ROOT / "build" / ("motk-play.exe" if platform.system() == "Windows" else "motk-play")
+    _, directory = headless.build_paths(bool(cfg.get("use_port")))
+    play_bin = directory / ("motk-play.exe" if platform.system() == "Windows" else "motk-play")
 
     return {
         "game": "OpenTerasKasi",
@@ -439,12 +441,17 @@ def build_action_command(action: str, cfg: dict, disc: Path, exe: Path) -> list[
     if action == "verify_runs":
         cmd = [sys.executable, "-B", str(ROOT / "tools" / "check_runs.py"),
                "--exe", str(exe), "--disc", str(disc)]
+        if cfg.get("use_port"):
+            cmd.append("--port")
         if not cfg.get("disable_devices", True):
             cmd += ["--disable-device", ""]
         return cmd
     if action in ("build_play", "play"):
+        online_flags = build_online_flags(cfg) if action == "play" else []
         cmd = [sys.executable, "-B", str(ROOT / "tools" / "build_play.py"),
                "--exe", str(exe), "--disc", str(disc), "--scale", str(cfg.get("scale", 3))]
+        if cfg.get("use_port") and not online_flags:
+            cmd.append("--port")
         if cfg.get("sdl_dir", "").strip():
             cmd += ["--sdl", cfg["sdl_dir"].strip()]
         if cfg.get("disable_devices", True):
@@ -454,7 +461,6 @@ def build_action_command(action: str, cfg: dict, disc: Path, exe: Path) -> list[
         if cfg.get("mute"):
             cmd.append("--mute")
         if action == "play":
-            online_flags = build_online_flags(cfg)
             if cfg.get("roster_dir", "").strip() and not online_flags:
                 cmd += ["--roster", cfg["roster_dir"].strip()]
             cmd += local_pad_flags(cfg) + online_flags
@@ -729,7 +735,8 @@ WEB_HTML = """<!doctype html>
       <button onclick="openBrowser('roster_dir','dir')">Browse…</button>
     </div>
     <div class="checks">
-      <label><input id="disable_devices" type="checkbox" checked> Disable all 8 hardware device models (native port)</label>
+      <label><input id="disable_devices" type="checkbox" checked> Disable all 8 hardware device models</label>
+      <label><input id="use_port" type="checkbox"> C port preview (offline, with translated fallbacks)</label>
       <label><input id="extract_all" type="checkbox"> Also extract FILE.WFF &amp; MOVIE.STR</label>
       <label><input id="instant_cd" type="checkbox"> Instant CD loads</label>
       <label><input id="mute" type="checkbox"> Mute audio</label>
@@ -801,6 +808,7 @@ function getCfg() {
     work_dir: document.getElementById('work_dir').value,
     sdl_dir: document.getElementById('sdl_dir').value,
     roster_dir: document.getElementById('roster_dir').value,
+    use_port: document.getElementById('use_port').checked,
     disable_devices: document.getElementById('disable_devices').checked,
     extract_all: document.getElementById('extract_all').checked,
     instant_cd: document.getElementById('instant_cd').checked,
@@ -833,7 +841,7 @@ async function init() {
   for (const k of ['disc_path','work_dir','sdl_dir','roster_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) {
     if (cfg[k] !== undefined) document.getElementById(k).value = cfg[k];
   }
-  for (const k of ['disable_devices','extract_all','instant_cd','mute']) document.getElementById(k).checked = !!cfg[k];
+  for (const k of ['use_port','disable_devices','extract_all','instant_cd','mute']) document.getElementById(k).checked = !!cfg[k];
   await refreshStatus();
   await refreshLobbies();
   setInterval(pollLogs, 400);
@@ -929,7 +937,7 @@ function pickFile(p) {
   document.getElementById(browseTarget).value = p;
   closeBrowser(); refreshStatus();
 }
-for (const id of ['disc_path','work_dir','sdl_dir','roster_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) document.getElementById(id).addEventListener('change', refreshStatus);
+for (const id of ['use_port','disc_path','work_dir','sdl_dir','roster_dir','online_mode','net_port','net_host','relay_server','room_code','room_name','input_delay']) document.getElementById(id).addEventListener('change', refreshStatus);
 init();
 </script>
 </body>
@@ -1068,6 +1076,7 @@ def run_tk_gui() -> int:
     work_var = tk.StringVar(value=cfg["work_dir"])
     sdl_var = tk.StringVar(value=cfg["sdl_dir"])
     roster_var = tk.StringVar(value=cfg["roster_dir"])
+    use_port_var = tk.BooleanVar(value=bool(cfg["use_port"]))
     dis_var = tk.BooleanVar(value=bool(cfg["disable_devices"]))
     all_var = tk.BooleanVar(value=bool(cfg["extract_all"]))
     icd_var = tk.BooleanVar(value=bool(cfg["instant_cd"]))
@@ -1094,6 +1103,7 @@ def run_tk_gui() -> int:
             "work_dir": work_var.get(),
             "sdl_dir": sdl_var.get(),
             "roster_dir": roster_var.get(),
+            "use_port": use_port_var.get(),
             "disable_devices": dis_var.get(),
             "extract_all": all_var.get(),
             "instant_cd": icd_var.get(),
@@ -1146,7 +1156,9 @@ def run_tk_gui() -> int:
 
     opts = ttk.Frame(form)
     opts.grid(row=4, column=0, columnspan=3, sticky=tk.W, pady=(6, 0))
-    ttk.Checkbutton(opts, text="Disable all 8 hardware devices (native port)", variable=dis_var).pack(side=tk.LEFT, padx=(0, 14))
+    ttk.Checkbutton(form, text="C port preview (offline, with translated fallbacks)", variable=use_port_var).grid(
+        row=5, column=0, columnspan=3, sticky=tk.W)
+    ttk.Checkbutton(opts, text="Disable all 8 hardware device models", variable=dis_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Also extract FILE.WFF & MOVIE.STR", variable=all_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Instant CD loads", variable=icd_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Mute", variable=mute_var).pack(side=tk.LEFT)

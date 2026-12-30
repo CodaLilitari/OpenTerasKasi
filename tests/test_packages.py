@@ -43,6 +43,12 @@ class WindowsPackage(unittest.TestCase):
         packaged = {name for names in self.sources.values() for name in names}
         self.assertEqual(packaged, {p.relative_to(ROOT / "src").as_posix() for p in (ROOT / "src").rglob("*.c")})
 
+    def test_c_preview_includes_its_source_and_declarations(self):
+        names = {name for name in self.extras if name.startswith("port/")}
+        self.assertIn("port/roster_api.h", names)
+        self.assertEqual(names, {p.relative_to(ROOT).as_posix() for p in (ROOT / "port").glob("*.[ch]")})
+        self.assertFalse(names & {"port/port_glue.c", "port/port_names.h"})
+
     def test_the_presets_have_their_input_scripts(self):
         cases = {c["name"]: c for c in json.loads((ROOT / "data/runs-us.json").read_text(encoding="utf-8"))["cases"]}
         presets = json.loads((ROOT / "launcher/agent.json").read_text(encoding="utf-8"))

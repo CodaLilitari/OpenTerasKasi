@@ -9,6 +9,7 @@
  */
 #include "hud.h"
 #include "roster.h"
+#include "../port/roster_api.h"
 
 #include <ctype.h>
 #include <stdint.h>
@@ -24,6 +25,15 @@
 #include "roster_sounds.h"
 
 /* ---- Guest addresses verified in US SLUS_005.62 ($gp = 0x800AAE04) ----------------------------- */
+/* The Windows C ABI makes these enum values signed. Keep address
+ * comparisons unsigned on either ABI. */
+static const uint32_t ADDR_TRAIL_BASE      = 0x800AC410u;  /* trail[0]=P1, trail[1]=+156=P2 */
+static const uint32_t SCRATCH_P1_NAME      = 0x800D1000u;  /* 64 B */
+static const uint32_t SCRATCH_P2_NAME      = 0x800D1040u;  /* 64 B */
+static const uint32_t PLR_BASE_P1          = 0x8011C800u;
+static const uint32_t PLR_BASE_P2          = 0x80173000u;
+static const uint32_t ARENA_BASE           = 0x800DA000u;  /* an arena's file, its sounds first */
+
 enum {
     ADDR_GP              = 0x800AAE04u,
     ADDR_DRAWN_BUFFER    = 0x800AAE2Cu,  /* 0 or 1 */
@@ -56,7 +66,6 @@ enum {
     ADDR_ARENA           = 0x800AC299u,
     ADDR_HUMAN_SIDE      = 0x800AC29Du,  /* u8: 1=P1, 2=P2 in 1P modes */
     ADDR_BANNER_STATE    = 0x800AC2A8u,  /* u32: & 0x7F -> 7=P1 WINS, 8=P2 WINS */
-    ADDR_TRAIL_BASE      = 0x800AC410u,  /* trail[0]=P1, trail[1]=+156=P2 */
     TRAIL_STRIDE         = 156u,
 
     ADDR_HOLO_STATE_BASE = 0x800BFCF4u,  /* stride 6524: +0=frame, +4=delay, +8=timer */
@@ -66,16 +75,11 @@ enum {
     ADDR_SLOT_AVAIL_CNT  = 0x800C3378u,  /* s32[2] */
 
     /* Verified untouched guest scratch RAM between BSS end (<=0x800C66C8) and Heap 2 (0x800D1800). */
-    SCRATCH_P1_NAME      = 0x800D1000u,  /* 64 B */
-    SCRATCH_P2_NAME      = 0x800D1040u,  /* 64 B */
     SCRATCH_PAGE_BANNER  = 0x800D1080u,  /* 128 B */
     SCRATCH_WSF_TBL_P1   = 0x800D1200u,  /* 512 B (<= 32 x 16 B) */
     SCRATCH_WSF_TBL_P2   = 0x800D1400u,  /* 512 B (<= 32 x 16 B) */
 
     /* Fixed P1/P2 .plr buffers and internal sub-slot budgets. */
-    PLR_BASE_P1          = 0x8011C800u,
-    PLR_BASE_P2          = 0x80173000u,
-    ARENA_BASE           = 0x800DA000u,  /* an arena's file, its sounds first */
     PLR_WSF_MAX          = 0x00019C00u,  /* 105,472 B at +0x00000 */
     PLR_BMD_OFFSET       = 0x0001A000u,
     PLR_BMD_MAX          = 0x00016800u,  /*  92,160 B at +0x1A000 */
@@ -694,7 +698,8 @@ static int load_roster_pack(roster_state *r, const char *dir) {
             file_exists_and_size(pbuf, &sz) && sz > 0u && sz <= PLR_BMD_MAX) {
             f->has_model2 = 1u;
         }
-        if (join_path(pbuf, sizeof pbuf, fdir, "voice.bin") &&
+        /* The manifest controls opt-in even if a prior import left the bank here. */
+        if ((f->flags & 0x02u) && join_path(pbuf, sizeof pbuf, fdir, "voice.bin") &&
             file_exists_and_size(pbuf, &sz) && sz >= 20u && sz <= PLR_WSF_MAX + 1024u) {
             f->has_voice = 1u;
         }
@@ -981,7 +986,11 @@ int motk_roster_active(void) {
 
 void motk_roster_init(psx_cpu *c) {
     (void)c;
+    const char *trace = psx_game_option("roster_audio_trace");
+    motk_sounds_trace(trace && strcmp(trace, "1") == 0);
     const char *dir = psx_game_option("roster");
+    const char *solo = psx_game_option("roster_audio_solo");
+    psx_sound_solo(dir && *dir && solo && strcmp(solo, "1") == 0);
     (void)psx_game_option("roster_fight");              /* known, or the player would refuse it */
     if (!dir || !dir[0]) return;
 
@@ -1012,15 +1021,16 @@ void motk_roster_init(psx_cpu *c) {
 
 /* Called at the start of motk_print (0x8004fd14) in src/picture.c. */
 void motk_roster_before_print(psx_cpu *c) {
-    if (!roster || roster->in_internal_print) return;
-    if (!roster->in_char_text && !roster->in_vs_screen && !roster->in_fight_banner) return;
-
     uint32_t sp = c->r[29];
     uint32_t fmt = guest_u32(sp + 28u);
-    if (!is_retail_fighter_name_ptr(fmt)) return;
+    uint32_t name = motk_roster_print_name((int32_t)guest_u32(sp + 16u), (int32_t)guest_u32(sp + 20u), fmt);
+    if (name != fmt) put_u32(sp + 28u, name);
+}
 
-    int32_t x = (int32_t)guest_u32(sp + 16u);
-    int32_t y = (int32_t)guest_u32(sp + 20u);
+uint32_t motk_roster_print_name(int32_t x, int32_t y, uint32_t fmt) {
+    if (!roster || roster->in_internal_print) return fmt;
+    if (!roster->in_char_text && !roster->in_vs_screen && !roster->in_fight_banner) return fmt;
+    if (!is_retail_fighter_name_ptr(fmt)) return fmt;
 
     if (roster->in_char_text && y == 150) {
         uint32_t p = (x < 256) ? 0u : 1u;
@@ -1028,22 +1038,23 @@ void motk_roster_before_print(psx_cpu *c) {
         if (cid >= 0 && (uint32_t)cid < roster->count) {
             uint32_t dst = (p == 0u) ? SCRATCH_P1_NAME : SCRATCH_P2_NAME;
             put_cstr(dst, roster->fighters[cid].name, 64u);
-            put_u32(sp + 28u, dst);
+            return dst;
         }
     } else if (roster->in_vs_screen) {
         if (y == 44 && roster->active_custom[0] >= 0) {
-            put_u32(sp + 28u, SCRATCH_P1_NAME);
+            return SCRATCH_P1_NAME;
         } else if (y == 124 && roster->active_custom[1] >= 0) {
-            put_u32(sp + 28u, SCRATCH_P2_NAME);
+            return SCRATCH_P2_NAME;
         }
     } else if (roster->in_fight_banner && y == 120) {
         uint32_t state = guest_u32(ADDR_BANNER_STATE) & 0x7Fu;
         if (state == 7u && roster->active_custom[0] >= 0) {
-            put_u32(sp + 28u, SCRATCH_P1_NAME);
+            return SCRATCH_P1_NAME;
         } else if (state == 8u && roster->active_custom[1] >= 0) {
-            put_u32(sp + 28u, SCRATCH_P2_NAME);
+            return SCRATCH_P2_NAME;
         }
     }
+    return fmt;
 }
 
 uint32_t motk_roster_blade(unsigned side) {
@@ -1510,33 +1521,25 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
 
 /* 0x80051fd4: SPU WSF upload — EXACT post-CdReadSync barrier for virtual .plr patching!
  * bank == 2 -> P1 at 0x8011C800; bank == 3 -> P2 at 0x80173000. */
-void motk_roster_upload_wsf(psx_cpu *c, psx_func original, uint32_t pc) {
-    (void)pc;
-    if (roster && c->r[4] == 1u && c->r[5] == ARENA_BASE) motk_arenas_loaded((int8_t)guest_u8(ADDR_GAME_MODE) == 7);
-    if (!roster || !roster->in_match_load) { original(c); return; }
-
-    uint32_t bank = c->r[4];
-    uint32_t addr = c->r[5];
-    uint32_t code = c->r[6];
+uint32_t motk_roster_bank(uint32_t bank, uint32_t addr, uint32_t code) {
+    if (roster && bank == 1u && addr == ARENA_BASE) motk_arenas_loaded((int8_t)guest_u8(ADDR_GAME_MODE) == 7);
+    if (!roster || !roster->in_match_load) return 0;
 
     int side = -1;
-    uint32_t expected_base = 0u, scratch_tbl = 0u, spu_tbl_slot = 0u;
+    uint32_t expected_base = 0u, scratch_tbl = 0u;
     if (bank == 2u && addr == PLR_BASE_P1) {
         side = 0;
         expected_base = PLR_BASE_P1;
         scratch_tbl = SCRATCH_WSF_TBL_P1;
-        spu_tbl_slot = ADDR_SPU_BANKS + 2u * 8u + 4u; /* 0x8008D4B0 */
     } else if (bank == 3u && addr == PLR_BASE_P2) {
         side = 1;
         expected_base = PLR_BASE_P2;
         scratch_tbl = SCRATCH_WSF_TBL_P2;
-        spu_tbl_slot = ADDR_SPU_BANKS + 3u * 8u + 4u; /* 0x8008D4B8 */
     }
 
     if (side < 0 || roster->active_custom[side] < 0) {
         roster->ambient_side = -1;
-        original(c);
-        return;
+        return 0;
     }
 
     const custom_fighter *f = &roster->fighters[roster->active_custom[side]];
@@ -1573,17 +1576,25 @@ void motk_roster_upload_wsf(psx_cpu *c, psx_func original, uint32_t pc) {
     int voice_applied = 0;
     apply_custom_voice_bank((uint32_t)side, expected_base, code, f, scratch_tbl, &voice_applied);
 
-    /* Let retail f_80051fd4 transfer the 0x19C00 ADPCM bytes to SPU RAM. */
-    original(c);
+    return voice_applied ? scratch_tbl : 0u;
+}
 
-    /* Point active SPU bank's SFX descriptor table to our scratch RAM table if custom voices applied. */
-    if (voice_applied) put_u32(spu_tbl_slot, scratch_tbl);
+void motk_roster_upload_wsf(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    uint32_t bank = c->r[4];
+    uint32_t directory = motk_roster_bank(bank, c->r[5], c->r[6]);
+    original(c);
+    if (directory) put_u32(ADDR_SPU_BANKS + 8u * bank + 4u, directory);
 }
 
 /* 0x80022370: Set fighter ambient RGB (gp+140..142). */
 void motk_roster_set_ambient(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
     original(c);
+    motk_roster_ambient();
+}
+
+void motk_roster_ambient(void) {
     if (!roster || !roster->in_match_load || roster->ambient_side < 0) return;
 
     int side = roster->ambient_side;
@@ -1602,11 +1613,8 @@ void motk_roster_set_ambient(psx_cpu *c, psx_func original, uint32_t pc) {
  * Recolors the 16-entry 4bpp swing ribbon CLUT from the template's retail saber palette
  * (effects2.tim[10..13] / effects.tim[10]) into a dedicated per-side free combat VRAM CLUT slot
  * at (224,511) / (240,511) and patches both double-buffered POLY_FT4 packets (s0+18, s0+58). */
-void motk_roster_saber_trail(psx_cpu *c, psx_func original, uint32_t pc) {
-    (void)pc;
-    if (!roster) { original(c); return; }
-
-    uint32_t obj = c->r[4];
+void motk_saber_colour(uint32_t obj) {
+    if (!roster) return;
     if (obj >= 0x80010000u && obj < 0x801FF000u) {
         uint32_t s0 = guest_u32(obj + 4u);    /* double-buffered POLY_FT4 quad container */
         uint32_t s1 = guest_u32(obj + 180u);  /* pointer into owning fighter overlay data */
@@ -1641,6 +1649,11 @@ void motk_roster_saber_trail(psx_cpu *c, psx_func original, uint32_t pc) {
             }
         }
     }
+}
+
+void motk_roster_saber_trail(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    motk_saber_colour(c->r[4]);
     original(c);
 }
 
@@ -1771,43 +1784,38 @@ void motk_roster_fight_banner(psx_cpu *c, psx_func original, uint32_t pc) {
 }
 
 /* 0x80052258: Play SFX (a0=bank, a1=sfx_id, a2=pan, a3=atten). Suppress wrong retail announcer names. */
-void motk_roster_play_sfx(psx_cpu *c, psx_func original, uint32_t pc) {
-    (void)pc;
-    if (roster && c->r[4] == 0u && c->r[5] >= 52u && c->r[5] <= 63u) {
+static int32_t idle_channel(void) {
+    for (int32_t i = 0; i < 12; ++i)
+        if (!guest_u32(0x800BAAE8u + 36u * (uint32_t)i)) return i;
+    return 11;
+}
+
+int32_t motk_roster_sound(uint32_t bank, uint32_t index, int32_t pan, int32_t reduction) {
+    if (!roster) return MOTK_PLAY_ORIGINAL;
+    if (!bank && index >= 52 && index <= 63) {
         if (roster->in_vs_screen) {
-            /* VS screen announces P1 (step 0), then "VERSUS" (48), then P2 (step 1). */
-            int side = (roster->vs_announce_step == 0) ? 0 : 1;
-            roster->vs_announce_step++;
-            if (roster->active_custom[side] >= 0) {
-                /* Return a valid idle channel index (0..11) so f_80052760(ch) reads 0 safely! */
-                uint32_t idle_ch = 11u;
-                for (uint32_t ch = 0; ch < 12u; ch++) {
-                    if (guest_u32(0x800BAAE8u + ch * 36u) == 0u) { idle_ch = ch; break; }
-                }
-                c->r[2] = idle_ch;
-                return;
-            }
+            /* P1, VERSUS (48), P2. Skip just the template's name. */
+            unsigned side = roster->vs_announce_step++ ? 1u : 0u;
+            if (roster->active_custom[side] >= 0) return idle_channel();
         } else if (roster->in_fight_banner) {
             uint32_t state = guest_u32(ADDR_BANNER_STATE) & 0x7Fu;
-            if ((state == 7u && roster->active_custom[0] >= 0) ||
-                (state == 8u && roster->active_custom[1] >= 0)) {
-                /* Skip wrong retail name and play "WINS!" (sfx 49) cleanly instead. */
-                c->r[5] = 49u;
-                original(c);
-                c->r[2] = 0xFFFFFFFFu; /* f_80059fac checks bltz and will not replay "WINS!" */
-                return;
-            }
+            if ((state == 7 || state == 8) && roster->active_custom[state - 7] >= 0)
+                return MOTK_PLAY_WINS;
         }
     }
-    /* A roster fighter's own recording in place of one of his template's; the caller gets a channel that is idle,
-     * because some ask it whether the sound still plays. */
-    if (roster && (c->r[4] == 2u || c->r[4] == 3u) &&
-        motk_sounds_instead(c->r[4] - 2u, c->r[5], (int32_t)c->r[6], (int32_t)c->r[7])) {
-        uint32_t idle = 11u;
-        for (uint32_t ch = 0; ch < 12u; ch++)
-            if (guest_u32(0x800BAAE8u + ch * 36u) == 0u) { idle = ch; break; }
-        c->r[2] = idle;
+    if ((bank == 2 || bank == 3) && motk_sounds_instead(bank - 2, index, pan, reduction))
+        return idle_channel();
+    return MOTK_PLAY_ORIGINAL;
+}
+
+void motk_roster_play_sfx(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    int32_t route = motk_roster_sound(c->r[4], c->r[5], (int32_t)c->r[6], (int32_t)c->r[7]);
+    if (route >= 0) {
+        c->r[2] = (uint32_t)route;
         return;
     }
+    if (route == MOTK_PLAY_WINS) c->r[5] = 49;
     original(c);
+    if (route == MOTK_PLAY_WINS) c->r[2] = UINT32_MAX;  /* do not say WINS twice */
 }

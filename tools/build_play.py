@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sdl", help="the SDL3 folder (default: $SDL3_DIR, else pkg-config)")
     parser.add_argument("--cc", help="the C compiler (default: $CC, else gcc or clang, whichever compiles C11)")
     parser.add_argument("--opt", default="-O1", help="optimisation for the generated C (default -O1)")
-    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    parser.add_argument("--jobs", type=int, default=headless.build_jobs())
     parser.add_argument("--run", action="store_true", help="run it after building")
     parser.add_argument("--input", help="with --run: script the pad by frame")
     parser.add_argument("--input2", help="with --run: script Port 2 pad by frame (offline 2P)")
@@ -94,9 +94,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--roster", help="with --run: optional enhanced fighter roster pack directory")
     parser.add_argument("--texture-pack", help="with --run: optional HD RGBA PNG texture-pack directory")
     parser.add_argument("--option", action="append", default=[], help="with --run: pass --option NAME=VALUE to the game")
+    parser.add_argument("--port", action="store_true",
+                        help="use the C functions in port/ with translated fallbacks, in a separate build")
     parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
     args = parser.parse_args(argv)
+    if args.force and args.port:
+        parser.error("--port requires the verified US executable")
     online = any(value is not None for value in (args.host, args.join, args.relay))
+    if online and args.port:
+        parser.error("The C port preview uses different timing. Use the regular player online.")
     if online and args.input2:
         parser.error("--input2 is for offline play; each peer uses --input for its own pad")
     if args.gamepad_port == 2 and (online or args.input2):
@@ -109,18 +115,11 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"{exe}: sha256 {digest} is not the US boot executable "
                          f"({disc['boot']['sha256']}); use --force to build anyway")
     kit = headless.toolkit()
-    generated = ROOT / "generated" / "slus_00562"
-    config = ROOT / "config" / "slus_00562.json"
-    build = ROOT / "build"
+    generated, build = headless.build_paths(args.port)
     objects_dir = build / "obj-play"
     objects_dir.mkdir(parents=True, exist_ok=True)
 
-    recompile = [sys.executable, "-B", str(kit / "recomp" / "psxrecomp.py"), str(exe), "--out", str(generated),
-                 "--config", str(config)]
-    for name, path, base in headless.overlays(kit, args.disc, build / "overlays"):
-        recompile += ["--overlay", f"{name}={path}@{base:#x}"]
-    sys.stdout.flush()
-    subprocess.run(recompile, check=True)
+    headless.generate(kit, exe, args.disc, args.port, generated, build)
 
     cc = args.cc or headless.find_cc()
     if not cc:
@@ -137,6 +136,9 @@ def main(argv: list[str] | None = None) -> int:
     jobs += [(source, objects_dir / f"src_{source.stem}.o", flags + ["-O2", "-Wall"])
              for source in sorted((ROOT / "src").glob("*.c"))]
     headers = [*(kit / "runtime").glob("*.h"), *generated.glob("*.h"), *(ROOT / "src").glob("*.h")]
+    if args.port:
+        jobs += headless.port_jobs(generated, objects_dir, flags)
+        headers += list((ROOT / "port").glob("*.h"))
     newest_header = max(h.stat().st_mtime for h in headers)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         messages = [m for m in pool.map(lambda j: headless.compile_one(cc, j[2], j[0], j[1], newest_header), jobs) if m]
@@ -155,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     subprocess.run(link, check=True)
     if sdl_dll and sdl_dll.exists():
         shutil.copy2(sdl_dll, binary.parent / sdl_dll.name)
-    print(f"built {binary.relative_to(ROOT)} from {len(jobs)} sources with {cc}", flush=True)
+    print(f"built {binary} from {len(jobs)} sources with {cc}", flush=True)
     if not args.run:
         return 0
 

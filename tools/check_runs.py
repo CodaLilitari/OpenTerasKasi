@@ -59,12 +59,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--exe", help="the boot executable extracted from your disc (SLUS_005.62)")
     parser.add_argument("--disc", help="your disc's .cue sheet (or Track 01 .bin)")
     parser.add_argument("--installed", action="store_true", help="check the player that the launcher built instead")
+    parser.add_argument("--port", action="store_true", help="build the C port and compare it with the same pinned runs")
     parser.add_argument("--case", help="run only this case")
     parser.add_argument("--disable-device", help="comma-separated device models to switch off (overrides manifest)")
     parser.add_argument("--update", action="store_true", help="record the produced values as the references")
     args = parser.parse_args(argv)
-    if args.installed and (args.exe or args.disc or args.disable_device or args.update):
+    if args.installed and (args.exe or args.disc or args.disable_device or args.update or args.port):
         parser.error("--installed goes with --case only")
+    if args.port and args.update:
+        parser.error("--port cannot replace the reference hashes")
     if not args.installed and not (args.exe and args.disc):
         parser.error("give --exe and --disc, or --installed")
 
@@ -78,15 +81,16 @@ def main(argv: list[str] | None = None) -> int:
 
     disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
     if args.installed:
-        return psxruns.check_cases(MANIFEST, manifest, installed_runs(cases, disc), ROOT / "build" / "check-installed",
+        return psxruns.check_cases(MANIFEST, manifest, installed_runs(cases, disc), build_headless.WORK / "build" / "check-installed",
                                    update=False, cdda=True)
 
+    _, directory = build_headless.build_paths(args.port)
     build = subprocess.run([sys.executable, "-B", str(ROOT / "tools" / "build_headless.py"),
-                            "--exe", args.exe, "--disc", args.disc])
+                            "--exe", args.exe, "--disc", args.disc, *(["--port"] if args.port else [])])
     if build.returncode != 0:
         return build.returncode
 
-    binary = ROOT / "build" / ("motk-headless.exe" if platform.system() == "Windows" else "motk-headless")
+    binary = directory / ("motk-headless.exe" if platform.system() == "Windows" else "motk-headless")
     stack = "0x" + ((disc.get("system_cnf") or {}).get("STACK")
                     or f"{int(disc['boot']['s_addr'], 16) - 0xF0:08x}")
 
@@ -99,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         if disabled:
             command += ["--disable-device", ",".join(disabled) if isinstance(disabled, list) else disabled]
         runs.append((case, command))
-    return psxruns.check_cases(MANIFEST, manifest, runs, ROOT / "build" / "check-runs",
+    return psxruns.check_cases(MANIFEST, manifest, runs, directory / "check-runs",
                                update=args.update, cdda=True)
 
 

@@ -91,7 +91,7 @@ namespace DiscLauncher {
 
     sealed class Options {
         public bool Check, Smoke, Verify, Prepare, Setup, Play, RelayHost, Help;
-        public bool Widescreen, Plain3d, SmoothTextures, Fullscreen, Addon, BuildAddon;
+        public bool Widescreen, Plain3d, SmoothTextures, Fullscreen, Addon, BuildAddon, Port;
         public string[] Sources = new string[Game.Sources.Length];      // the folders of other games
         public string Disc, Mode, Layout, Host, Join, Relay, Room, Delay, ResScale, Display, Preview, State = "setup";
         public float Scale = 1;
@@ -108,6 +108,9 @@ namespace DiscLauncher {
                     case "--check-updates": o.Check = true; continue;
                     case "--verify-reference": o.Verify = true; continue;
                     case "--smoke-test": o.Smoke = true; continue;
+#if TERAS
+                    case "--port": o.Port = true; continue;
+#endif
                     case "--play": o.Play = true; continue;
                     case "--help": o.Help = true; continue;
                     case "--relay-host": o.RelayHost = true; continue;
@@ -173,6 +176,7 @@ namespace DiscLauncher {
             if (Relay == null && (RelayHost || Room != null)) throw new ArgumentException("Room settings require a relay.");
             string address = Host ?? Join ?? Relay;
             if (address != null) {
+                if (Port) throw new ArgumentException("The experimental C player is for offline play.");
                 if (Addon) throw new ArgumentException(Game.AddonOffline);
                 if (Mode != null && Mode != "solo") throw new ArgumentException("Use one local player for online play.");
                 if (!Regex.IsMatch(address,@"\A[a-zA-Z0-9][a-zA-Z0-9._-]*(?::[0-9]+)?\z"))
@@ -213,6 +217,7 @@ namespace DiscLauncher {
             string args = "";
             if (o.Mode != null) args += " --mode " + o.Mode;
             if (o.Layout != null) args += " --kb-layout " + o.Layout;
+            if (o.Port) args += " --port";
             if (o.Widescreen) args += " --widescreen";
             if (o.ResScale != null) args += " --res-scale " + o.ResScale;
             if (o.Display != null) args += " --display " + o.Display;
@@ -296,6 +301,9 @@ namespace DiscLauncher {
                     Console.WriteLine("  --check-updates              Check for a release without installing");
                     Console.WriteLine("  --verify-reference           Check against the reference movie");
                     Console.WriteLine("  --smoke-test                 Verify the local player");
+#if TERAS
+                    Console.WriteLine("  --port                       Use the offline C port preview with translated fallbacks");
+#endif
                     Console.WriteLine("  --play                       Start directly using the selected options");
                     Console.WriteLine("  --input-delay FRAMES         Set host delay from 1 to 30 frames");
                     Console.WriteLine("  --host PORT | --join HOST[:PORT] | --relay HOST[:PORT] --room CODE [--relay-host]");
@@ -689,6 +697,10 @@ namespace DiscLauncher {
         readonly Panel main=new Panel(), help=new Panel(), network=new Panel(), history=new Panel(), look=new Panel(), addon=new Panel();
         readonly TextBox[] folders=new TextBox[Game.Sources.Length];
         readonly MenuButton[] finders=new MenuButton[Game.Sources.Length];
+#if TERAS
+        readonly UpdateCheckBox usePort=new UpdateCheckBox();
+        bool withPort;
+#endif
         readonly UpdateCheckBox useAddon=new UpdateCheckBox();
         readonly ProgressBar addonProgress=new ProgressBar();
         Label addonText;
@@ -824,6 +836,9 @@ namespace DiscLauncher {
                             if (line.StartsWith("picture=")) LoadPicture(line.Substring(8).Split(' '),o);
                             if (line.StartsWith("display=") && o.Display==null && Array.IndexOf(Game.Displays,line.Substring(8))>=0)
                                 o.Display=line.Substring(8);
+#if TERAS
+                            if (line=="c-port=on") o.Port=true;
+#endif
                             if (Game.Sources.Length>0 && line==Game.Addon+"=off") withAddon=false;
                         }
                     }
@@ -831,6 +846,9 @@ namespace DiscLauncher {
             }
             mode=Math.Max(0,Array.IndexOf(Game.Modes,o.Mode));
             wasd=o.Layout=="wasd";
+#if TERAS
+            withPort=o.Port;
+#endif
             wide=o.Widescreen;
             if (o.ResScale!=null) detail=Array.IndexOf(Game.Scales,o.ResScale);
             // Who plays at the console's sharpness and has not chosen yet keeps the console's display.
@@ -924,6 +942,9 @@ namespace DiscLauncher {
             o.Widescreen=wide; o.ResScale=Game.Scales[detail];
             o.Plain3d=!steady.Checked; o.SmoothTextures=smooth.Checked; o.Fullscreen=full.Checked;
             if (Game.Displays.Length>0) o.Display=Game.Displays[display];
+#if TERAS
+            o.Port=withPort && online==null && !choosing;
+#endif
             o.Addon=withAddon && built && online==null;
             return o;
         }
@@ -937,6 +958,9 @@ namespace DiscLauncher {
                                                    (steady.Checked ? " steady" : " plain")+(smooth.Checked ? " linear" : " nearest")+
                                                    (full.Checked ? " full" : " window"),
                                                    Game.Displays.Length>0 ? "display="+Game.Displays[display] : "",
+#if TERAS
+                                                   withPort ? "c-port=on" : "c-port=off",
+#endif
                                                    Game.Sources.Length>0 ? Game.Addon+(withAddon ? "=on" : "=off") : ""});
                 return true;
             } catch (IOException) {} catch (UnauthorizedAccessException) {}
@@ -1210,7 +1234,16 @@ namespace DiscLauncher {
             var select=ButtonAt(main,"&Browse…",500,78,141,46,delegate { Choose(); });
             select.Name="find";
             select.BringToFront();
+#if TERAS
+            var badge=Caption(main,"●    Installed   /   " + Game.Serial + "   /   US",42,90,305,30,16,Game.Accent,true);
+            usePort.Text="C port preview (offline)"; usePort.Font=FontAt(15,false);
+            usePort.ForeColor=Game.Text; usePort.Cursor=Cursors.Hand;
+            Place(main,usePort,365,88,275,32);
+            tips.SetToolTip(usePort,"Uses hand-written C with translated fallbacks. First use builds a separate player.");
+            usePort.Click+=delegate { withPort=usePort.Checked; SaveSettings(); Info(); };
+#else
             var badge=Caption(main,"●    Local installation     /     " + Game.Serial + "     /     US retail",42,90,590,30,16,Game.Accent,true);
+#endif
             badge.Name="local";
             Caption(main,"PLAYERS",40,147,220,22,13,Game.Accent,true);
             Row(modes,main,176,new[]{"Solo","Two players","Keyboard + pad","Online…"},delegate(int index) {
@@ -1258,6 +1291,9 @@ namespace DiscLauncher {
             pathField.Visible=setup;
             main.Controls["find"].Visible=setup && installed;
             main.Controls["local"].Visible=!setup;
+#if TERAS
+            usePort.Visible=!setup;
+#endif
             if (setup) {
                 int w=installed ? 450 : 601;
                 pathField.Width=S(w); disc.Parent.Width=S(w-2); disc.Width=S(w-26);
@@ -1286,6 +1322,13 @@ namespace DiscLauncher {
             Info();
         }
         void Info() {
+#if TERAS
+            usePort.Enabled=online==null && !busy;
+            usePort.Checked=online==null && withPort;
+            if (!choosing) intro.Text=usePort.Checked
+                ? "First use builds a separate player with translated fallbacks. Your saves stay shared."
+                : "Your disc is installed on this PC. Choose your players, then press Play.";
+#endif
             status.ForeColor=Game.Text;
             tips.SetToolTip(status,"");
             if (built && withAddon && !choosing && (online!=null || mode==0)) {
@@ -1396,6 +1439,9 @@ namespace DiscLauncher {
             disc.ReadOnly=busy;
             check.Enabled=!busy && !checking;
             automatic.Enabled=!busy;
+#if TERAS
+            usePort.Enabled=online==null && !busy;
+#endif
             if (busy) {
                 status.ForeColor=Game.Accent;
                 status.Text="Checking local files…";

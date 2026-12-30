@@ -13,7 +13,7 @@
   "status": "released",
   "targets": ["Windows", "Linux"],
   "toolchain": "psyq-recomp",
-  "approach": "Static recompilation, with Sony's PSY-Q libraries replaced by native code",
+  "approach": "Static recompilation with native PSY-Q replacements and an optional incremental C port",
   "maintainers": [{ "name": "Andrei Kiralv", "link": "https://github.com/CodaLilitari" }],
   "notes": "Arcade, Practice and two-player Versus run, with the disc's own music, and two players can fight online. The launcher builds it from your own disc image, music tracks included."
 }

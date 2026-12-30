@@ -12,7 +12,8 @@ OpenTerasKasi is developed by Andrei Kiralv with AI collaborators, credited by n
   Coda (Codex, OpenAI) contributed setup and run validation, GUI cancellation,
   relay reliability, shared toolkit integration, keyboard and gamepad support
   and regression tests. Coda also developed the Windows launcher and artwork,
-  offline setup, update and MCP integration. The packaging and setup code
+  offline setup, update and MCP integration, and contributed the incremental
+  C port, roster audio changes and comparison tools. The packaging and setup code
   adapts work from OpenMKSF by Andrei Kiralv and collaborators. Its notices
   are included with the bundled toolkit.
 

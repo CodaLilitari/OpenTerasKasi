@@ -66,6 +66,40 @@ def read_wav_mono_f32(data: bytes) -> tuple[np.ndarray, int]:
     return pcm.astype(np.float32), int(framerate)
 
 
+def voice_recordings(assets: SithAssets, spec: FighterSpec, slot: int) -> list[tuple[np.ndarray, int]]:
+    """Both the PCM bank and the small ADPCM overlay use the same actor.
+
+    A take can be cut only when its entire time range exists. Treat missing
+    or shorter recordings like a missing member and try the fallbacks.
+    """
+    found: list[tuple[np.ndarray, int]] = []
+    for take in spec.voice_takes.get(slot, ()):
+        data = assets.read_wav(take.member, prefer=spec.snd_game)
+        if data is None:
+            continue
+        pcm, rate = read_wav_mono_f32(data)
+        start, stop = take.start_ms * rate // 1000, take.end_ms * rate // 1000
+        if not 0 <= start < stop <= len(pcm):
+            continue
+        cue = pcm[start:stop].copy()
+        # These boundaries can be inside a sustained breath. Taper both
+        # ends so neither the attack nor the release clicks.
+        attack = min(len(cue) // 2, rate // 100)
+        release = min(len(cue) // 2, rate * 70 // 1000)
+        if attack and release:
+            cue[:attack] *= np.linspace(0, 1, attack, dtype=np.float32)
+            cue[-release:] *= np.linspace(1, 0, release, dtype=np.float32)
+        if np.any(np.abs(cue) > 0.004):
+            found.append((cue, rate))
+    if found:
+        return found
+    for name in spec.voice_clips[slot]:
+        data = assets.read_wav(name, prefer=spec.snd_game)
+        if data is not None:
+            return [read_wav_mono_f32(data)]
+    return []
+
+
 def resample_pcm(samples: np.ndarray, src_rate: int, dst_rate: int = TARGET_SAMPLE_RATE) -> np.ndarray:
     """Resample mono float32 audio from `src_rate` to `dst_rate` with light anti-aliasing."""
     if len(samples) == 0 or src_rate == dst_rate:
@@ -308,14 +342,10 @@ def build_owsf_voice_bin(
 
     raw_slots: list[tuple[int, np.ndarray]] = []
     for slot_id in sorted(spec.voice_clips.keys()):
-        wav_bytes: bytes | None = None
-        for cand in spec.voice_clips[slot_id]:
-            wav_bytes = assets.read_wav(cand, prefer=spec.snd_game)
-            if wav_bytes is not None:
-                break
-        if wav_bytes is None:
+        takes = voice_recordings(assets, spec, slot_id)
+        if not takes:
             continue
-        pcm_f32, sr = read_wav_mono_f32(wav_bytes)
+        pcm_f32, sr = takes[0]
         pcm_11k = resample_pcm(pcm_f32, sr, TARGET_SAMPLE_RATE)
         raw_slots.append((slot_id, pcm_11k))
 

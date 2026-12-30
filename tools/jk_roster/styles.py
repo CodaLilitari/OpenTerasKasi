@@ -398,8 +398,7 @@ class Style:
             self.m.armed_only()
         arms = write_arms(self.shots, self.pictures, self.sounds.number)
         if voices:
-            for slot, names in self.spec.voice_clips.items():
-                self.sounds.instead(slot, names)
+            self.sounds.voices(self.spec)
         chains = self.m.chains(bool(self.weapon or self.spec.saber) or self.spec.template == "al")
         if chains:
             self.tell(" or ".join(f"~{keys}" for keys in chains), "the long chain; two that stand together come quickly")

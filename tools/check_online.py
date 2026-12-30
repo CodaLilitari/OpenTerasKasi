@@ -45,14 +45,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lag", default="25:5", help="PSX_NET_LAG one-way MS[:JITTER] (default 25:5)")
     parser.add_argument("--disable-device", default="sio0,cdrom,gpu,mdec,spu,dma,irq,timers")
     parser.add_argument("--save-frame", help="save verified online 2P Versus PPM frame here")
+    parser.add_argument("--port", action="store_true", help="use the --port build for both players")
     args = parser.parse_args(argv)
 
     disc_meta = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
     stack = (disc_meta.get("system_cnf") or {}).get("STACK") or "801ffff0"
     suffix = ".exe" if platform.system() == "Windows" else ""
-    binary = ROOT / "build" / f"motk-headless{suffix}"
+    _, directory = build_headless.build_paths(args.port)
+    binary = directory / f"motk-headless{suffix}"
     if not binary.exists():
-        raise SystemExit(f"missing {binary.relative_to(ROOT)}: run tools/build_headless.py first")
+        raise SystemExit(f"missing {binary}: run tools/build_headless.py first")
 
     p1 = ROOT / "runs" / "online-p1.txt"
     p2 = ROOT / "runs" / "online-p2.txt"

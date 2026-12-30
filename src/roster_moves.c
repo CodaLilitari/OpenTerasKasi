@@ -236,20 +236,27 @@ static void enter(psx_cpu *c, uint32_t address, uint32_t pc) {
     if (s->file) install(c, s, player);
 }
 
+uint32_t motk_moves_entry(uint32_t owner, uint32_t entry) {
+    uint32_t side = guest_u32(owner + 4u);
+    if (side >= 2u || !sides[side].file) return entry;
+    sides[side].entry = entry;
+    return NATIVE_ENTRY + 4u * side;
+}
+
 void motk_moves_fighter(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    uint32_t side = guest_u32(c->r[4] + 4u);
-    if (side < 2u && sides[side].file) {
-        sides[side].entry = c->r[5];
-        c->r[5] = NATIVE_ENTRY + 4u * side;
-    }
+    c->r[5] = motk_moves_entry(c->r[4], c->r[5]);
     original(c);
 }
 
 void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    uint32_t player = c->r[4];
-    side_moves *s = &sides[guest_u16(player + 0x78u) & 1u];
+    motk_moves_prepare_computer(c->r[4]);
+    original(c);
+}
+
+void motk_moves_prepare_computer(uint32_t player) {
+    side_moves *s = &sides[guest_u16(player + PLAYER_SIDE) & 1u];
     if (s->file && guest_u32(player + PLAYER_COMMANDS) == s->command_list) {
         uint32_t steps = s->combo_list + s->combos * 12u;
         for (uint32_t i = 0; i < s->combos; i++) {
@@ -266,7 +273,6 @@ void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc) {
             put_u16(player + PLAYER_KEEP_FAR, (uint16_t)s->near_far[1]);
         }
     }
-    original(c);
 }
 
 /* Do the keys end in a command of the fighter's? Those go before a string: "VX>D" after a cut is the Force. */
@@ -299,11 +305,16 @@ static int commanded(psx_cpu *c, const side_moves *s, uint32_t player) {
  * button's own blow in the last frames of the running one. */
 void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
+    uint32_t pad = c->r[4], player = c->r[5];
+    original(c);
+    motk_moves_after_pressed(c, pad, player);
+}
+
+void motk_moves_after_pressed(psx_cpu *c, uint32_t pad, uint32_t player) {
     enum { RUNNING = 0, BEGUN = 4, NEXT = 8, LATER = 12 };
-    uint32_t pad = c->r[4], player = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
+    uint32_t side = guest_u16(player + PLAYER_SIDE) & 1u;
     const side_moves *s = &sides[side];
     uint32_t m = MOVES_SHOTS + side * MOVES_SHOTS_SIDE + STRING_STATE;
-    original(c);
     if (!s->file || !s->length[PART_STRINGS] || guest_u32(player + PLAYER_MOVE_TABLE) != s->move_table) return;
     uint32_t record = guest_u32(player + PLAYER_MOVE), entry = record ? guest_u32(record) : 0u;
     uint32_t move = entry >= s->move_table ? (entry - s->move_table) / MOVE_BYTES : s->moves;
@@ -342,7 +353,7 @@ void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc) {
 }
 
 /* Every frame of either fighter: has a move begun that has a sound to begin with? */
-static void begins(uint32_t side, uint32_t player) {
+void motk_moves_begin_strike(unsigned side, uint32_t player) {
     const side_moves *s = &sides[side];
     uint32_t last = MOVES_SHOTS + side * MOVES_SHOTS_SIDE + STRING_STATE + 16u;
     if (!s->file || !s->length[PART_STRINGS] || guest_u32(player + PLAYER_MOVE_TABLE) != s->move_table) return;
@@ -386,28 +397,30 @@ static uint32_t strikes_along(psx_cpu *c, unsigned side, uint32_t player, uint32
 void motk_moves_strikes(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
     uint32_t player = c->r[4], other = c->r[5], side = guest_u16(player + PLAYER_SIDE) & 1u;
-    begins(side, player);
+    motk_moves_begin_strike(side, player);
     original(c);
-    if (!sides[side].file || !(guest_u32(player + PLAYER_FLAGS) & FLAG_ARMED)) return;
+    c->r[2] = motk_moves_finish_strike(c, side, player, other, c->r[2]);
+}
+
+uint32_t motk_moves_finish_strike(psx_cpu *c, unsigned side, uint32_t player, uint32_t other, uint32_t hits) {
+    if (!sides[side].file || !(guest_u32(player + PLAYER_FLAGS) & FLAG_ARMED)) return hits;
     uint32_t second = joint_node(side, BLADE_TIP), marks = 0u, others = second ? guest_u32(second + NODE_MARKS) : 0u;
     if (others & 4u) motk_shots_ribbon(c, side, BLADE_ROOT, BLADE_TIP, motk_roster_blade(side));
     for (uint32_t joint = WEAPON_ROOT; joint <= WEAPON_LAST; joint++) {
         uint32_t node = joint_node(side, joint);
         if (node) marks |= guest_u32(node + NODE_MARKS);
     }
-    if (c->r[2] || guest_u32(ADDR_CLOCK) < guest_u32(other + PLAYER_SAFE_UNTIL)) return;
-    if (marks & 2u) c->r[2] = strikes_along(c, side, player, other, WEAPON_ROOT, WEAPON_MIDDLE, WEAPON_TIP);
-    if (c->r[2] || !(others & 2u)) return;
-    for (uint32_t joint = BLADE_TIP; joint > BLADE_ROOT && !c->r[2]; joint--)
-        c->r[2] = call_guest(c, FN_STRIKE, player, joint, other, 0, NULL, 0);
-    if (!c->r[2]) c->r[2] = strikes_along(c, side, player, other, BLADE_ROOT, BLADE_ROOT + 1u, BLADE_TIP);
+    if (hits || guest_u32(ADDR_CLOCK) < guest_u32(other + PLAYER_SAFE_UNTIL)) return hits;
+    if (marks & 2u) hits = strikes_along(c, side, player, other, WEAPON_ROOT, WEAPON_MIDDLE, WEAPON_TIP);
+    if (hits || !(others & 2u)) return hits;
+    for (uint32_t joint = BLADE_TIP; joint > BLADE_ROOT && !hits; joint--)
+        hits = call_guest(c, FN_STRIKE, player, joint, other, 0, NULL, 0);
+    if (!hits) hits = strikes_along(c, side, player, other, BLADE_ROOT, BLADE_ROOT + 1u, BLADE_TIP);
+    return hits;
 }
 
 /* A blow lands once: the game takes the marks off the joints that it knows. */
-void motk_moves_struck(psx_cpu *c, psx_func original, uint32_t pc) {
-    (void)pc;
-    uint32_t side = guest_u16(c->r[4] + PLAYER_SIDE) & 1u;
-    original(c);
+void motk_moves_end_strike(unsigned side) {
     if (!second_blade(side)) return;
     for (uint32_t joint = BLADE_ROOT; joint <= BLADE_TIP; joint++) {
         uint32_t node = guest_u32(ADDR_JOINTS + side * 128u + joint * 4u);
@@ -417,13 +430,24 @@ void motk_moves_struck(psx_cpu *c, psx_func original, uint32_t pc) {
 
 /* a0 side, a1 joint. The gun on a fighter's back is joint 0x2000; the parts it has besides go by joint 0x1F
  * (tools/jk_roster/bmd.py), so what happens to the one happens to the other. */
+void motk_moves_struck(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    uint32_t side = guest_u16(c->r[4] + PLAYER_SIDE) & 1u;
+    original(c);
+    motk_moves_end_strike(side);
+}
+
+uint32_t motk_moves_partner(unsigned side, uint32_t joint) {
+    return joint == 0x2000u && side < 2u && guest_u32(ADDR_JOINTS + side * 128u + 0x1fu * 4u) ? 0x1fu : 0;
+}
+
 void motk_moves_part(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    uint32_t side = c->r[4], joint = c->r[5];
-    if (joint == 0x2000u && side < 2u && guest_u32(ADDR_JOINTS + side * 128u + 0x1Fu * 4u)) {
+    uint32_t partner = motk_moves_partner(c->r[4], c->r[5]);
+    if (partner) {
         uint32_t saved[32];
         memcpy(saved, c->r, sizeof saved);
-        c->r[5] = 0x1Fu;
+        c->r[5] = partner;
         original(c);
         memcpy(c->r, saved, sizeof saved);
     }

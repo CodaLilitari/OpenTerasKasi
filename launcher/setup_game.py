@@ -35,6 +35,7 @@ MODULES = ("numpy", "PIL")                                        # draws the pa
 ASKS = (("&Fighters", "Nothing is built yet"),)                   # and presses this in the Windows launcher
 MOVIE = "fmv-220"
 BUILD = 34_000_000                                                # bytes that setup needs beside its copy of the disc
+PREVIEW = "c-port"
 ROSTER = "roster"                                                 # the fighters from Jedi Knight, a folder beside the game
 
 
@@ -81,13 +82,15 @@ def invoke(command, work, env, stage, *, timeout=240, expected=0):
     return result.stdout
 
 
-def compile_target(target, disc, manifest):
+def compile_target(target, disc, manifest, *, preview=None):
     with tempfile.TemporaryDirectory(prefix="compile-", dir=disc.parent) as temp:
         build = Path(temp)
         cc = psxhost.Compiler(APP, build)
         boot = disc.parent / executable(manifest, target)
         command = [sys.executable, "-I", "-B", "-X", "utf8", KIT / "recomp/psxrecomp.py",
                    boot, "--out", build, "--config", APP / "config" / f"{target}.json"]
+        if preview is not None:
+            command += ["--port", APP / "port"]
         say(f"Translating {boot.name} and checking its overlays...")
         for name, path, base in collect_overlays(target, disc, build):
             command += ["--overlay", f"{name}={path}@{base:#x}"]
@@ -96,17 +99,27 @@ def compile_target(target, disc, manifest):
         if not (build / "recomp_000.c").is_file() or not (build / "recomp_table.c").is_file():
             raise RuntimeError(f"No translated functions for {boot.name}.")
 
+        if preview is not None:
+            units += [build / "port_glue.c", *sorted((APP / "port").glob("*.c"))]
+            if not (build / "port_glue.c").is_file() or len({unit.stem for unit in units}) != len(units):
+                raise RuntimeError("Incomplete or conflicting source files for the C port.")
+
         def compile_one(source):
-            invoke(cc.compile(source.name), build, cc.env, f"Compiling {target}/{source.name}")
+            step = cc.compile(str(source) if source.parent != build else source.name)
+            if preview is not None:
+                step += ["-I", APP / "port"]
+            invoke(step, build, cc.env, f"Compiling {target}/{source.name}")
 
         say(f"Compiling {target} (0 of {len(units)})...")
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(os.cpu_count() or 1, psxhost.JOBS)) as pool:
+        workers = max(1, min(int(os.environ.get("OTK_JOBS") or os.cpu_count() or 1), psxhost.JOBS))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             jobs = [pool.submit(compile_one, source) for source in units]
             for i, job in enumerate(concurrent.futures.as_completed(jobs), 1):
                 job.result()
                 say(f"Compiling {target} ({i} of {len(units)})...")
         say(f"Linking {target}...")
-        invoke(cc.link(target, disc.parent / player(target), [source.name for source in units]),
+        destination = preview if preview is not None else disc.parent
+        invoke(cc.link(target, destination / player(target), [source.name for source in units]),
                build, cc.env, f"Linking {target}")
 
 
@@ -160,6 +173,8 @@ def roster_options(directory):
 
 def play(directory, manifest, args):
     cmd = player_command(directory, manifest, TARGETS[0]) + picture.player_options(args) + controls(args)
+    if args.port:
+        cmd[0] = directory.parent / PREVIEW / player(TARGETS[0])
     if args.roster:
         cmd += roster_options(directory)
     say("PLAYING")
@@ -168,7 +183,7 @@ def play(directory, manifest, args):
         raise RuntimeError(f"Player stopped with exit {result.returncode}.")
 
 
-def check_player(directory, manifest, reference=False):
+def check_player(directory, manifest, reference=False, *, preview=None):
     """A short startup check, or the separate pinned movie case requested by the user."""
     import psxruns
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
@@ -184,6 +199,8 @@ def check_player(directory, manifest, reference=False):
             case = cases[MOVIE]
             frames = case["frames"]
         cmd = player_command(directory, manifest, TARGETS[0])
+        if preview is not None:
+            cmd[0] = preview / player(TARGETS[0])
         report, frame = folder / "report.txt", folder / "frame.ppm"
         invoke([*cmd, *opts, "--frames", str(frames), "--report", report, "--frame", frame],
                directory, env, "Local player check", expected=6)
@@ -296,6 +313,40 @@ def install(source, folder, manifest, version):
     say("Setup complete.")
 
 
+def preview_receipt(directory, version):
+    return {"project": PROJECT, "version": version,
+            "files": {name: digest(directory / name) for name in (player(TARGETS[0]), psxhost.SDL)}}
+
+
+def ensure_preview(directory, manifest, version):
+    """Build on first use. Share the verified disc, leave the normal player and saves alone."""
+    folder = directory.parent
+    current, old = folder / PREVIEW, folder / "previous-c-port"
+    if not current.exists() and (old / "ready.json").is_file():
+        move(old, current)
+    if old.exists() or (current.exists() and not (current / "ready.json").is_file()):
+        raise RuntimeError(f"Check the existing C port folders in {folder} before retrying.")
+    if current.exists():
+        try:
+            saved = json.loads((current / "ready.json").read_text(encoding="utf-8"))
+            if saved == preview_receipt(current, version):
+                say("The C port is ready.")
+                return
+        except (OSError, ValueError):
+            pass
+    say("Building the experimental C player. The regular player stays available.")
+    check_space(folder, 2 * BUILD, "The C player needs")
+    with tempfile.TemporaryDirectory(prefix="preview-", dir=folder) as work:
+        new = Path(work) / PREVIEW
+        new.mkdir()
+        compile_target(TARGETS[0], directory / DISC, manifest, preview=new)
+        shutil.copyfile(ENGINE / psxhost.SDL, new / psxhost.SDL)
+        check_player(directory, manifest, preview=new)
+        (new / "ready.json").write_text(json.dumps(preview_receipt(new, version)), encoding="utf-8")
+        promote(new, current, old)
+    say("The C port is ready.")
+
+
 def install_roster(args, folder):
     """Make fighters and arenas from the player's own Jedi Knight games, for the game that is installed."""
     games = {key: roster_setup.game_folder(path, key) for key in roster_setup.GAMES if (path := getattr(args, key))}
@@ -319,6 +370,7 @@ def parse_args(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument("--disc", type=Path, help="verify and build from your original US disc")
     parser.add_argument("--setup-only", action="store_true")
+    parser.add_argument("--port", action="store_true", help="use the offline C port with translated fallbacks")
     parser.add_argument("--smoke-test", action="store_true", help="check local startup and exit")
     parser.add_argument("--verify-reference", action="store_true", help="check the pinned movie and exit")
     parser.add_argument("--mode", choices=("solo", "two", "mixed"), default="solo")
@@ -347,6 +399,8 @@ def parse_args(argv):
         parser.error("Room codes must be between 1 and 999999.")
     if args.input_delay is not None and not (args.host or args.relay_host):
         parser.error("--input-delay requires --host or --relay-host.")
+    if args.port and (args.host or args.join or args.relay):
+        parser.error("The experimental C player is for offline play.")
     if args.roster and (args.host or args.join or args.relay):
         parser.error("Online matches are played without the fighters from Jedi Knight.")
     if (args.jkdf2 or args.mots) and not args.build_roster:
@@ -376,7 +430,11 @@ def main(argv=None):
     rebuilt = args.disc is not None or not cached(current, manifest, version)
     if rebuilt:
         install(args.disc or current / DISC, folder, manifest, version)
-    if args.smoke_test and not rebuilt:
+    if args.port:
+        ensure_preview(current, manifest, version)
+    if args.smoke_test and args.port:
+        check_player(current, manifest, preview=folder / PREVIEW)
+    elif args.smoke_test and not rebuilt:
         check_player(current, manifest)
     if args.verify_reference:
         check_player(current, manifest, reference=True)

@@ -152,7 +152,13 @@ Characters that *Masters of Teräs Käsi* has itself are left out: Luke, Vader, 
 
 ### Sounds
 
-Voices, swings, hits, shots and powers are Jedi Knight's recordings in full quality. The port plays them beside the console's sound, in the loudness that is set in the game's options.
+The game mixes voices, swings, hits, shots and powers from your installed games with the normal match audio. The effects slider sets their level. Each sound rotates through its own takes, so a swing can no longer make the next grunt skip a recording. When a shot and the hit reaction both request a pain sound in the same frame, the fighter cries out once. The opponent can still react independently.
+
+**Source build, roster version 2.** Rebuild older packs to get Jerec’s campaign breaths and growls in place of Kyle’s borrowed grunts. The importer uses short sections from `i00je04z.wav` and `i00je03z.wav` when available, with a short fade at each cut. An installation missing the campaign takes can still use the earlier alternatives. Rebuilding with `--no-voices` keeps the template fighter’s voice, even if a previous import left a `voice.bin` in the folder.
+
+The main bank holds 16-bit PCM at the recording’s sample rate. It trims silence and adjusts peaks. A smaller compressed overlay fits the template’s audio budget and covers a missing main bank. Some fighters share recordings where their source game has no unique performance.
+
+To check your own pack, run `python -B tools/check_roster_audio.py --roster PATH`. To listen to the imports without the music and standard sound effects, see [the replay and listening test](port.md#listen-to-an-import). The diagnostic option `--option roster_audio_solo=1` affects only what you hear. Leave it out for normal play.
 
 ## The arenas
 

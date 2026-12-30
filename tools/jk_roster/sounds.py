@@ -10,7 +10,8 @@ import struct
 
 import numpy as np
 
-from .audio import read_wav_mono_f32
+from .audio import read_wav_mono_f32, voice_recordings
+from .types import FighterSpec
 from .sith import SithAssets
 
 MAGIC, VERSION, OWN = b"OSND", 1, 128
@@ -18,8 +19,7 @@ FULL = 128                          # the volume of most of the game's own sound
 LOUDEST = 0.89                      # where the peaks are brought to, as Vespera's voice clips had it
 
 
-def _samples(data: bytes, whole: bool = False) -> tuple[bytes, int]:
-    pcm, rate = read_wav_mono_f32(data)
+def _samples(pcm: np.ndarray, rate: int, whole: bool = False) -> tuple[bytes, int]:
     loud = np.nonzero(np.abs(pcm) > 0.004)[0]
     if len(loud) and not whole:                         # silence at the ends only costs time
         pcm = pcm[max(0, int(loud[0]) - rate // 200):int(loud[-1]) + rate // 50]
@@ -43,8 +43,18 @@ class Sounds:
 
     def _put(self, slot: int, found: list[bytes], volume: int, whole: bool = False) -> None:
         for i, data in enumerate(found):
-            samples, rate = _samples(data, whole)
+            samples, rate = _samples(*read_wav_mono_f32(data), whole)
             self.table.append((slot, rate, samples, volume, len(found) - i))
+
+    def voices(self, spec: FighterSpec) -> None:
+        for slot in spec.voice_clips:
+            takes = voice_recordings(self.assets, spec, slot)
+            if not takes:
+                continue
+            self.table = [entry for entry in self.table if entry[0] != slot]
+            for i, (pcm, rate) in enumerate(takes):
+                samples, rate = _samples(pcm, rate)
+                self.table.append((slot, rate, samples, FULL, len(takes) - i))
 
     def number(self, name: str, volume: int = FULL, whole: bool = False) -> int:
         """The number of a weapon's sound, -1 if the archives do not have it.

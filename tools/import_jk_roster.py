@@ -240,6 +240,9 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
             if not args.no_voices:
                 voice_bytes = build_owsf_voice_bin(assets, spec, rig.wsf_voice_budget)
             has_voice = len(voice_bytes) > 0
+            # Only the sample payload is copied to the fighter's bank.
+            # The OWSF header and slot records stay on the host.
+            voice_payload = int.from_bytes(voice_bytes[16:20], "little") if has_voice else 0
 
             style = build_style(spec, assets, fighters, weapon, built.model_bmd, rig, not args.no_voices)
             if style is not None:
@@ -282,6 +285,7 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
                     "max_node_verts": m_stats["max_node_verts"],
                     "body_cluts": len(built.used_body_cluts),
                     "voice_bytes": len(voice_bytes),
+                    "voice_payload_bytes": voice_payload,
                     "voice_budget": rig.wsf_voice_budget,
                     "texpack_pngs": png_count,
                 }
@@ -290,7 +294,7 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
                 f"  [{idx:2d}/{len(specs)}] {spec.id:<16} ({spec.group:<5} -> {spec.template}) "
                 f"bmd={m_stats['bytes']:5d}B ({m_stats['num_nodes']:2d}n/{m_stats['num_polys']:3d}p, maxv={m_stats['max_node_verts']:2d}) "
                 f"shd={s_stats['bytes']:4d}B cluts={len(built.used_body_cluts):2d} "
-                f"voice={len(voice_bytes):5d}/{rig.wsf_voice_budget}B pngs={png_count}"
+                f"voice={voice_payload:5d}/{rig.wsf_voice_budget}B pngs={png_count}"
             )
 
         arena_entries: list[dict] = []

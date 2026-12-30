@@ -11,7 +11,7 @@ from pathlib import Path
 
 from made_up_fighter import CHAIN, ROOT, STAB, SWING, fighter
 from test_roster_arms import Archives, recording, texture
-from test_roster_runtime import SOURCES, STUBS_C, build_headless
+from test_roster_runtime import CRT_FLAGS, MATH_LIB, SOURCES, STUBS_C, build_headless, sanitizers
 
 from jk_roster.arms import BURNS, NO_FLASH, Pictures, Shot, write_arms
 from jk_roster.moves import MoveSet
@@ -34,7 +34,8 @@ HARNESS = r"""
 
 uint8_t psx_ram[PSX_RAM_MAX_SIZE];
 uint64_t psx_frames = 100;
-extern int sounds_played;
+extern int sounds_played, last_left, last_right;
+extern uint32_t last_sound_frames;
 
 enum { ENTRY = 0x80150000u, TABLE = 0x80120000u, ROWS = 0x8011F000u, BUTTONS = 0x8011F100u, COMMANDS = 0x8011E000u,
        PLAYER = 0x800802A0u, PLAYER_BYTES = 0x2A0u, RECORDS = 0x8011D000u, ACTORS = 0x8011D100u, FRAME = 0x8011D300u,
@@ -191,6 +192,29 @@ int main(int argc, char **argv) {
     motk_moves_init();
     for (uint32_t i = 0; i < 9u; i++) put_u32(0x80019CA4u + 4u * i, 16u * i);   /* the steps of the volume */
     put_u8(0x800BEF62u, 8u);
+    if (argc == 3 && (!strcmp(argv[1], "sounds") || !strcmp(argv[1], "trace"))) {
+        if (!strcmp(argv[1], "trace")) motk_sounds_trace(1);
+        motk_sounds_load(0, argv[2]);
+        motk_sounds_load(1, argv[2]);
+        put_u8(0x800BEF5Bu, 1);
+        for (int i = 0; i < 3; i++) {
+            if (!motk_sounds_instead(0, 4, 24, 16)) break;
+            printf("voice %u %d %d\n", last_sound_frames, last_left, last_right);
+            /* The strike and hit reaction can ask for either pain slot on one frame. */
+            if (!motk_sounds_instead(0, 4, 24, 16) || !motk_sounds_instead(0, 3, 24, 16)) return 1;
+            psx_frames++;
+            motk_sounds_play(0, 0);
+            printf("weapon %u\n", last_sound_frames);
+        }
+        put_u8(0x800BEF5Bu, 0);
+        if (motk_sounds_instead(1, 4, 24, 16))
+            printf("opponent %u %d %d\n", last_sound_frames, last_left, last_right);
+        psx_frames++;
+        put_u8(0x800BEF62u, 0);
+        int muted = motk_sounds_instead(1, 4, 0, 0);
+        printf("muted %d played %d\n", muted, sounds_played);
+        return 0;
+    }
     if (argc == 5 && !strcmp(argv[1], "load")) {        /* files that may be damaged: take them or leave them */
         for (int side = 0; side < 2; side++) {
             motk_moves_load(side, argv[2]);
@@ -374,18 +398,15 @@ class TestRosterFight(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls._tmp.cleanup)
         cls.tmp = Path(cls._tmp.name)
-        for name, text in (("harness.c", HARNESS), ("stubs.c", STUBS_C), ("probe.c", "int main(void){return 0;}\n")):
+        for name, text in (("harness.c", HARNESS), ("stubs.c", STUBS_C)):
             (cls.tmp / name).write_text(text, encoding="utf-8")
-        checks = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
-        if subprocess.run([cc, *checks, str(cls.tmp / "probe.c"), "-o", str(cls.tmp / "probe")], capture_output=True).returncode or \
-                subprocess.run([str(cls.tmp / "probe")], capture_output=True).returncode:
-            checks = []
+        checks = sanitizers(cc, cls.tmp, address=True)
         cls.binary = cls.tmp / "fight"
         built = subprocess.run([
-            cc, "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", *checks,
+            cc, "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", *CRT_FLAGS, *checks,
             f"-DSTAB={STAB}u", f"-DSWING={SWING}u", f"-DPARRY={PARRY}u",
             "-I", str(build_headless.toolkit() / "runtime"), "-I", str(ROOT / "src"), *SOURCES,
-            str(cls.tmp / "harness.c"), str(cls.tmp / "stubs.c"), "-o", str(cls.binary), "-lm"], capture_output=True, text=True)
+            str(cls.tmp / "harness.c"), str(cls.tmp / "stubs.c"), "-o", str(cls.binary), *MATH_LIB], capture_output=True, text=True)
         if built.returncode:
             raise AssertionError(built.stderr)
         cls.folder = cls.tmp / "fighter"
@@ -398,6 +419,51 @@ class TestRosterFight(unittest.TestCase):
     def says(self, *lines: str) -> None:
         for line in lines:
             self.assertIn(line, self.said)
+
+    def play_bank(self, bank: bytes) -> str:
+        path = self.tmp / "variants.bin"
+        path.write_bytes(bank)
+        result = subprocess.run([str(self.binary), "sounds", str(path)], text=True, capture_output=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn("roster-audio play", result.stderr)
+        return result.stdout
+
+    def test_trace_counts_mixer_starts_only(self) -> None:
+        path = self.tmp / "trace.bin"
+        path.write_bytes(self.bank())
+        result = subprocess.run([str(self.binary), "trace", str(path)], text=True, capture_output=True, check=True)
+        events = [dict(item.split("=") for item in row.split()[2:])
+                  for row in result.stderr.splitlines() if row.startswith("roster-audio play ")]
+        self.assertEqual([(e["frame"], e["side"], e["slot"], e["take"]) for e in events], [
+            ("100", "0", "4", "0"), ("101", "0", "128", "0"),
+            ("101", "0", "4", "1"), ("102", "0", "128", "1"),
+            ("102", "0", "4", "0"), ("103", "0", "128", "0"),
+            ("103", "1", "4", "0"),
+        ])
+
+    @staticmethod
+    def bank() -> bytearray:
+        # Two voice and weapon takes plus the other hurt slot, all different lengths.
+        entries = [(4, 2), (4, 1), (128, 2), (128, 1), (3, 1)]
+        at = 16 + 24 * len(entries)
+        data = bytearray(struct.pack("<4sIII", b"OSND", 1, at + 30, len(entries)))
+        for frames, (slot, takes) in enumerate(entries, 1):
+            data.extend(struct.pack("<6I", slot, 22050, frames, 128, at, takes))
+            at += frames * 2
+        return data + bytes(30)
+
+    def test_voices_and_weapons_take_turns_independently(self) -> None:
+        self.assertEqual(self.play_bank(self.bank()).splitlines(), [
+            "voice 1 88 112", "weapon 3", "voice 2 88 112", "weapon 4",
+            "voice 1 88 112", "weapon 3", "opponent 1 112 112", "muted 1 played 7",
+        ])
+
+    def test_bad_bank_cannot_mix_other_slots_or_play_its_own_directory(self) -> None:
+        for field, value in ((20, 3), (20, 0xFFFFFFFF), (16, 64), (24, 5), (96, 4)):
+            with self.subTest(field=field, value=value):
+                bank = self.bank()
+                struct.pack_into("<I", bank, 16 + field, value)
+                self.assertEqual(self.play_bank(bank), "muted 0 played 0\n")
 
     def test_what_is_the_fighters_own_takes_the_templates_place(self) -> None:
         self.says("library=0x80200000 table=0x8020", "moves=171 taken=4")

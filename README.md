@@ -127,6 +127,12 @@ The setup tool keeps separate extraction folders for different ZIP backups under
 
 Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all eight hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), higher resolution and widescreen ([in place](docs/picture.md)), HD texture packs, custom button rebinding, save states, and shorter loads.
 
+## Trying the C port from source
+
+The [C port and comparison guide](docs/port.md) covers the **Experimental C port with recompiled fallbacks** switch in the source GUI and the equivalent `--port` option. You can keep both players built side by side. This work is newer than the v0.5.1 downloads. The original game code still handles parts of each match, including fighter overlays.
+
+An updated [Jedi Knight roster](docs/roster.md#sounds) fixes overlapping hurt voices and skipped takes. Rebuild the roster to hear Jerec’s new campaign voice selections. The [listening test](docs/port.md#listen-to-an-import) records what the game actually plays.
+
 ## What is known today
 
 - **The disc.** 17 tracks: one `MODE2/2352` data track (45,921 sectors) with four files (`/FILE.WFF`, `/MOVIE.STR`, `/SLUS_005.62`, `/SYSTEM.CNF`) plus 16 Red Book CD-DA audio tracks (Tracks 02–17). Hashes in [data/disc-us.json](data/disc-us.json), ISO file list in [data/disc-files-us.tsv](data/disc-files-us.tsv).
@@ -174,7 +180,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, the optional [Jedi Knight roster](docs/roster.md) and its importer, build/check scripts, screenshots, and documentation
-- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration.
+- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration, and contributed the incremental C port, roster audio changes and comparison tools.
 - **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), [the picture](docs/picture.md): widescreen, steady models and textures in perspective, [the new display](docs/picture.md#the-new-display), and the roster's movesets, weapons, sounds, campaign bosses and arenas
 
 The Aurebesh of the new display is from *Aurebesh AF* by [**AurekFonts**](https://aurekfonts.github.io), in the public domain (CC0).

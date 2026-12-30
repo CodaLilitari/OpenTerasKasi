@@ -77,7 +77,28 @@ def write_roster_tsv(pack_dir: Path, rows: list[tuple[str, str, str, str, str, s
     return tsv
 
 
+# Match the product builds when clang uses the Windows CRT.
+CRT_FLAGS = ["-D_CRT_SECURE_NO_WARNINGS"] if sys.platform == "win32" else []
+MATH_LIB = [] if sys.platform == "win32" else ["-lm"]
 SOURCES = [str(ROOT / "src" / name) for name in ("roster.c", "roster_arenas.c", "roster_moves.c", "roster_shots.c", "roster_sounds.c")]
+
+def sanitizers(cc: str, folder: Path, *, address: bool = False) -> list[str]:
+    # An empty main can link even when the runtime for instrumented
+    # operations cannot. The volatile multiply actually needs a check.
+    probe, binary = folder / "probe.c", folder / "probe"
+    probe.write_text("volatile int x = 1; int main(void) { x *= x; return x != 1; }\n")
+    options = [["-fsanitize=undefined", "-fno-sanitize-recover=all"]]
+    if address:
+        options.insert(0, ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"])
+    if sys.platform == "win32":
+        options.append(["-fsanitize=undefined", "-fsanitize-undefined-trap-on-error"])
+    for flags in options:
+        result = subprocess.run([cc, "-std=c11", *flags, str(probe), "-o", str(binary)],
+                                capture_output=True, timeout=60)
+        if not result.returncode and not subprocess.run([str(binary)], capture_output=True, timeout=15).returncode:
+            return flags
+    return []
+
 
 # What src/roster*.c need of the toolkit besides what each harness has of its own.
 STUBS_C = r"""
@@ -103,15 +124,19 @@ void psx_call(psx_cpu *c, uint32_t target, uint32_t pc) {
 }
 int sounds_played, sounds_looped, sounds_stopped;
 uint32_t last_sound_frames;
+int last_left, last_right;
 int psx_sound_play(const int16_t *samples, uint32_t frames, unsigned channels, uint32_t rate, int left, int right, int loop) {
     int32_t sum = 0;
     for (uint32_t i = 0; i < frames * channels; i++) sum += samples[i];     /* all of them have to be there */
-    (void)rate; (void)left; (void)right;
+    (void)rate;
+    last_left = left;
+    last_right = right;
     sounds_looped += loop != 0;
     last_sound_frames = frames;
     return ++sounds_played + (sum == 0x7FFFFFFF);
 }
 void psx_sound_silence(void) {}
+void psx_sound_solo(int enabled) { (void)enabled; }
 void motk_hud_fight(int begins, uint32_t left, uint32_t right) { (void)begins; (void)left; (void)right; }
 void psx_sound_volume(int sound, int left, int right) { (void)sound; (void)left; (void)right; }
 void psx_sound_stop(int sound) { sounds_stopped += sound != 0; }
@@ -509,12 +534,12 @@ class TestRosterRuntime(unittest.TestCase):
 
             # Compile src/roster*.c strictly with -Wall -Wextra -Werror!
             cmd = [
-                cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                cc, "-std=c11", "-Wall", "-Wextra", "-Werror", *CRT_FLAGS,
                 "-I", str(kit_rt), "-I", str(ROOT / "src"),
-                *SOURCES, str(h_src), str(stubs), "-o", str(h_bin), "-lm",
+                *SOURCES, str(h_src), str(stubs), "-o", str(h_bin), *MATH_LIB,
             ]
             res = subprocess.run(cmd, capture_output=True, text=True)
-            self.assertEqual(res.returncode, 0, f"C11 compile failed:\n{res.stderr}")
+            self.assertEqual(res.returncode, 0, f"C11 compile failed:\n{res.stdout}{res.stderr}")
 
             # 1. Roster OFF -> active=0, rejected=0.
             r = subprocess.run([str(h_bin), "init", "--none"], capture_output=True, text=True)
@@ -575,22 +600,13 @@ class TestRosterRuntime(unittest.TestCase):
             v_src = tmp / "voice_harness.c"
             v_bin = tmp / "voice_harness"
             v_src.write_text(HARNESS_VOICE_C, encoding="utf-8")
-            ubsan_flags: list[str] = []
-            probe_src = tmp / "ubsan_probe.c"
-            probe_bin = tmp / "ubsan_probe"
-            probe_src.write_text("int main(void){return 0;}\n", encoding="utf-8")
-            if subprocess.run(
-                [cc, "-std=c11", "-fsanitize=undefined", "-fno-sanitize-recover=all",
-                 str(probe_src), "-o", str(probe_bin)],
-                capture_output=True,
-            ).returncode == 0:
-                ubsan_flags = ["-fsanitize=undefined", "-fno-sanitize-recover=all"]
+            ubsan_flags = sanitizers(cc, tmp)
             res = subprocess.run([
-                cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", *ubsan_flags,
+                cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", *CRT_FLAGS, *ubsan_flags,
                 "-I", str(kit_rt), "-I", str(ROOT / "src"),
-                *SOURCES, str(v_src), str(stubs), "-o", str(v_bin), "-lm",
+                *SOURCES, str(v_src), str(stubs), "-o", str(v_bin), *MATH_LIB,
             ], capture_output=True, text=True)
-            self.assertEqual(res.returncode, 0, f"voice harness compile failed:\n{res.stderr}")
+            self.assertEqual(res.returncode, 0, f"voice harness compile failed:\n{res.stdout}{res.stderr}")
 
             p_one = tmp / "pack_one"
             make_valid_fighter_dir(p_one, "kyle_katarn", with_optionals=True)
@@ -617,6 +633,14 @@ class TestRosterRuntime(unittest.TestCase):
             self.assertIn("page0_q=0", r.stdout)
             self.assertIn("p0_cancel_sync=2 p0_back_sync=2", r.stdout)
             self.assertIn("rematch_0406=1 mismatch_rej=1 rematch_0403=1", r.stdout)
+
+            # Rebuilding into the same pack with --no-voices clears bit 1.
+            # The old file may still be there. It must not replace Luke's samples.
+            write_roster_tsv(p_one, [("kyle_katarn", "KYLE KATARN", "JKDF2", "ls", "141420", "FFE028", "0x5")])
+            r = subprocess.run([str(v_bin), str(p_one)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("spu_tbl=0 s0=0:0:0", r.stdout)
+            self.assertIn("name=KYLE KATARN", r.stdout)
 
 
 if __name__ == "__main__":

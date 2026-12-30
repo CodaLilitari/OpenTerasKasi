@@ -9,6 +9,7 @@ import build_play  # noqa: E402
 TITLE = "OpenTerasKasi"
 # What launcher/setup_game.py reads. The last ones make the fighters from Jedi Knight, with the two packages in WHEELS.
 EXTRAS = ["data/overlays-us.tsv", "runs/arcade-fight.txt", "tools/picture.py", "tools/roster_setup.py", "tools/import_jk_roster.py",
+          *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "port").glob("*.[ch]")),
           *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tools/jk_roster").glob("*.py"))]
 WHEELS = ("numpy", "pillow")
 

@@ -7,7 +7,7 @@ BMD / texture-pack emitter (`bmd.py`, `tk_disc.py`, `texpack.py`).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # OpenTerasKasi .plr binary slot limits
 WSF_MAX_SIZE = 0x19C00          # 105,472 bytes (+0x00000)
@@ -117,6 +117,14 @@ class LoadedJkModel:
 
 
 @dataclass(frozen=True)
+class VoiceTake:
+    """A nonverbal cue in a longer recording, in milliseconds."""
+    member: str
+    start_ms: int
+    end_ms: int
+
+
+@dataclass(frozen=True)
 class FighterSpec:
     """Declarative specification for one imported JKDF2/MotS fighter."""
 
@@ -140,3 +148,4 @@ class FighterSpec:
     palette: str = ""               # the colormap of the level he is from, misc/cmp/*.cmp
     own_body: bool = False          # keeps his own proportions: a character of the campaign, not a player skin
     skin: str = ""                  # his player skin, for those who have only Mysteries of the Sith
+    voice_takes: dict[int, tuple[VoiceTake, ...]] = field(default_factory=dict)

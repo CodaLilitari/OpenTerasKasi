@@ -19,6 +19,7 @@
 #include "hud.h"
 #include "presentation.h"
 #include "roster.h"
+#include "../port/roster_api.h"
 #include "roster_arenas.h"
 #include "runtime.h"
 
@@ -164,10 +165,24 @@ static void remember_loose(uint32_t packet, unsigned n, uint32_t size) {
     for (unsigned i = 0; i < n; i++) memcpy(remember(packet + i * size + 4, 4)->at, &pic->loose[4 * i], 4 * sizeof(corner));
 }
 
-static void model_corners(psx_cpu *c, psx_func original) {
+void motk_picture_model_begin(void) {
     if (pic) listen(pic->model, CORNERS);
-    original(c);
+}
+void motk_picture_model_end(void) {
     if (pic) pic->corners = heard();
+}
+void motk_picture_faces(uint32_t list, uint32_t packets, uint32_t count, uint32_t flags, unsigned vertices) {
+    static const uint8_t bytes[2][4] = { {20, 32, 28, 40}, {24, 40, 36, 52} };
+    if (pic) remember_all(list, packets, count, bytes[vertices == 4][(flags >> 8) & 3], vertices);
+}
+void motk_picture_shadow(uint32_t group, uint32_t packets) {
+    if (pic) remember_all(guest_word(group + 12), packets, guest_word(group + 4) >> 18, 24, 4);
+}
+
+static void model_corners(psx_cpu *c, psx_func original) {
+    motk_picture_model_begin();
+    original(c);
+    motk_picture_model_end();
 }
 
 /* 0x80017A0C: project and light the corners of a model part. */
@@ -178,20 +193,18 @@ void motk_part_corners(psx_cpu *c, psx_func original, uint32_t pc) {
 
 /* 0x80017BDC (a0 list, a1 packets, a2 count, a3 kind): the four-cornered polygons of that part. */
 void motk_part_quads(psx_cpu *c, psx_func original, uint32_t pc) {
-    static const uint8_t size[4] = {24, 40, 36, 52};               /* plain, textured, shaded, both */
-    uint32_t list = c->r[4], packets = c->r[5], n = c->r[6], kind = c->r[7] >> 8 & 3;
+    uint32_t list = c->r[4], packets = c->r[5], n = c->r[6], flags = c->r[7];
     (void)pc;
     motk_arenas_faces(c, original);
-    if (pic) remember_all(list, packets, n, size[kind], 4);
+    motk_picture_faces(list, packets, n, flags, 4);
 }
 
 /* 0x80017DD8: the same for its triangles. */
 void motk_part_triangles(psx_cpu *c, psx_func original, uint32_t pc) {
-    static const uint8_t size[4] = {20, 32, 28, 40};
-    uint32_t list = c->r[4], packets = c->r[5], n = c->r[6], kind = c->r[7] >> 8 & 3;
+    uint32_t list = c->r[4], packets = c->r[5], n = c->r[6], flags = c->r[7];
     (void)pc;
     motk_arenas_faces(c, original);
-    if (pic) remember_all(list, packets, n, size[kind], 3);
+    motk_picture_faces(list, packets, n, flags, 3);
 }
 
 /* 0x80045AB8: throw a part's corners on the floor along the light, and project them. */
@@ -203,10 +216,9 @@ void motk_shadow_corners(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x80045E5C (a0 group, a1 packets): the shadow's polygons, plain and four-cornered. */
 void motk_shadow_quads(psx_cpu *c, psx_func original, uint32_t pc) {
     uint32_t group = c->r[4], packets = c->r[5];
-    uint32_t n = guest_word(group + 4) >> 16 >> 2, list = guest_word(group + 12);
     (void)pc;
     original(c);
-    if (pic) remember_all(list, packets, n, 24, 4);
+    motk_picture_shadow(group, packets);
 }
 
 static void belongs(uint32_t from, uint32_t to, int in_scene) {
@@ -218,24 +230,38 @@ static void belongs(uint32_t from, uint32_t to, int in_scene) {
 }
 
 /* 0x8001EA84 (a0): a picture with a place in the scene, or a flat one. Its two packets, 40 bytes each, are part of it. */
+void motk_billboard_begin(void) {
+    if (pic) listen(pic->loose, 5);
+}
+void motk_billboard_end(uint32_t it) {
+    if (!pic) return;
+    if (heard() == 4) remember_loose(it + 4 + 40 * (guest_word(DRAWN_BUFFER) & 1), 1, 40);
+    belongs(it + 4, it + 84, !(guest_word(it + 148) & 2));
+}
 void motk_scene_picture(psx_cpu *c, psx_func original, uint32_t pc) {
     uint32_t it = c->r[4];
     (void)pc;
-    if (!pic) { original(c); return; }
-    listen(pic->loose, 5);
+    motk_billboard_begin();
     original(c);
-    if (heard() == 4) remember_loose(it + 4 + 40 * (guest_word(DRAWN_BUFFER) & 1), 1, 40);
-    belongs(it + 4, it + 84, !(guest_word(it + 148) & 2));
+    motk_billboard_end(it);
 }
 
 /* 0x80020738 (a0): a trail behind a weapon or a fist, 52 bytes for each piece in each set. */
 void motk_trail(psx_cpu *c, psx_func original, uint32_t pc) {
-    uint32_t it = c->r[4], size = 52 * 2 * (guest_word(it + 144) >> 16);
+    uint32_t it = c->r[4], size = motk_ribbon_begin(it);
     (void)pc;
-    if (!pic) { original(c); motk_roster_after_trail(it); return; }
-    listen(pic->loose, 4 * PIECES);
     original(c);
+    motk_ribbon_end(it, size);
+}
+
+uint32_t motk_ribbon_begin(uint32_t it) {
+    if (pic) listen(pic->loose, 4 * PIECES);
+    return 104 * (guest_word(it + 144) >> 16);
+}
+
+void motk_ribbon_end(uint32_t it, uint32_t size) {
     motk_roster_after_trail(it);
+    if (!pic) return;
     remember_loose(guest_word(it + 136 + 4 * (guest_word(DRAWN_BUFFER) & 1)), heard() / 4, 52);
     for (unsigned set = 0; set < 2; set++) {
         uint32_t packets = guest_word(it + 136 + 4 * set);
@@ -245,16 +271,19 @@ void motk_trail(psx_cpu *c, psx_func original, uint32_t pc) {
 
 /* 0x80017F98 (a0 stars, a1 packets, a2 count): fly through a box of stars. The box ends just outside the 4:3 view,
  * and a star that leaves the screen starts again at the far end. So the wide view stretches the console's sky. */
-void motk_stars(psx_cpu *c, psx_func original, uint32_t pc) {
-    (void)pc;
-    if (!pic) { original(c); return; }
-    unsigned buffer = guest_word(DRAWN_BUFFER) & 1;
-    sky *s = &pic->stars[buffer];
-    s->packets = c->r[5];
+void motk_sky_begin(uint32_t packets) {
+    if (!pic) return;
+    sky *s = &pic->stars[guest_word(DRAWN_BUFFER) & 1];
+    s->packets = packets;
     listen(s->at, STARS);
     psx_projection_unwidened = 1;
-    original(c);
+}
+
+void motk_sky_end(void) {
+    if (!pic) return;
     psx_projection_unwidened = 0;
+    unsigned buffer = guest_word(DRAWN_BUFFER) & 1;
+    sky *s = &pic->stars[buffer];
     s->count = 0;
     for (unsigned i = 0, n = heard(); i < n; i++) {                /* only these got a packet, in this order */
         corner k = s->at[i];
@@ -266,11 +295,22 @@ void motk_stars(psx_cpu *c, psx_func original, uint32_t pc) {
     }
 }
 
+void motk_stars(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    motk_sky_begin(c->r[5]);
+    original(c);
+    motk_sky_end();
+}
+
 /* 0x8001FDD0 (a0): the visible part of the arena's panorama. +0 has its size in tiles, +16 its two sets of sprites. */
 void motk_panorama(psx_cpu *c, psx_func original, uint32_t pc) {
     uint32_t it = c->r[4];
     (void)pc;
     original(c);
+    motk_picture_panorama(it);
+}
+
+void motk_picture_panorama(uint32_t it) {
     if (!pic || guest_word(it) != ((uint32_t)DOWN << 16 | ACROSS)) return;
     for (unsigned set = 0; set < 2; set++) {
         uint32_t sprites = guest_word(guest_word(it + 16 + 4 * set));
@@ -285,12 +325,20 @@ void motk_print(psx_cpu *c, psx_func original, uint32_t pc) {
     uint32_t given[4], before = guest_word(gp + 2552);
     (void)pc;
     psx_guest_read(sp + 16, given, sizeof given);                  /* in a fight the stack is in the scratchpad */
-    int32_t x = (int32_t)given[0], y = (int32_t)given[1], round = 0;
+    int32_t x = (int32_t)given[0], y = (int32_t)given[1];
     uint32_t font = given[2], format = given[3];
     motk_roster_before_print(c);
     original(c);
     if (!pic) return;
     uint32_t text = sp - PRINT_FRAME + 16;                         /* what it has printed is still there */
+    motk_picture_print(light, color, flags, x, y, font, format, before, text);
+}
+
+void motk_picture_print(uint32_t light, uint32_t color, uint32_t flags, int32_t x, int32_t y,
+                        uint32_t font, uint32_t format, uint32_t before, uint32_t text) {
+    if (!pic) return;
+    const uint32_t gp = 0x800AAE04u;
+    int32_t round = 0;
     uint32_t buffer = guest_word(DRAWN_BUFFER) & 1;
     uint32_t packets = guest_word(gp + 2348) + LETTER * (before + buffer * guest_word(gp + 2632));
     if (pic->hud) motk_hud_printed(buffer, packets, packets + LETTER * (guest_word(gp + 2552) - before), font, format, flags, x, text);

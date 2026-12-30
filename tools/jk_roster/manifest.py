@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .types import FighterSpec
+from .types import FighterSpec, VoiceTake
 
 # Roster entry flag bits matching OTK-ROSTER v1 (`src/roster.c`).
 FLAG_HAS_MODEL2 = 0x01
@@ -141,8 +141,19 @@ _VOICE_MAW: dict[int, list[str]] = {
     6: ["voice/i00ma01z.wav", "sound/mawlff.wav"],
     7: ["sound/mawcra.wav", "sound/mawcrd.wav"],
 }
+# The multiplayer set fills five slots with Kyle. The campaign has no
+# separate short attacks, but je.snd's death has distinct breaths and
+# growls. Use only the nonverbal cues, never the entire 13-second take.
+# Keep the multiplayer choices below for installs without the recording.
+_JEREC_BREATHS = "voice/i00je04z.wav"
+_JEREC_TAKES = {
+    0: (VoiceTake(_JEREC_BREATHS, 5000, 5810), VoiceTake(_JEREC_BREATHS, 2770, 3700)),
+    1: (VoiceTake(_JEREC_BREATHS, 930, 1880), VoiceTake(_JEREC_BREATHS, 5000, 5810)),
+    3: (VoiceTake(_JEREC_BREATHS, 6610, 7810),),
+    4: (VoiceTake("voice/i00je03z.wav", 0, 1310), VoiceTake(_JEREC_BREATHS, 2770, 3990)),
+    7: (VoiceTake(_JEREC_BREATHS, 930, 1880), VoiceTake(_JEREC_BREATHS, 5000, 5810)),
+}
 _VOICE_JEREC: dict[int, list[str]] = {
-    # Note: deliberately uses kyjerec.snd death `i00je03z.wav` (1.5s), NOT 13.2s `i00je04z.wav`.
     0: ["sound/kyljpd.wav", "voice/kk60090.wav"],
     1: ["sound/kylgtsa.wav", "voice/kk60005.wav"],
     2: ["voice/i00je02z.wav", "voice/kk60093.wav"],
@@ -421,6 +432,7 @@ ROSTER_SPECS: list[FighterSpec] = [
         snd_primary="kyJerec.snd",
         snd_game="jkdf2",
         voice_clips=_VOICE_JEREC,
+        voice_takes=_JEREC_TAKES,
         saber="jerec",
         palette="20val",
         own_body=True,
