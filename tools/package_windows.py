@@ -9,7 +9,6 @@ import build_play  # noqa: E402
 TITLE = "OpenTerasKasi"
 # What launcher/setup_game.py reads. The last ones make the fighters from Jedi Knight, with the two packages in WHEELS.
 EXTRAS = ["data/overlays-us.tsv", "runs/arcade-fight.txt", "tools/picture.py", "tools/roster_setup.py", "tools/import_jk_roster.py",
-          *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "port").glob("*.[ch]")),
           *sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tools/jk_roster").glob("*.py"))]
 WHEELS = ("numpy", "pillow")
 
@@ -19,7 +18,14 @@ def sources():
     return {"slus_00562": sorted(p.name for p in (ROOT / "src").glob("*.c"))}
 
 
+def ports(kit):
+    """Build the offline C player from source in CI, without a disc or generated translations."""
+    return {"motk-native": kit.Port(config="config/slus_00562.json",
+                                    sources=tuple(sources()["slus_00562"]),
+                                    overlays=build_play.headless.native_overlays())}
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(build_play.headless.toolkit() / "tools"))
     import psxpackage
-    psxpackage.main(ROOT, TITLE, "TERAS", build_play.RUNTIME_SOURCES, sources(), EXTRAS, wheels=WHEELS)
+    psxpackage.main(ROOT, TITLE, "TERAS", build_play.RUNTIME_SOURCES, sources(), EXTRAS, ports=ports(psxpackage), wheels=WHEELS)

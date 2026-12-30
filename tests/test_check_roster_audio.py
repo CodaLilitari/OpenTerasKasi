@@ -17,6 +17,19 @@ def sounds(*rows):
 
 
 class AudioAudit(unittest.TestCase):
+    def test_standalone_inputs_keep_the_practice_and_attack_frames(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            for fighter in ("jerec", "bossk"):
+                _, command = audit.inputs(fighter, Path("pack"))
+                original = Path(command[command.index("--input") + 1])
+                target = audit.native_input.without_logos(original, Path(scratch))
+                keys = target.read_text().splitlines()
+                self.assertEqual(keys[:2], ["650 START 10", "730 DOWN 6"])
+                self.assertEqual(keys[-1], original.read_text().splitlines()[-1])
+                self.assertIn("1860 R2 6", keys)
+            with self.assertRaises(ValueError):
+                audit.native_input.without_logos(target, Path(scratch))
+
     def test_variants_have_one_consecutive_countdown_per_slot(self):
         self.assertEqual({3: [(22050, 2)] * 2, 7: [(22050, 2)]},
                          audit.bank(sounds((3, 2), (3, 1), (7, 1))))

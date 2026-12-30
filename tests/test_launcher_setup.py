@@ -35,6 +35,7 @@ class WindowsSetup(unittest.TestCase):
         engine = self.app / "engine"
         engine.mkdir(parents=True)
         (engine / self.HOST["SDL"]).write_bytes(b"test library")
+        (engine / ("motk-native.exe" if self.HOST["SDL"].lower().endswith(".dll") else "motk-native")).write_bytes(b"native C")
         (self.app / "data").mkdir()
         (self.app / "data/disc-us.json").write_text(json.dumps(self.manifest))
         (self.app / "version.txt").write_text("1")
@@ -49,13 +50,12 @@ class WindowsSetup(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def compile_fixture(self, target, disc, manifest, *, preview=None):
+    def compile_fixture(self, target, disc, manifest, *, output=None):
         self.built.append(target)
         self.assertEqual(disc.name, setup.DISC)
         self.assertTrue((disc.parent / setup.executable(manifest, target)).is_file())
-        destination = disc.parent if preview is None else preview
-        contents = target if preview is None else "C port " + target
-        (destination / setup.player(target)).write_bytes(contents.encode("ascii"))
+        destination = disc.parent if output is None else output
+        (destination / setup.player(target)).write_bytes(target.encode("ascii"))
 
     def run_fixture(self, cmd, directory, env, stage, *, expected):
         self.assertTrue(all(str(arg).isascii() for arg in cmd[1:]))
@@ -98,7 +98,7 @@ class WindowsSetup(unittest.TestCase):
     def test_corruption_and_failed_setup(self):
         self.install()
         marker = (self.game / "ready.json").read_bytes()
-        for name in (setup.MEDIA[-1], setup.player(setup.TARGETS[-1]), self.HOST["SDL"]):
+        for name in (setup.MEDIA[-1], setup.player(setup.TARGETS[-1]), setup.native_player(), self.HOST["SDL"]):
             path = self.game / name
             original = path.read_bytes()
             path.write_bytes(bytes([original[0] ^ 1]) + original[1:])
@@ -266,51 +266,52 @@ class WindowsSetup(unittest.TestCase):
             with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
                 setup.parse_args(words)
 
-    def test_preview_cache_is_independent_and_offline(self):
+    def test_both_engines_share_disc_and_imports(self):
         self.install()
         self.build_roster("--jkdf2", self.jedi_knight())
-        chosen = setup.player(setup.TARGETS[0])
-        regular = self.game / chosen
-        preview = self.home / setup.PREVIEW / chosen
-        self.assertFalse(preview.exists())
+        regular = self.game / setup.player(setup.TARGETS[0])
+        native = self.game / setup.native_player()
+        self.assertEqual(native.read_bytes(), b"native C")
         self.built.clear()
-        self.assertEqual(setup.main(["--port", "--setup-only"]), 0)
-        self.assertNotEqual(preview.read_bytes(), regular.read_bytes())
         with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
-            self.assertEqual(setup.main(["--port", "--roster"]), 0)
-            self.assertEqual(run.call_args.args[0][0], preview)
+            self.assertEqual(setup.main(["--native", "--roster"]), 0)
+            self.assertEqual(run.call_args.args[0][0], native)
             self.assertIn("roster=../roster", run.call_args.args[0])
             self.assertEqual(run.call_args.kwargs["cwd"], self.game)
             self.assertEqual(setup.main([]), 0)
-            self.assertEqual(Path(run.call_args.args[0][0]).name, regular.name)
-            self.assertNotEqual(run.call_args.args[0][0], preview)
-        self.assertEqual(self.built, [setup.TARGETS[0]])
-        preview.write_bytes(b"broken")
-        self.assertEqual(setup.main(["--port", "--smoke-test"]), 0)
-        self.assertTrue(preview.read_bytes().startswith(b"C port "))
-        self.assertEqual(self.built, [setup.TARGETS[0]] * 2)
+            self.assertEqual(run.call_args.args[0][0], regular)
+        self.assertEqual(self.built, [])
         for flags in (["--host", "1999"], ["--join", "192.0.2.1"], ["--relay", "example.org", "--room", "test"]):
             with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
                 setup.parse_args(["--port", *flags])
 
-    def test_preview_rebuild_failure_does_not_replace_either_player(self):
-        self.install()
-        self.assertEqual(setup.main(["--port", "--setup-only"]), 0)
-        chosen = setup.player(setup.TARGETS[0])
-        preview = self.home / setup.PREVIEW
-        save = self.game / "card1.mcr"
+    def test_first_use_can_be_native_only_and_later_add_classic(self):
+        with mock.patch.object(setup, "compile_target", side_effect=AssertionError("translated")):
+            self.assertEqual(setup.main(["--disc", str(self.source), "--port", "--setup-only"]), 0)
+            self.assertEqual(setup.main(["--port", "--smoke-test"]), 0)
+        name = setup.player(setup.TARGETS[0])
+        self.assertFalse((self.game / name).exists())
+        self.assertEqual((self.game / setup.native_player()).read_bytes(), b"native C")
+        save = self.home / "save.mcd"
         save.write_bytes(b"keep")
-        keep = {p: p.read_bytes() for p in
-                (self.game / chosen, preview / chosen, preview / "ready.json", save)}
+        marker = self.game / "ready.json"
+        record = marker.read_bytes()
         for stage in ("compile_target", "check_player"):
             with mock.patch.object(setup, stage, side_effect=RuntimeError("failed")):
                 with self.assertRaisesRegex(RuntimeError, "failed"):
-                    setup.ensure_preview(self.game, self.manifest, "next")
-            self.assertEqual({p: p.read_bytes() for p in keep}, keep)
-            self.assertFalse((self.home / "previous-c-port").exists())
-        setup.ensure_preview(self.game, self.manifest, "next")
-        self.assertEqual(json.loads((preview / "ready.json").read_text())["version"], "next")
+                    setup.main(["--setup-only"])
+            self.assertFalse((self.game / name).exists())
+            self.assertEqual(marker.read_bytes(), record)
+            self.assertEqual(save.read_bytes(), b"keep")
+        self.built.clear()
+        with mock.patch.object(setup, "install", side_effect=AssertionError("copied twice")):
+            self.assertEqual(setup.main(["--setup-only"]), 0)
+            self.assertEqual(setup.main(["--smoke-test"]), 0)
+            self.assertEqual(setup.main(["--port", "--setup-only"]), 0)
+        self.assertEqual(self.built, list(setup.TARGETS))
         self.assertEqual(save.read_bytes(), b"keep")
+        self.assertTrue((self.game / name).is_file())
+        self.assertFalse(json.loads(marker.read_text())["native_only"])
 
     def test_a_virus_scanner_delays_a_move(self):
         folder, place = self.home / "one", self.home / "two"

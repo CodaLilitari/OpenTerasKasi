@@ -1,0 +1,149 @@
+{
+  "comment": "Standalone US C player. No movie playback. The three early Start presses are omitted by tools/native_input.py.",
+  "disable_devices": [
+    "sio0",
+    "cdrom",
+    "gpu",
+    "mdec",
+    "spu",
+    "dma",
+    "irq",
+    "timers"
+  ],
+  "cases": [
+    {
+      "name": "title-550",
+      "description": "Title before the first Start press",
+      "frames": 550,
+      "sound": true,
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 311381931,
+        "sectors_read": 490,
+        "xa_played": 0,
+        "cdda_played": 374,
+        "macroblocks": 360,
+        "samples_mixed": 405440,
+        "voices_keyed": 0,
+        "frame_sha256": "2612cd738145479c8c4e40e2643f73d43d6a45b481cece3911003667cdb7ddc8",
+        "sound_sha256": "d4543cf4d5e48a6ab2f85e35576fb34e554c03a39194fa04c9ab3b8080d54142"
+      }
+    },
+    {
+      "name": "charselect-850",
+      "description": "Arcade fighter selection",
+      "frames": 850,
+      "sound": true,
+      "input": "runs/arcade-fight.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 481253631,
+        "sectors_read": 490,
+        "xa_played": 0,
+        "cdda_played": 750,
+        "macroblocks": 360,
+        "samples_mixed": 626624,
+        "voices_keyed": 2,
+        "frame_sha256": "978344116de1df1f6e5b213d9c4aa3a152a20b1dd8c58977e276e322fae3e169",
+        "sound_sha256": "8f41899054e3c7da85f69a64d70413917a014d9176b1126cd4852f6c879e3fad"
+      }
+    },
+    {
+      "name": "fight-2200",
+      "description": "Live Arcade combat with CD audio",
+      "frames": 2200,
+      "sound": true,
+      "input": "runs/arcade-fight.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 1245676281,
+        "sectors_read": 1161,
+        "xa_played": 0,
+        "cdda_played": 1892,
+        "macroblocks": 360,
+        "samples_mixed": 1621952,
+        "voices_keyed": 57,
+        "frame_sha256": "1a59dcda9131239b89847b3ecd1f64473ef2e4d9804d642c513f8dff42a85626",
+        "sound_sha256": "33a12b6a7fcad60fc5472f42935ff926cf5a4a247c31fe80f0b4526910983cac"
+      }
+    },
+    {
+      "name": "practice-dropkick-2162",
+      "description": "Han Solo practice drop kick",
+      "frames": 2162,
+      "sound": true,
+      "input": "runs/practice-dropkick.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 1224159199,
+        "sectors_read": 1161,
+        "xa_played": 0,
+        "cdda_played": 1845,
+        "macroblocks": 360,
+        "samples_mixed": 1593952,
+        "voices_keyed": 20,
+        "frame_sha256": "8fa97338d1e56921c359dc83b27453d9bed6b4673403a356e94c84766448ea4d",
+        "sound_sha256": "cd61c56e5d32293590017d0d0478d619ffc8d59d911b303deedff7fcc06f863b"
+      }
+    },
+    {
+      "name": "save-prompts-1200",
+      "description": "Save prompts with no card",
+      "frames": 1200,
+      "sound": true,
+      "input": "runs/save.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 679437281,
+        "sectors_read": 490,
+        "xa_played": 0,
+        "cdda_played": 1189,
+        "macroblocks": 360,
+        "samples_mixed": 884672,
+        "voices_keyed": 17,
+        "frame_sha256": "1a6249955f23f811502c51d65a92c4fdd37e0de63f45fd2ba6509d66af92793f",
+        "sound_sha256": "faa0e99bc24c911b1ded522b7b631404a60aa9258fcf7dde37aa67505d43a58b"
+      }
+    },
+    {
+      "name": "save-1300",
+      "description": "Save to a new blank card",
+      "frames": 1300,
+      "sound": true,
+      "input": "runs/save.txt",
+      "card": true,
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 736061181,
+        "sectors_read": 490,
+        "xa_played": 0,
+        "cdda_played": 1316,
+        "macroblocks": 360,
+        "samples_mixed": 958400,
+        "voices_keyed": 17,
+        "frame_sha256": "e50acabdd26c19a69b691d303c0e2e5cff9df81a627aafecf7f0fcc092d9e658",
+        "sound_sha256": "c21af2f482442ab1eb60c7204d38036d266f3f2a0c05a9c7c5a81f6ae2ce8aef",
+        "card_sha256": "0b8e2bc30782d3605f4177d9c049be71a1d08ccd06290b8fb6e736c440dc07af"
+      }
+    },
+    {
+      "name": "records-1550",
+      "description": "Four records pages and back",
+      "frames": 1550,
+      "sound": true,
+      "input": "runs/records.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 877620931,
+        "sectors_read": 490,
+        "xa_played": 0,
+        "cdda_played": 1628,
+        "macroblocks": 360,
+        "samples_mixed": 1142720,
+        "voices_keyed": 7,
+        "frame_sha256": "eee4df09029017fc518f3a9721627fef55d16b90e1da9281094b2b6babd1c507",
+        "sound_sha256": "ff225e2b5d85991d989ea82bac17119ecaa4fb8290332a2926b1ef701997c994"
+      }
+    }
+  ]
+}

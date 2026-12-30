@@ -138,13 +138,52 @@ def overlays(kit: Path, disc_image: str | None, out: Path) -> list[tuple[str, Pa
     return [(name, out / f"{name}.bin", base) for name, _, _, _, base in wanted]
 
 
-def build_paths(use_port: bool) -> tuple[Path, Path]:
-    """Keep the reference and the in-progress C port independently runnable."""
-    root = WORK / "port" if use_port else WORK
+def build_paths(use_port: bool, native: bool = False) -> tuple[Path, Path]:
+    """Keep translated, mixed comparison and all-C player objects separate."""
+    root = WORK / "native" if native else WORK / "port" if use_port else WORK
     return root / "generated" / "slus_00562", root / "build"
 
 
-def generate(kit: Path, exe: Path, disc: str | None, use_port: bool, generated: Path, build: Path) -> None:
+def native_overlays() -> tuple[tuple[str, int, int], ...]:
+    """Names and sizes for address dispatch. No image or extracted code is read."""
+    with (ROOT / "data/overlays-us.tsv").open(encoding="utf-8", newline="") as handle:
+        return tuple((row["name"], int(row["bytes"], 0), int(row["load_address"], 0))
+                     for row in csv.DictReader(handle, delimiter="\t"))
+
+
+def native_glue(kit: Path, generated: Path) -> None:
+    command = [sys.executable, "-B", str(kit / "recomp" / "psxport.py"), str(ROOT / "port"),
+               "--out", str(generated), "--config", str(ROOT / "config/slus_00562.json")]
+    for name, length, base in native_overlays():
+        command += ["--overlay", f"{name}={length}@{base:#x}"]
+    subprocess.run(command, check=True)
+
+
+def checked_boot(parser: argparse.ArgumentParser, args: argparse.Namespace, disc: dict) -> Path | None:
+    if args.force and (args.port or args.native):
+        parser.error("Only a translated build accepts --force")
+    if args.native and any(value is not None for value in (args.host, args.join, args.relay)):
+        parser.error("Use the regular player for online matches")
+    if args.native and args.run and not args.disc:
+        parser.error("--native --run needs --disc with the game data")
+    if args.exe is None:
+        if args.native and not args.run:
+            return None
+        parser.error("--exe is required to translate or play the game")
+    exe = Path(args.exe)
+    digest = hashlib.sha256(exe.read_bytes()).hexdigest()
+    if digest != disc["boot"]["sha256"] and not args.force:
+        raise SystemExit(f"{exe}: sha256 {digest} is not the US boot executable ({disc['boot']['sha256']})")
+    return exe
+
+
+def generate(kit: Path, exe: Path | None, disc: str | None, use_port: bool, generated: Path, build: Path,
+             native: bool = False) -> None:
+    if native:
+        native_glue(kit, generated)
+        return
+    if exe is None:
+        raise ValueError("no executable for translation")
     command = [sys.executable, "-B", str(kit / "recomp" / "psxrecomp.py"), str(exe), "--out", str(generated),
                "--config", str(ROOT / "config" / "slus_00562.json")]
     if use_port:
@@ -167,7 +206,7 @@ def port_jobs(generated: Path, objects: Path, flags: list[str]) -> list[tuple[Pa
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--exe", required=True, help="the boot executable extracted from your disc (SLUS_005.62)")
+    parser.add_argument("--exe", help="US SLUS_005.62 (optional for --native without --run)")
     parser.add_argument("--disc", help="your disc's Track 01 .bin (raw 2352-byte sectors) for --run")
     parser.add_argument("--input", help="with --run: buttons for the pad in slot 1, by frame")
     parser.add_argument("--input2", help="with --run: buttons for the pad in slot 2, by frame (offline 2P)")
@@ -197,25 +236,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--instant-cd", action="store_true", help="with --run: skip drive latency on non-streaming direct-disc CD reads")
     parser.add_argument("--roster", help="with --run: optional enhanced fighter roster pack directory")
     parser.add_argument("--option", action="append", default=[], help="with --run: pass --option NAME=VALUE to the game")
-    parser.add_argument("--port", action="store_true",
-                        help="use the C functions in port/ with translated fallbacks, in a separate build")
+    engine = parser.add_mutually_exclusive_group()
+    engine.add_argument("--port", action="store_true", help="mixed C and translated comparison build")
+    engine.add_argument("--native", action="store_true", help="standalone offline C player without movies")
     parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
     args = parser.parse_args(argv)
-    if args.force and args.port:
-        parser.error("--port requires the verified US executable")
 
     disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
-    exe = Path(args.exe)
-    digest = hashlib.sha256(exe.read_bytes()).hexdigest()
-    if digest != disc["boot"]["sha256"] and not args.force:
-        raise SystemExit(f"{exe}: sha256 {digest} is not the US boot executable "
-                         f"({disc['boot']['sha256']}); use --force to build anyway")
+    exe = checked_boot(parser, args, disc)
     kit = toolkit()
-    generated, build = build_paths(args.port)
+    generated, build = build_paths(args.port, args.native)
     objects_dir = build / "obj"
     objects_dir.mkdir(parents=True, exist_ok=True)
 
-    generate(kit, exe, args.disc, args.port, generated, build)
+    generate(kit, exe, args.disc, args.port, generated, build, args.native)
 
     cc = args.cc or find_cc()
     if not cc:
@@ -223,14 +257,17 @@ def main(argv: list[str] | None = None) -> int:
     flags = ["-std=c11", "-fwrapv", "-fno-strict-aliasing", "-g", "-I", str(kit / "runtime"), "-I", str(generated)]
     if platform.system() == "Windows":
         flags.append("-D_CRT_SECURE_NO_WARNINGS")
-    jobs = [(source, objects_dir / f"gen_{source.stem}.o", flags + [args.opt, "-w"])
-            for source in sorted([*generated.glob("recomp_*.c"), *generated.glob("ovl_*.c")])]
+    if args.native:
+        flags.append("-DPSYQ_PORT_ONLY=1")
+    generated_c = ([generated / "recomp_table.c"] if args.native else
+                   sorted([*generated.glob("recomp_*.c"), *generated.glob("ovl_*.c")]))
+    jobs = [(source, objects_dir / f"gen_{source.stem}.o", flags + [args.opt, "-w"]) for source in generated_c]
     jobs += [(kit / "runtime" / name, objects_dir / f"rt_{Path(name).stem}.o", flags + ["-O2", "-Wall"])
              for name in RUNTIME_SOURCES]
     jobs += [(source, objects_dir / f"src_{source.stem}.o", flags + ["-O2", "-Wall"])
              for source in sorted((ROOT / "src").glob("*.c"))]
     headers = [*(kit / "runtime").glob("*.h"), *generated.glob("*.h"), *(ROOT / "src").glob("*.h")]
-    if args.port:
+    if args.port or args.native:
         jobs += port_jobs(generated, objects_dir, flags)
         headers += list((ROOT / "port").glob("*.h"))
     newest_header = max(h.stat().st_mtime for h in headers)

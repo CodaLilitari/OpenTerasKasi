@@ -30,7 +30,11 @@ void AddPrim(uint32_t *head, ref packet_address) {
 
 void SetSemiTrans(uint8_t packet[8], int32_t on) { psyq_set_semi_trans(packet, on); }
 void SetShadeTex(uint8_t packet[8], int32_t raw) { psyq_set_shade_tex(packet, raw); }
+void SetPolyF3(uint8_t packet[20]) { psyq_set_poly_f3(packet); }
 void SetPolyFT3(uint8_t packet[32]) { psyq_set_poly_ft3(packet); }
+void SetPolyG3(uint8_t packet[28]) { psyq_set_poly_g3(packet); }
+void SetPolyGT3(uint8_t packet[40]) { psyq_set_poly_gt3(packet); }
+void SetPolyF4(uint8_t packet[24]) { psyq_set_poly_f4(packet); }
 void SetPolyFT4(uint8_t packet[40]) { psyq_set_poly_ft4(packet); }
 void SetPolyG4(uint8_t packet[36]) { psyq_set_poly_g4(packet); }
 void SetPolyGT4(uint8_t packet[52]) { psyq_set_poly_gt4(packet); }

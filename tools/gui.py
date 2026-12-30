@@ -356,7 +356,7 @@ def inspect_status(cfg: dict) -> dict:
 
     cc = headless.find_cc()
     sdl_ok, sdl_detail = detect_sdl3(cfg.get("sdl_dir", ""))
-    _, directory = headless.build_paths(bool(cfg.get("use_port")))
+    _, directory = headless.build_paths(False, native=bool(cfg.get("use_port")))
     play_bin = directory / ("motk-play.exe" if platform.system() == "Windows" else "motk-play")
 
     return {
@@ -442,7 +442,7 @@ def build_action_command(action: str, cfg: dict, disc: Path, exe: Path) -> list[
         cmd = [sys.executable, "-B", str(ROOT / "tools" / "check_runs.py"),
                "--exe", str(exe), "--disc", str(disc)]
         if cfg.get("use_port"):
-            cmd.append("--port")
+            cmd.append("--native")
         if not cfg.get("disable_devices", True):
             cmd += ["--disable-device", ""]
         return cmd
@@ -451,7 +451,7 @@ def build_action_command(action: str, cfg: dict, disc: Path, exe: Path) -> list[
         cmd = [sys.executable, "-B", str(ROOT / "tools" / "build_play.py"),
                "--exe", str(exe), "--disc", str(disc), "--scale", str(cfg.get("scale", 3))]
         if cfg.get("use_port") and not online_flags:
-            cmd.append("--port")
+            cmd.append("--native")
         if cfg.get("sdl_dir", "").strip():
             cmd += ["--sdl", cfg["sdl_dir"].strip()]
         if cfg.get("disable_devices", True):
@@ -736,7 +736,7 @@ WEB_HTML = """<!doctype html>
     </div>
     <div class="checks">
       <label><input id="disable_devices" type="checkbox" checked> Disable all 8 hardware device models</label>
-      <label><input id="use_port" type="checkbox"> C port preview (offline, with translated fallbacks)</label>
+      <label><input id="use_port" type="checkbox"> Native C (offline, no movies)</label>
       <label><input id="extract_all" type="checkbox"> Also extract FILE.WFF &amp; MOVIE.STR</label>
       <label><input id="instant_cd" type="checkbox"> Instant CD loads</label>
       <label><input id="mute" type="checkbox"> Mute audio</label>
@@ -1156,7 +1156,7 @@ def run_tk_gui() -> int:
 
     opts = ttk.Frame(form)
     opts.grid(row=4, column=0, columnspan=3, sticky=tk.W, pady=(6, 0))
-    ttk.Checkbutton(form, text="C port preview (offline, with translated fallbacks)", variable=use_port_var).grid(
+    ttk.Checkbutton(form, text="Native C (offline, no movies)", variable=use_port_var).grid(
         row=5, column=0, columnspan=3, sticky=tk.W)
     ttk.Checkbutton(opts, text="Disable all 8 hardware device models", variable=dis_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Also extract FILE.WFF & MOVIE.STR", variable=all_var).pack(side=tk.LEFT, padx=(0, 14))

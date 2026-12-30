@@ -17,6 +17,8 @@ import sys
 import tempfile
 import wave
 
+import native_input
+
 ROOT = Path(__file__).resolve().parents[1]
 OWN = 128
 MAX_BANK = 64 << 20
@@ -165,6 +167,11 @@ def replay(args: argparse.Namespace, name: str, fighters: dict, work: Path) -> l
     report, wav = work / f"{name}.report", work / f"{name}.wav"
     command = [str(args.binary), str(args.exe), "--disc", str(args.disc), "--stack", "0x801fff00",
                *buttons, "--report", str(report)]
+    if args.native:
+        pos = command.index("--input") + 1
+        command[pos] = str(native_input.without_logos(Path(command[pos]), work))
+    watch = work / f"{name}.mode"
+    command += ["--watch", f"{watch.name}:0x800ac298"]
     if args.solo:
         command += ["--option", "roster_audio_solo=1"]
     if args.keep:
@@ -174,6 +181,10 @@ def replay(args: argparse.Namespace, name: str, fighters: dict, work: Path) -> l
         (work / f"{name}.log").write_text(run.stderr, encoding="utf-8")
     require(run.returncode in (0, 6) and report.is_file() and
             f"{frames} frames run" in report.read_text(errors="replace"), f"{name} did not finish. {run.stderr[-400:]}")
+    # Getting a sound is not enough. Holding Start through the wrong
+    # title sequence silently runs the moves against an Arcade opponent.
+    mode = watch.read_text(encoding="ascii").splitlines()
+    require(mode and (int(mode[-1].split()[1], 16) & 255) == 4, f"{name}: expected Practice mode")
     events = trace(run.stderr, fighter["slots"])
     if args.keep:
         with wave.open(str(wav), "rb") as sound:
@@ -189,6 +200,7 @@ def main() -> int:
     parser.add_argument("--exe", type=Path, help="US SLUS_005.62")
     parser.add_argument("--disc", type=Path, help="US disc path")
     parser.add_argument("--keep", type=Path, help="new external folder for local reports, pictures and audio")
+    parser.add_argument("--native", action="store_true", help="input for a --native build without movie playback")
     parser.add_argument("--solo", action="store_true", help="hear just the imported sounds in --keep recordings")
     args = parser.parse_args()
     if args.solo and not args.keep:

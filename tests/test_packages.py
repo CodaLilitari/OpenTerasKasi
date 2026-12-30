@@ -26,6 +26,7 @@ class WindowsPackage(unittest.TestCase):
             runpy.run_path(str(ROOT / "tools/package_windows.py"), run_name="__main__")
         _, _, _, self.runtime, self.sources, self.extras = main.call_args.args
         self.wheels = main.call_args.kwargs["wheels"]
+        self.ports = main.call_args.kwargs["ports"]
 
     def test_every_native_function_the_configs_name_is_in_a_packaged_source(self):
         """Setup links what the config names against the objects in the ZIP, on the player's PC."""
@@ -43,11 +44,14 @@ class WindowsPackage(unittest.TestCase):
         packaged = {name for names in self.sources.values() for name in names}
         self.assertEqual(packaged, {p.relative_to(ROOT / "src").as_posix() for p in (ROOT / "src").rglob("*.c")})
 
-    def test_c_preview_includes_its_source_and_declarations(self):
-        names = {name for name in self.extras if name.startswith("port/")}
-        self.assertIn("port/roster_api.h", names)
-        self.assertEqual(names, {p.relative_to(ROOT).as_posix() for p in (ROOT / "port").glob("*.[ch]")})
-        self.assertFalse(names & {"port/port_glue.c", "port/port_names.h"})
+    def test_native_player_uses_only_c_sources_and_overlay_metadata(self):
+        port = self.ports["motk-native"]
+        self.assertEqual(port.sources, tuple(self.sources["slus_00562"]))
+        self.assertEqual(port.config, "config/slus_00562.json")
+        self.assertEqual(len(port.overlays), 18)
+        self.assertEqual(len({name for name, _, _ in port.overlays}), 18)
+        self.assertTrue(all(size > 0 and base > 0x80000000 for _, size, base in port.overlays))
+        self.assertFalse(any(path.startswith("port/") for path in self.extras))
 
     def test_the_presets_have_their_input_scripts(self):
         cases = {c["name"]: c for c in json.loads((ROOT / "data/runs-us.json").read_text(encoding="utf-8"))["cases"]}
@@ -62,7 +66,7 @@ class WindowsPackage(unittest.TestCase):
         with mock.patch.object(psxpackage_linux, "main") as main:
             runpy.run_path(str(ROOT / "tools/package_linux.py"), run_name="__main__")
         self.assertEqual(main.call_args.args[2:], (self.runtime, self.sources, self.extras))
-        self.assertEqual(main.call_args.kwargs, {"wheels": self.wheels})
+        self.assertEqual(main.call_args.kwargs, {"wheels": self.wheels, "ports": self.ports})
 
     def test_both_launchers_offer_the_picture_options(self):
         """The same words in the setup script, in a source build and on the command line of both launchers."""

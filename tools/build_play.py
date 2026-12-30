@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
-import hashlib
 import json
 import os
 import platform
@@ -54,7 +53,7 @@ def find_sdl(given: str | None, cc: str) -> tuple[list[str], list[str], Path | N
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--exe", required=True, help="the boot executable extracted from your disc (SLUS_005.62)")
+    parser.add_argument("--exe", help="US SLUS_005.62 (optional for --native without --run)")
     parser.add_argument("--disc", help="your disc's Track 01 .bin (raw 2352-byte sectors)")
     parser.add_argument("--sdl", help="the SDL3 folder (default: $SDL3_DIR, else pkg-config)")
     parser.add_argument("--cc", help="the C compiler (default: $CC, else gcc or clang, whichever compiles C11)")
@@ -94,12 +93,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--roster", help="with --run: optional enhanced fighter roster pack directory")
     parser.add_argument("--texture-pack", help="with --run: optional HD RGBA PNG texture-pack directory")
     parser.add_argument("--option", action="append", default=[], help="with --run: pass --option NAME=VALUE to the game")
-    parser.add_argument("--port", action="store_true",
-                        help="use the C functions in port/ with translated fallbacks, in a separate build")
+    engine = parser.add_mutually_exclusive_group()
+    engine.add_argument("--port", action="store_true", help="mixed C and translated comparison build")
+    engine.add_argument("--native", action="store_true", help="standalone offline C player without movies")
     parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
     args = parser.parse_args(argv)
-    if args.force and args.port:
-        parser.error("--port requires the verified US executable")
     online = any(value is not None for value in (args.host, args.join, args.relay))
     if online and args.port:
         parser.error("The C port preview uses different timing. Use the regular player online.")
@@ -109,17 +107,13 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--gamepad-port 2 requires offline play without --input2")
 
     disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
-    exe = Path(args.exe)
-    digest = hashlib.sha256(exe.read_bytes()).hexdigest()
-    if digest != disc["boot"]["sha256"] and not args.force:
-        raise SystemExit(f"{exe}: sha256 {digest} is not the US boot executable "
-                         f"({disc['boot']['sha256']}); use --force to build anyway")
+    exe = headless.checked_boot(parser, args, disc)
     kit = headless.toolkit()
-    generated, build = headless.build_paths(args.port)
+    generated, build = headless.build_paths(args.port, args.native)
     objects_dir = build / "obj-play"
     objects_dir.mkdir(parents=True, exist_ok=True)
 
-    headless.generate(kit, exe, args.disc, args.port, generated, build)
+    headless.generate(kit, exe, args.disc, args.port, generated, build, args.native)
 
     cc = args.cc or headless.find_cc()
     if not cc:
@@ -129,14 +123,17 @@ def main(argv: list[str] | None = None) -> int:
              "-I", str(generated), *sdl_cflags]
     if platform.system() == "Windows":
         flags.append("-D_CRT_SECURE_NO_WARNINGS")
-    jobs = [(source, objects_dir / f"gen_{source.stem}.o", flags + [args.opt, "-w"])
-            for source in sorted([*generated.glob("recomp_*.c"), *generated.glob("ovl_*.c")])]
+    if args.native:
+        flags.append("-DPSYQ_PORT_ONLY=1")
+    generated_c = ([generated / "recomp_table.c"] if args.native else
+                   sorted([*generated.glob("recomp_*.c"), *generated.glob("ovl_*.c")]))
+    jobs = [(source, objects_dir / f"gen_{source.stem}.o", flags + [args.opt, "-w"]) for source in generated_c]
     jobs += [(kit / "runtime" / name, objects_dir / f"rt_{Path(name).stem}.o", flags + ["-O2", "-Wall"])
              for name in RUNTIME_SOURCES]
     jobs += [(source, objects_dir / f"src_{source.stem}.o", flags + ["-O2", "-Wall"])
              for source in sorted((ROOT / "src").glob("*.c"))]
     headers = [*(kit / "runtime").glob("*.h"), *generated.glob("*.h"), *(ROOT / "src").glob("*.h")]
-    if args.port:
+    if args.port or args.native:
         jobs += headless.port_jobs(generated, objects_dir, flags)
         headers += list((ROOT / "port").glob("*.h"))
     newest_header = max(h.stat().st_mtime for h in headers)

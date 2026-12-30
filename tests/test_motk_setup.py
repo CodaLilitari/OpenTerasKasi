@@ -74,9 +74,9 @@ class SetupMetadataTest(unittest.TestCase):
 
         self.assertNotIn("--p2", command())
         self.assertIn("Right Ctrl", gui.WEB_HTML)
-        self.assertNotIn("--port", command())
+        self.assertNotIn("--native", command())
         cfg.update(use_port=True, roster_dir="local-pack")
-        self.assertIn("--port", command())
+        self.assertIn("--native", command())
         self.assertIn("--roster", command())
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(gui, "CONFIG_FILE", Path(tmp) / "config.json"):
             gui.save_config({"online_mode": "offline"})
@@ -99,7 +99,7 @@ class SetupMetadataTest(unittest.TestCase):
             cfg["online_mode"] = mode
             cmd = command()
             self.assertIn(flag, cmd)
-            self.assertNotIn("--port", cmd)
+            self.assertNotIn("--native", cmd)
             self.assertNotIn("--roster", cmd)
             self.assertNotIn("--p2", cmd)
             self.assertNotIn("--gamepad-port", cmd)

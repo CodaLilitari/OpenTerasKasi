@@ -35,7 +35,7 @@ MODULES = ("numpy", "PIL")                                        # draws the pa
 ASKS = (("&Fighters", "Nothing is built yet"),)                   # and presses this in the Windows launcher
 MOVIE = "fmv-220"
 BUILD = 34_000_000                                                # bytes that setup needs beside its copy of the disc
-PREVIEW = "c-port"
+FINISHED = ("motk-native",)                                         # prebuilt C player without translated code
 ROSTER = "roster"                                                 # the fighters from Jedi Knight, a folder beside the game
 
 
@@ -82,15 +82,13 @@ def invoke(command, work, env, stage, *, timeout=240, expected=0):
     return result.stdout
 
 
-def compile_target(target, disc, manifest, *, preview=None):
+def compile_target(target, disc, manifest, *, output=None):
     with tempfile.TemporaryDirectory(prefix="compile-", dir=disc.parent) as temp:
         build = Path(temp)
         cc = psxhost.Compiler(APP, build)
         boot = disc.parent / executable(manifest, target)
         command = [sys.executable, "-I", "-B", "-X", "utf8", KIT / "recomp/psxrecomp.py",
                    boot, "--out", build, "--config", APP / "config" / f"{target}.json"]
-        if preview is not None:
-            command += ["--port", APP / "port"]
         say(f"Translating {boot.name} and checking its overlays...")
         for name, path, base in collect_overlays(target, disc, build):
             command += ["--overlay", f"{name}={path}@{base:#x}"]
@@ -99,15 +97,8 @@ def compile_target(target, disc, manifest, *, preview=None):
         if not (build / "recomp_000.c").is_file() or not (build / "recomp_table.c").is_file():
             raise RuntimeError(f"No translated functions for {boot.name}.")
 
-        if preview is not None:
-            units += [build / "port_glue.c", *sorted((APP / "port").glob("*.c"))]
-            if not (build / "port_glue.c").is_file() or len({unit.stem for unit in units}) != len(units):
-                raise RuntimeError("Incomplete or conflicting source files for the C port.")
-
         def compile_one(source):
             step = cc.compile(str(source) if source.parent != build else source.name)
-            if preview is not None:
-                step += ["-I", APP / "port"]
             invoke(step, build, cc.env, f"Compiling {target}/{source.name}")
 
         say(f"Compiling {target} (0 of {len(units)})...")
@@ -118,7 +109,7 @@ def compile_target(target, disc, manifest, *, preview=None):
                 job.result()
                 say(f"Compiling {target} ({i} of {len(units)})...")
         say(f"Linking {target}...")
-        destination = preview if preview is not None else disc.parent
+        destination = output if output is not None else disc.parent
         invoke(cc.link(target, destination / player(target), [source.name for source in units]),
                build, cc.env, f"Linking {target}")
 
@@ -174,7 +165,7 @@ def roster_options(directory):
 def play(directory, manifest, args):
     cmd = player_command(directory, manifest, TARGETS[0]) + picture.player_options(args) + controls(args)
     if args.port:
-        cmd[0] = directory.parent / PREVIEW / player(TARGETS[0])
+        cmd[0] = directory / native_player()
     if args.roster:
         cmd += roster_options(directory)
     say("PLAYING")
@@ -183,7 +174,7 @@ def play(directory, manifest, args):
         raise RuntimeError(f"Player stopped with exit {result.returncode}.")
 
 
-def check_player(directory, manifest, reference=False, *, preview=None):
+def check_player(directory, manifest, reference=False, *, binary=None):
     """A short startup check, or the separate pinned movie case requested by the user."""
     import psxruns
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
@@ -199,8 +190,8 @@ def check_player(directory, manifest, reference=False, *, preview=None):
             case = cases[MOVIE]
             frames = case["frames"]
         cmd = player_command(directory, manifest, TARGETS[0])
-        if preview is not None:
-            cmd[0] = preview / player(TARGETS[0])
+        if binary is not None:
+            cmd[0] = binary
         report, frame = folder / "report.txt", folder / "frame.ppm"
         invoke([*cmd, *opts, "--frames", str(frames), "--report", report, "--frame", frame],
                directory, env, "Local player check", expected=6)
@@ -220,23 +211,36 @@ def check_player(directory, manifest, reference=False, *, preview=None):
         say(f"Verified {frames} frames at {got['cycles']} cycles.")
 
 
-def installed_files(manifest):
-    return [*MEDIA, *(executable(manifest, t) for t in TARGETS),
-            *(player(t) for t in TARGETS), psxhost.SDL]
+def native_player():
+    return psxhost.program(FINISHED[0])
 
 
-def receipt(directory, manifest, version):
-    # Include each complete staged track, including pregaps, as well as the player and SDL.
-    return {"project": PROJECT, "version": version,
-            "files": {name: digest(directory / name) for name in installed_files(manifest)}}
+def installed_files(manifest, native_only=False):
+    names = [*MEDIA, *(executable(manifest, t) for t in TARGETS), native_player(), psxhost.SDL]
+    if not native_only:
+        names += [player(t) for t in TARGETS]
+    return names
+
+
+def receipt(directory, manifest, version, native_only=False):
+    # Every track includes its pregap. Both players use the very same files.
+    return {"project": PROJECT, "version": version, "native_only": native_only,
+            "files": {name: digest(directory / name) for name in installed_files(manifest, native_only)}}
+
+
+def installed_state(directory, manifest, version):
+    try:
+        record = json.loads((directory / "ready.json").read_text(encoding="utf-8"))
+        if record["version"] == version and isinstance(record["native_only"], bool):
+            if record == receipt(directory, manifest, version, record["native_only"]):
+                return record
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
 
 
 def cached(directory, manifest, version):
-    try:
-        record = json.loads((directory / "ready.json").read_text(encoding="utf-8"))
-        return record["version"] == version and record == receipt(directory, manifest, version)
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
+    return installed_state(directory, manifest, version) is not None
 
 
 def move(folder, place):
@@ -292,7 +296,7 @@ def check_space(folder, needed, what):
         raise ValueError(f"{what} {needed // 10**6} MB of space on {folder.drive or folder} but only {free // 10**6} MB are free.")
 
 
-def install(source, folder, manifest, version):
+def install(source, folder, manifest, version, *, native_only=False):
     from disc_setup import stage_disc
     current, old = folder / "game", folder / "previous"
     if old.exists() or (current.exists() and not (current / "ready.json").is_file()):
@@ -303,48 +307,44 @@ def install(source, folder, manifest, version):
         game = Path(staging) / "game"
         game.mkdir()
         disc = stage_disc(source, game, manifest, say)
-        for target in TARGETS:
-            compile_target(target, disc, manifest)
         shutil.copyfile(ENGINE / psxhost.SDL, game / psxhost.SDL)
-        say("Checking the new player...")
-        check_player(game, manifest)
-        (game / "ready.json").write_text(json.dumps(receipt(game, manifest, version)), encoding="utf-8")
+        shutil.copy2(ENGINE / native_player(), game / native_player())
+        say("Checking the native player...")
+        check_player(game, manifest, binary=game / native_player())
+        if not native_only:
+            for target in TARGETS:
+                compile_target(target, disc, manifest)
+            say("Checking the movie and online player...")
+            check_player(game, manifest)
+        record = receipt(game, manifest, version, native_only)
+        (game / "ready.json").write_text(json.dumps(record), encoding="utf-8")
         promote(game, current, old)                               # the cards are one level up
     say("Setup complete.")
 
 
-def preview_receipt(directory, version):
-    return {"project": PROJECT, "version": version,
-            "files": {name: digest(directory / name) for name in (player(TARGETS[0]), psxhost.SDL)}}
-
-
-def ensure_preview(directory, manifest, version):
-    """Build on first use. Share the verified disc, leave the normal player and saves alone."""
-    folder = directory.parent
-    current, old = folder / PREVIEW, folder / "previous-c-port"
-    if not current.exists() and (old / "ready.json").is_file():
-        move(old, current)
-    if old.exists() or (current.exists() and not (current / "ready.json").is_file()):
-        raise RuntimeError(f"Check the existing C port folders in {folder} before retrying.")
-    if current.exists():
+def add_classic(directory, manifest, ready):
+    """Add the movie and online player on demand without copying any tracks."""
+    check_space(directory.parent, BUILD, "The classic player needs")
+    target = TARGETS[0]
+    name = player(target)
+    current = directory / name
+    if current.exists() or current.is_symlink():
+        raise RuntimeError(f"An unrecognized player already exists at {current}. Please check it before retrying.")
+    with tempfile.TemporaryDirectory(prefix="classic-", dir=directory.parent) as staging:
+        new = Path(staging)
+        shutil.copyfile(directory / psxhost.SDL, new / psxhost.SDL)
+        compile_target(target, directory / DISC, manifest, output=new)
+        check_player(directory, manifest, binary=new / name)
+        record = {**ready, "native_only": False, "files": {**ready["files"], name: digest(new / name)}}
+        marker = new / "ready.json"
+        marker.write_text(json.dumps(record), encoding="utf-8")
+        (new / name).rename(current)
         try:
-            saved = json.loads((current / "ready.json").read_text(encoding="utf-8"))
-            if saved == preview_receipt(current, version):
-                say("The C port is ready.")
-                return
-        except (OSError, ValueError):
-            pass
-    say("Building the experimental C player. The regular player stays available.")
-    check_space(folder, 2 * BUILD, "The C player needs")
-    with tempfile.TemporaryDirectory(prefix="preview-", dir=folder) as work:
-        new = Path(work) / PREVIEW
-        new.mkdir()
-        compile_target(TARGETS[0], directory / DISC, manifest, preview=new)
-        shutil.copyfile(ENGINE / psxhost.SDL, new / psxhost.SDL)
-        check_player(directory, manifest, preview=new)
-        (new / "ready.json").write_text(json.dumps(preview_receipt(new, version)), encoding="utf-8")
-        promote(new, current, old)
-    say("The C port is ready.")
+            marker.replace(directory / "ready.json")
+        except OSError:
+            current.rename(new / name)
+            raise
+    say("The classic player is ready.")
 
 
 def install_roster(args, folder):
@@ -370,7 +370,7 @@ def parse_args(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument("--disc", type=Path, help="verify and build from your original US disc")
     parser.add_argument("--setup-only", action="store_true")
-    parser.add_argument("--port", action="store_true", help="use the offline C port with translated fallbacks")
+    parser.add_argument("--port", "--native", action="store_true", help="standalone offline C player without movies")
     parser.add_argument("--smoke-test", action="store_true", help="check local startup and exit")
     parser.add_argument("--verify-reference", action="store_true", help="check the pinned movie and exit")
     parser.add_argument("--mode", choices=("solo", "two", "mixed"), default="solo")
@@ -400,7 +400,7 @@ def parse_args(argv):
     if args.input_delay is not None and not (args.host or args.relay_host):
         parser.error("--input-delay requires --host or --relay-host.")
     if args.port and (args.host or args.join or args.relay):
-        parser.error("The experimental C player is for offline play.")
+        parser.error("Native C is for offline play. Choose Classic for online matches.")
     if args.roster and (args.host or args.join or args.relay):
         parser.error("Online matches are played without the fighters from Jedi Knight.")
     if (args.jkdf2 or args.mots) and not args.build_roster:
@@ -427,15 +427,14 @@ def main(argv=None):
         install_roster(args, folder)
         return 0
     say("Checking the disc and local installation...")
-    rebuilt = args.disc is not None or not cached(current, manifest, version)
-    if rebuilt:
-        install(args.disc or current / DISC, folder, manifest, version)
-    if args.port:
-        ensure_preview(current, manifest, version)
-    if args.smoke_test and args.port:
-        check_player(current, manifest, preview=folder / PREVIEW)
-    elif args.smoke_test and not rebuilt:
-        check_player(current, manifest)
+    ready = installed_state(current, manifest, version) if args.disc is None else None
+    needs_classic = not args.port or args.verify_reference
+    if ready is None:
+        install(args.disc or current / DISC, folder, manifest, version, native_only=not needs_classic)
+    elif ready["native_only"] and needs_classic:
+        add_classic(current, manifest, ready)
+    elif args.smoke_test:
+        check_player(current, manifest, binary=(current / native_player()) if args.port else None)
     if args.verify_reference:
         check_player(current, manifest, reference=True)
     if args.build_roster:

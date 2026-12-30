@@ -151,7 +151,22 @@ static ref build_pair(uint32_t choice, int side, ref model, ref motion, ref shad
     ref actor = actor_load(model, 0, 1, side);
     animator_add(actor, motion, 0, 0, 1);
     body_add(actor);
-    ref player = fighter_add(actor, g_actor_entry[side][g_characters[row].actor][0]);
+    unsigned kind = g_characters[row].actor;
+#ifdef PSYQ_PORT_ONLY
+    /* data/overlays-us.tsv, in the order of the two entry tables at
+     * 8008d4c0. Different costumes and imports can share one moveset. */
+    static const char *const modules[9][2] = {
+        {"hs_a", "hs_b"}, {"al_a", "al_b"}, {"ch_a", "ch_b"},
+        {"th_a", "th_b"}, {"ho_a", "ho_b"}, {"ls_a", "ls_b"},
+        {"bf_a", "bf_b"}, {"le_a", "le_b"}, {"dv_a", "dv_b"},
+    };
+    if (kind >= 9 || (unsigned)side > 1) {
+        bios_exit(1);
+        return 0;
+    }
+    port_overlay_loaded(modules[kind][side]);
+#endif
+    ref player = fighter_add(actor, g_actor_entry[side][kind][0]);
     struct fighter *f = AT(struct fighter, player);
     f->side = side;
     f->mirrored = side ^ 1;

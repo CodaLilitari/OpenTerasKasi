@@ -11,7 +11,11 @@
 /* 8006de20 */ void AddPrim(uint32_t *head, ref packet_address);
 /* 8006ded4 */ void SetSemiTrans(uint8_t packet[8], int32_t on);
 /* 8006defc */ void SetShadeTex(uint8_t packet[8], int32_t raw);
+/* 8006df24 */ void SetPolyF3(uint8_t packet[20]);
 /* 8006df38 */ void SetPolyFT3(uint8_t packet[32]);
+/* 8006df4c */ void SetPolyG3(uint8_t packet[28]);
+/* 8006df60 */ void SetPolyGT3(uint8_t packet[40]);
+/* 8006df74 */ void SetPolyF4(uint8_t packet[24]);
 /* 8006df88 */ void SetPolyFT4(uint8_t packet[40]);
 /* 8006df9c */ void SetPolyG4(uint8_t packet[36]);
 /* 8006dfb0 */ void SetPolyGT4(uint8_t packet[52]);

@@ -17,6 +17,23 @@ import check_runs  # noqa: E402
 
 
 class AudioCheck(unittest.TestCase):
+    def test_standalone_uses_its_own_build_keys_and_pins(self):
+        args = ["--exe", "test.exe", "--disc", "test.cue", "--native", "--case", "fight-2200"]
+        def inspect(path, manifest, runs, out, **kwargs):
+            self.assertEqual(path.name, "native-runs-us.json")
+            case, cmd = runs[0]
+            self.assertEqual(case["input"], "runs/arcade-fight.txt")
+            self.assertEqual(out, check_runs.build_headless.build_paths(False, True)[1] / "check-runs")
+            self.assertEqual(Path(cmd[cmd.index("--input") + 1]).read_text().splitlines()[:2],
+                             ["650 START 10", "800 START 10"])
+            self.assertFalse(kwargs["update"])
+            return 0
+
+        with (patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(args, 0)) as build,
+              patch.object(check_runs.psxruns, "check_cases", side_effect=inspect)):
+            self.assertEqual(check_runs.main(args), 0)
+            self.assertIn("--native", build.call_args.args[0])
+
     def test_port_uses_a_separate_player_and_cannot_update_references(self):
         args = ["--exe", "test.exe", "--disc", "test.cue", "--port", "--case", "fight-2200"]
         with (patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(args, 0)) as build,
@@ -85,9 +102,26 @@ class Installed(unittest.TestCase):
             change.start()
             self.addCleanup(change.stop)
 
+    def test_native_setup_replays_the_installed_player_without_building_classic(self):
+        game = self.home / "game"
+        game.mkdir()
+        (game / "ready.json").write_text('{"native_only": true}')
+        with self.assertRaisesRegex(SystemExit, "Classic is missing"):
+            check_runs.main(["--installed"])
+        with self.assertRaisesRegex(SystemExit, "Native C is missing"):
+            check_runs.main(["--installed", "--native"])
+        player = game / self.setup.native_player()
+        player.touch()
+        with patch.object(check_runs.psxruns, "check_cases", return_value=0) as check:
+            self.assertEqual(check_runs.main(["--installed", "--native"]), 0)
+        cases = check.call_args.args[2]
+        self.assertEqual(len(cases), 7)
+        self.assertTrue(all(Path(cmd[0]) == player for _case, cmd in cases))
+
     def test_every_case_runs_in_the_installed_folder(self):
         (self.home / "game").mkdir()
         (self.home / "game/ready.json").write_text("{}")
+        (self.home / "game" / self.setup.player(self.setup.TARGETS[0])).touch()
         with patch.object(check_runs.psxruns, "check_cases", return_value=0) as check:
             self.assertEqual(check_runs.main(["--installed"]), 0)
         manifest = json.loads(check_runs.MANIFEST.read_text(encoding="utf-8"))

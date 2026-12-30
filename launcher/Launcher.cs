@@ -46,7 +46,7 @@ namespace DiscLauncher {
         public static readonly bool Fire = true;
 #else
         public const string Name = "OpenTerasKasi", Serial = "SLUS-00562", Subtitle = "MASTERS OF TERÄS KÄSI";
-        public const string Need = "Drop your original US CUE sheet below, or browse for it. Keep all 17 tracks together with the CUE.";
+        public const string Need = "Choose the US CUE with all 17 tracks. Native C starts at the title. Classic includes movies.";
         public const string Drop = "Drop your CUE sheet here, or paste its path";
         public const string Filter = "US disc CUE sheet (*.cue)|*.cue";
         public const string Join = "P1 chooses VS MODE on the main menu for two players.";
@@ -109,7 +109,7 @@ namespace DiscLauncher {
                     case "--verify-reference": o.Verify = true; continue;
                     case "--smoke-test": o.Smoke = true; continue;
 #if TERAS
-                    case "--port": o.Port = true; continue;
+                    case "--native": case "--port": o.Port = true; continue;
 #endif
                     case "--play": o.Play = true; continue;
                     case "--help": o.Help = true; continue;
@@ -176,7 +176,7 @@ namespace DiscLauncher {
             if (Relay == null && (RelayHost || Room != null)) throw new ArgumentException("Room settings require a relay.");
             string address = Host ?? Join ?? Relay;
             if (address != null) {
-                if (Port) throw new ArgumentException("The experimental C player is for offline play.");
+                if (Port) throw new ArgumentException("Native C is for offline play. Choose Classic for online matches.");
                 if (Addon) throw new ArgumentException(Game.AddonOffline);
                 if (Mode != null && Mode != "solo") throw new ArgumentException("Use one local player for online play.");
                 if (!Regex.IsMatch(address,@"\A[a-zA-Z0-9][a-zA-Z0-9._-]*(?::[0-9]+)?\z"))
@@ -302,7 +302,7 @@ namespace DiscLauncher {
                     Console.WriteLine("  --verify-reference           Check against the reference movie");
                     Console.WriteLine("  --smoke-test                 Verify the local player");
 #if TERAS
-                    Console.WriteLine("  --port                       Use the offline C port preview with translated fallbacks");
+                    Console.WriteLine("  --native                     Play offline in native C, without movies");
 #endif
                     Console.WriteLine("  --play                       Start directly using the selected options");
                     Console.WriteLine("  --input-delay FRAMES         Set host delay from 1 to 30 frames");
@@ -943,7 +943,7 @@ namespace DiscLauncher {
             o.Plain3d=!steady.Checked; o.SmoothTextures=smooth.Checked; o.Fullscreen=full.Checked;
             if (Game.Displays.Length>0) o.Display=Game.Displays[display];
 #if TERAS
-            o.Port=withPort && online==null && !choosing;
+            o.Port=withPort && online==null;
 #endif
             o.Addon=withAddon && built && online==null;
             return o;
@@ -1236,10 +1236,12 @@ namespace DiscLauncher {
             select.BringToFront();
 #if TERAS
             var badge=Caption(main,"●    Installed   /   " + Game.Serial + "   /   US",42,90,305,30,16,Game.Accent,true);
-            usePort.Text="C port preview (offline)"; usePort.Font=FontAt(15,false);
+            heading.Width=S(232);
+            usePort.Text="Native C (no movies)"; usePort.Font=FontAt(15,false);
             usePort.ForeColor=Game.Text; usePort.Cursor=Cursors.Hand;
-            Place(main,usePort,365,88,275,32);
-            tips.SetToolTip(usePort,"Uses hand-written C with translated fallbacks. First use builds a separate player.");
+            Place(main,usePort,278,2,217,32);
+            usePort.BringToFront();
+            tips.SetToolTip(usePort,"Start at the title in offline native C. Turn this off for Classic with movies and online play.");
             usePort.Click+=delegate { withPort=usePort.Checked; SaveSettings(); Info(); };
 #else
             var badge=Caption(main,"●    Local installation     /     " + Game.Serial + "     /     US retail",42,90,590,30,16,Game.Accent,true);
@@ -1291,9 +1293,6 @@ namespace DiscLauncher {
             pathField.Visible=setup;
             main.Controls["find"].Visible=setup && installed;
             main.Controls["local"].Visible=!setup;
-#if TERAS
-            usePort.Visible=!setup;
-#endif
             if (setup) {
                 int w=installed ? 450 : 601;
                 pathField.Width=S(w); disc.Parent.Width=S(w-2); disc.Width=S(w-26);
@@ -1326,8 +1325,8 @@ namespace DiscLauncher {
             usePort.Enabled=online==null && !busy;
             usePort.Checked=online==null && withPort;
             if (!choosing) intro.Text=usePort.Checked
-                ? "First use builds a separate player with translated fallbacks. Your saves stay shared."
-                : "Your disc is installed on this PC. Choose your players, then press Play.";
+                ? "Offline play starts at the title. Turn off Native C for Classic with movies and online play."
+                : "Classic plays movies and supports online matches. Both players share your saves.";
 #endif
             status.ForeColor=Game.Text;
             tips.SetToolTip(status,"");
@@ -1336,7 +1335,11 @@ namespace DiscLauncher {
                 return;
             }
             status.Text=online!=null ? "Use matching builds. Network play is experimental." :
-                        mode!=0 ? Game.Join : choosing ? "The first build may take a few minutes." :
+                        mode!=0 ? Game.Join :
+#if TERAS
+                        choosing && withPort ? "Setup copies your tracks once. You can add Classic later without the disc." :
+#endif
+                        choosing ? "The first build may take a few minutes." :
                         (wasd ? "WASD" : "Arrow keys") + " for movement. Press Enter or Start to begin.";
         }
 
