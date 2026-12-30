@@ -1,4 +1,4 @@
-OpenTerasKasi   /   US   /   Windows x64   /   v0.5.1
+OpenTerasKasi   /   US   /   Windows x64   /   v0.6.0
 
 Extract this entire ZIP into a writable folder. Open OpenTerasKasi.exe.
 Select your original US Masters of Teras Kasi CUE (SLUS-00562). Keep all
@@ -6,7 +6,13 @@ Select your original US Masters of Teras Kasi CUE (SLUS-00562). Keep all
 the correct indexes. A data-only ISO leaves out the 16 audio tracks.
 Extract any compressed disc archive first.
 
-Leave the launcher open while it verifies the disc and builds the player.
+Choose Native C (no movies) to play from the title with no local compile.
+Leave it off for Classic with the original movies. Both share disc files,
+saves and fighters. You can switch later without inserting the disc again.
+For online Versus, match versions, Native C settings and screen ratios.
+The extra Jedi Knight fighters are for offline play.
+
+Leave the launcher open while it verifies the tracks and sets up the game.
 The tools are bundled, so setup works offline. Open the same EXE to play
 again. Use the controls page for keyboard and SDL3 gamepad mappings, and
 the picture page for widescreen, sharpness and the life bars.
@@ -14,6 +20,7 @@ the picture page for widescreen, sharpness and the life bars.
 Do you own Star Wars Jedi Knight: Dark Forces II or Mysteries of the Sith?
 The fighters page makes up to 34 more fighters and six arenas from your own
 copy. It finds the games of Steam and GOG, or choose their folders.
+Rebuild an older roster once to hear the revised voices and effects.
 
 Setup, saves and the latest setup.log live under
 %LOCALAPPDATA%\OpenTerasKasi\us
@@ -25,14 +32,18 @@ manually. Each installation requires your approval. The new release goes
 beside this folder and reuses your local disc and saves.
 
 Optional checks from PowerShell in this folder
+  .\OpenTerasKasi.exe --native --smoke-test
   .\OpenTerasKasi.exe --smoke-test
   .\OpenTerasKasi.exe --verify-reference
+
+The last two checks add Classic if needed.
 
 Optional local MCP tools for a separate offline session after setup
   .\app\python\python.exe -I -B -X utf8 .\app\psxmcp.py --print-config
 Add the printed entry only to a trusted client. It can receive game frames.
+Use native-fight for Native C or native-roster after building the fighters.
 No MCP service or client registration is enabled by default.
 
 Guide and source
-https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.5.1/docs/windows-launcher.md
+https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.6.0/docs/windows-launcher.md
 Credits and licenses are under app\notices.

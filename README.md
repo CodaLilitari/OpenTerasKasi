@@ -1,24 +1,25 @@
 # OpenTerasKasi
 
-OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) for the PlayStation. Its launcher, for Windows and Linux, builds it locally from your own US disc (`SLUS-00562`). [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp) translates the game's MIPS code into C ahead of time and replaces Sony's PSY-Q libraries with native code.
+Play **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) on Windows or Linux with your own US PlayStation disc. **v0.6.0** includes two players. **Native C** starts at the title and runs the fights, menus and optional Jedi Knight roster without any recompiled game code. **Classic** plays the original movies too. Both use the same disc files, memory cards and controls.
 
 ## Play on Windows or Linux
 
 | Windows 10 or 11, x64 | Linux, x64 |
 | :---: | :---: |
-| **[OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/OpenTerasKasi-US-win64.zip)** | **[OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/OpenTerasKasi-US-linux-x64.tar.gz)** |
+| **[OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/OpenTerasKasi-US-win64.zip)** | **[OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/OpenTerasKasi-US-linux-x64.tar.gz)** |
 | with .NET Framework 4.8 | with glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 or Fedora 36 |
 | [Windows guide](docs/windows-launcher.md) | [Linux guide](docs/linux-launcher.md) |
 
-[v0.5.1 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/SHA256SUMS.txt)
+[v0.6.0 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.6.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/SHA256SUMS.txt)
 
 1. Extract the entire package and open **`OpenTerasKasi.exe`** on Windows, or **`OpenTerasKasi`** on Linux. Keep the `app` folder beside it.
 2. Drop your US **CUE** (`SLUS-00562`) onto the window, or choose **Browse…**. Keep all [17 tracks](docs/disc-notes.md) with it, including the 16 music tracks. A data-only ISO will not work.
-3. Choose **Set up and play**. The launcher verifies the disc, copies it and builds the player offline. The first build can take a few minutes. The package includes Python, the compiler and SDL3.
+3. Check **Native C (no movies)** to start at the title. Leave it unchecked for **Classic**, the default with movies.
+4. Choose **Set up and play**. Setup checks and copies your tracks offline. Native C is ready to run. Classic takes a few extra minutes to compile locally. The package includes Python, the compiler and SDL3.
 
-**Next time**, open the same file and choose **Play**. You can put away your original disc image after setup. Keep a backup in case you need to reinstall.
+**Next time**, open the same file and choose **Play**. Switch players with the same checkbox. If you chose Native C first, the launcher can build Classic later from its local copy. Keep your original disc image as a backup.
 
-**Do you own Jedi Knight or Mysteries of the Sith too?** Choose **Fighters** in the launcher. It makes [up to 34 more fighters and six arenas](#fighters-from-jedi-knight) from your own copy.
+**Own Jedi Knight or Mysteries of the Sith?** Choose **Fighters** in the launcher. It makes [up to 34 more fighters and six arenas](#fighters-from-jedi-knight) from your own copy.
 
 | First launch · Set up and play | Later launches · Play |
 | --- | --- |
@@ -30,20 +31,16 @@ OpenTerasKasi is a native PC port in the making of **Star Wars: Masters of Terä
 
 ## Project status
 
-The native build runs the intro movies, Arcade and two-player Versus, with all 18 fighter overlays, SPU sound effects and Red Book music from the disc. See [the combat and audio notes](docs/second-run.md).
+### What changed in v0.6.0
 
-**Coming from an earlier version?** [Updating](docs/windows-launcher.md#coming-from-an-earlier-version) keeps your disc copy, saves and settings. For online play, both players need v0.5.0 or v0.5.1.
+- **A standalone [C player](docs/port.md).** Character selection, all 18 fighter overlays, combat, rounds, results, Practice, card saves and the custom roster run in C. It builds without the game and reads your files at play time. The [source coverage](docs/port.md#what-is-native) is 1,079 of 1,084 nonempty game routines. Native C omits movie playback, including the opening and ending movies.
+- **[Fighter voices and effects](docs/port.md#listen-to-an-import).** Rebuild older packs in **Fighters** to hear Jerec's campaign voice in place of borrowed grunts. Repeated hits cycle through takes and simultaneous hurt reactions no longer pile up on one fighter. The mixer also handles loud overlapping effects more cleanly.
+- **[Online Versus](docs/online.md).** Use the same release, the same Native C setting and the same screen ratio. Windows and Linux can play together. Extra fighters and arenas stay offline.
+- **[Local testing](docs/windows-launcher.md#local-mcp-control).** Native C has its own MCP presets. `native-roster` uses the in-game selector and plays a Practice match with your imported fighters.
 
-**New in v0.5.0:**
+[Upgrading](docs/windows-launcher.md#coming-from-an-earlier-version) reuses your disc copy, saves and settings. The [Picture](docs/picture.md) page still offers widescreen, higher resolutions and the optional lightsaber display.
 
-- **[Fighters from Jedi Knight](docs/roster.md).** Up to 34 fighters and six arenas, made on your PC from your own copy of *Dark Forces II*, *Mysteries of the Sith* or both. The launcher has a page for it.
-- **[A new display](docs/picture.md#the-new-display).** Lightsabers for life bars, names in Aurebesh, and new letters for all other texts. The launcher's **Picture** page has the game's own display too.
-
-v0.5.1 clears a thin line of stray colors from the picture's edges.
-
-v0.4.0 brought [the picture](docs/picture.md): widescreen, up to 8 times the console's resolution, steady fighters and straight floors.
-
-Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-29-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
+There are [seven native recordings](data/native-runs-us.json) and [eight Classic recordings](data/runs-us.json). They check the players separately, including frame hashes, audio and memory-card behavior. See [how we compare them](docs/port.md#compare-the-code).
 
 [Screenshots](docs/screenshots/README.md) · [The picture](docs/picture.md) · [Fighters from Jedi Knight](docs/roster.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
 
@@ -71,7 +68,7 @@ The [launcher gallery](docs/screenshots/README.md#launcher) shows the interface.
 
 ## Keyboard and gamepads
 
-Choose a player mode in the launcher. Open [**Controls**](docs/screenshots/windows-controls.png) to switch between **Classic** and **WASD**. The table below shows Classic.
+Choose a player mode in the launcher. Open [**Controls**](docs/screenshots/windows-controls.png) to switch between **Classic** and **WASD**. The table below shows the Classic key layout. The engine choice is independent of the keyboard layout.
 
 - **Solo** lets P1 use the keyboard or first SDL3 gamepad.
 - **Two players** supports a shared keyboard or two gamepads in connection order. If a pad disconnects, the other stays on its port.
@@ -107,7 +104,7 @@ If you own **Star Wars Jedi Knight: Dark Forces II** or **Mysteries of the Sith*
 
 ## Build from source
 
-The [Windows and Linux packages](#play-on-windows-or-linux) handle compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.5.1 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/OpenTerasKasi-v0.5.1-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
+The [Windows and Linux packages](#play-on-windows-or-linux) include the standalone player and handle Classic compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.6.0 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/OpenTerasKasi-v0.6.0-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
 
 The source GUI uses Python 3.10+ with Tk or a local browser. Building the windowed player from source also requires a C11 compiler and SDL3 development files. In the source GUI, choose a mode under **Players, Controls & Online Lobbies**. Rebuild after updating the toolkit.
 
@@ -123,20 +120,20 @@ In the source GUI, follow these steps.
 
 The setup tool keeps separate extraction folders for different ZIP backups under `disc/` in your work folder. Each distinct backup can take another disc’s worth of space. It verifies overlay contents against the project hashes.
 
-## Goals
-
-Same long-term targets as OpenMKSF, OpenDemolition, and OpenEhrgeiz: true library-level native port (all eight hardware device models already retired via `--disable-device`), deterministic 2P online multiplayer (Direct P2P + NAT-friendly UDP Relay — already live!), higher resolution and widescreen ([in place](docs/picture.md)), HD texture packs, custom button rebinding, save states, and shorter loads.
-
 ## Trying the C port from source
 
-The [C port and comparison guide](docs/port.md) covers the **Experimental C port with recompiled fallbacks** switch in the source GUI and the equivalent `--port` option. You can keep both players built side by side. This work is newer than the v0.5.1 downloads. The original game code still handles parts of each match, including fighter overlays.
+Choose **Native C (no movies)** in the source GUI, or use `python -B tools/build_play.py --native` to build from source alone. For play, supply the US executable, CUE and `--run`. The [C port guide](docs/port.md) includes a complete command, [listening tests](docs/port.md#listen-to-an-import) and coverage checks. Developers can still use `--port` for a mixed comparison build.
 
-An updated [Jedi Knight roster](docs/roster.md#sounds) fixes overlapping hurt voices and skipped takes. Rebuild the roster to hear Jerec’s new campaign voice selections. The [listening test](docs/port.md#listen-to-an-import) records what the game actually plays.
+Development output defaults to a folder beside the checkout, separated by operating system. Set `OTK_WORK` before running the tools to choose another location. Keep the work folder and your game files outside Git.
+
+## Goals
+
+Keep improving fidelity against Classic, including presentation and timing. Future work includes custom button mapping, save states and shorter loads.
 
 ## What is known today
 
 - **The disc.** 17 tracks: one `MODE2/2352` data track (45,921 sectors) with four files (`/FILE.WFF`, `/MOVIE.STR`, `/SLUS_005.62`, `/SYSTEM.CNF`) plus 16 Red Book CD-DA audio tracks (Tracks 02–17). Hashes in [data/disc-us.json](data/disc-us.json), ISO file list in [data/disc-files-us.tsv](data/disc-files-us.tsv).
-- **Main executable + 18 fighter code overlays.** `SLUS_005.62` loads at `0x80010000..0x800AB800` (entry `0x80065A44`, 1,095 functions, 88,468 instructions). Its 78-entry `FILE.WFF` / `MOVIE.STR` table sits at `0x8008F188..0x8008F8D8` ([disc notes](docs/disc-notes.md#filewff-and-moviestr-table)). Each `.plr` fighter archive carries a MIPS-I fighter-controller overlay at `+0x34800` (Slot A at `0x80151000+`, Slot B at `0x801A7800+`); deduplicated across costumes, all **18 unique fighter overlays** are catalogued in [data/overlays-us.tsv](data/overlays-us.tsv) and sliced at build time from the user's disc image.
+- **Main executable + 18 fighter code overlays.** `SLUS_005.62` loads at `0x80010000..0x800AB800` (entry `0x80065A44`, 1,095 functions, 88,468 instructions). Its 78-entry `FILE.WFF` / `MOVIE.STR` table sits at `0x8008F188..0x8008F8D8` ([disc notes](docs/disc-notes.md#filewff-and-moviestr-table)). Each `.plr` fighter archive carries a MIPS-I fighter-controller overlay at `+0x34800` (Slot A at `0x80151000+`, Slot B at `0x801A7800+`); deduplicated across costumes, all **18 unique fighter overlays** are catalogued in [data/overlays-us.tsv](data/overlays-us.tsv) and identified by metadata in Native C. Classic extracts and recompiles the overlays at setup.
 - **Native PSY-Q library boundary, zero device models.** **0 game functions** below `0x80065A44` touch an I/O register. 73 PSY-Q library functions (`libspu`, `libcd`, `libpress`, `libetc`, `libapi`, `libgpu`) go to psyq-recomp's native code through `src/`, so every pinned run in [data/runs-us.json](data/runs-us.json) passes with `--disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers`. [Each call is compared with the original](probes/README.md).
 
 ## Command-line workflow (use your own disc)
@@ -156,7 +153,7 @@ python -B tools/gui.py --extract-only --disc "../psx-work/motk/Star Wars - Maste
 python -B tools/check_runs.py --exe ../psx-work/motk/extracted/SLUS_005.62 --disc "../psx-work/motk/Star Wars - Masters of Teras Kasi/Star Wars - Masters of Teras Kasi.cue"
 ```
 
-This recompiles `SLUS_005.62` and all 18 fighter overlays into `generated/slus_00562/`, builds `build/motk-headless`, and checks the eight pinned device-free runs against `data/runs-us.json`. Needs a C11 compiler (`gcc` or `clang`). Nothing it writes is committed.
+This Classic check recompiles `SLUS_005.62` and all 18 fighter overlays into `generated/slus_00562/`, builds `build/motk-headless`, and checks the eight pinned device-free runs against `data/runs-us.json`. Needs a C11 compiler (`gcc` or `clang`). The paths are relative to the development work folder. Add `--native` for the standalone player and its seven recordings.
 
 After updating, run `git submodule update --init` and rebuild. The checkers use the shared Python tools in the pinned `psyq-recomp` revision. For `fight-2200` use the CUE with its audio tracks. The check compares the CD-DA sector count and the WAV hash. Each run uses fresh files. `--update` replaces the reference manifest only if every selected case completes and passes the output checks.
 
@@ -180,7 +177,7 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, the optional [Jedi Knight roster](docs/roster.md) and its importer, build/check scripts, screenshots, and documentation
-- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration, and contributed the incremental C port, roster audio changes and comparison tools.
+- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration, and contributed the incremental C port, roster audio changes and comparison tools. Coda implemented the standalone C player, engine selection, native online play, MCP presets and roster audio checks.
 - **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), [the picture](docs/picture.md): widescreen, steady models and textures in perspective, [the new display](docs/picture.md#the-new-display), and the roster's movesets, weapons, sounds, campaign bosses and arenas
 
 The Aurebesh of the new display is from *Aurebesh AF* by [**AurekFonts**](https://aurekfonts.github.io), in the public domain (CC0).

@@ -13,7 +13,7 @@
   "status": "released",
   "targets": ["Windows", "Linux"],
   "toolchain": "psyq-recomp",
-  "approach": "Static recompilation with native PSY-Q replacements and an optional incremental C port",
+  "approach": "Standalone C gameplay and a Classic static recompilation option with native PSY-Q replacements",
   "maintainers": [{ "name": "Andrei Kiralv", "link": "https://github.com/CodaLilitari" }],
-  "notes": "Arcade, Practice and two-player Versus run, with the disc's own music, and two players can fight online. The launcher builds it from your own disc image, music tracks included."
+  "notes": "Arcade, Practice and two-player Versus run, with the disc's own music, and two players can fight online. Use your own complete US disc. Native C starts at the title without movies. Classic includes movies. The optional offline roster imports fighters and arenas from your local Jedi Knight games."
 }
