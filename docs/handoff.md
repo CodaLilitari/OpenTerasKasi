@@ -2,26 +2,28 @@
 
 ## Pick up here (29 December 2026)
 
-Red moved the game to the current toolkit and gave it the picture it can have on today's screens. **v0.4.0 is the release with it.** Then it ran [on a real Windows PC](#on-a-real-windows-pc) for the first time, and **v0.4.1 repairs what was wrong there.**
+**v0.5.0 is the current release.** It has [fighters and arenas from Jedi Knight](roster.md), which the launcher makes from the player's own games, and [a new display](picture.md#the-new-display) for the fights. The releases before it brought [the picture](#new-since-v031) and ran [on a real Windows PC](#on-a-real-windows-pc) for the first time.
 
-### On the branch `feat/jk-mots-roster`: Jedi Knight's fighters
+### New in v0.5.0
 
-Vespera made the [optional roster](roster.md), with 30 fighters from Jedi Knight and Mysteries of the Sith. On 29 December Red refined it as Andrei wished, and added [six arenas](roster.md#the-arenas). **It is not in a release yet.**
+Vespera made the first [roster](roster.md), with 30 fighters from Jedi Knight and Mysteries of the Sith, and its importer. Red refined it as Andrei wished, added [six arenas](roster.md#the-arenas) and the display, and put both into the launchers.
 
+- **The Fighters page** of both launchers finds the player's games, builds the roster and plays with it. [setup_game.py](../launcher/setup_game.py) does it with three options, `--roster-state`, `--build-roster` and `--roster`, and [roster_setup.py](../tools/roster_setup.py) knows where the games are. An older roster is replaced only when the new one is whole. The packages have the importer, and NumPy and Pillow for it.
+- **The same roster everywhere.** The importer's files are the same on Windows and Linux, the pictures by their pixels. The order of an arena's faces hung on the last digits of a sine before.
 - **Heads sit on their necks,** and trunks and limbs hang on the game's own joints. The bosses keep their own proportions.
 - **Boc, Gorc, Pic and Maw** joined, so all seven Dark Jedi are there and the roster has 34. They are in Jedi Knight's campaign only, not in its multiplayer. Jerec, Sariss and Yun have the bodies of the campaign too. Their player skins are other models: Sariss has a ponytail there.
 - **Movesets, weapons, powers and sounds of their own** for all 34, from the player's files: [what each can do](roster-moves.md). The hilts, the blades' colors and lengths come from the games' scripts and models. Each hilt lies in the hand as it does there: [sabers.py](../tools/jk_roster/sabers.py) takes its place from the character's own model. Dark Kyle's is orange. Jerec has Force Destruction, on ↓ ↙ ← △.
 - **Six arenas** after Jedi Knight's places: the Valley of the Jedi, its tower with Maw's landing pad, the temple on Dromund Kaas, Canyon Oasis, Battleground Jedi and Jedi High School. They are built anew around this game's ring, from the levels' textures, props and sounds. **L2** and **R2** choose them. PeD_HeAd asks that nobody change his level without his permission. So the last one is built after it, and has nothing of it.
 - **[A new display](picture.md#the-new-display),** for the game with and without the roster: lightsabers for life bars, names in Aurebesh, and new letters for every text. [hud.c](../src/hud.c) notes what the game's own display says, and draws. [hud_draw.c](../src/hud_draw.c) has the shapes, [hud_font.h](../src/hud_font.h) the letters. Both launchers have it on their **Picture** page, and [picture.py](../tools/picture.py) as `--display`. `new` is the default. Andrei has seen it with both kinds of names and has not chosen between them yet.
 - **New in the player:** [roster_moves.c](../src/roster_moves.c), [roster_shots.c](../src/roster_shots.c), [roster_arenas.c](../src/roster_arenas.c) and [roster_sounds.c](../src/roster_sounds.c). New in the importer: most of [tools/jk_roster/](../tools/jk_roster/) from [anim.py](../tools/jk_roster/anim.py) to [weapons.py](../tools/jk_roster/weapons.py). What they rest on: [how the game keeps a fighter's moves](fighters.md) and [an arena](arenas.md).
-- **The pin** is the toolkit's branch [`overlay`](https://github.com/CodaLilitari/psyq-recomp/tree/overlay), `9d0aa1b`. It lets a game draw over the finished picture and its launchers offer the choice, and contains the branch `own-sounds`, with which it can play recordings of its own beside the console's. It has to go into the toolkit's `main` before the next release here.
-- **[How it was checked](roster.md#how-it-was-checked),** and what has not been tried. GitHub's [Packages workflow](../.github/workflows/packages.yml) builds and tries the branch when it is started by hand: `gh workflow run packages.yml --ref feat/jk-mots-roster`.
-- **A match with the roster begins with a hitch** of about a tenth of a second, while its textures load.
+- **The pin** is [`PINSHORT`](https://github.com/CodaLilitari/psyq-recomp/tree/PINLONG). A game can draw over the finished picture with it and play recordings beside the console's sound, and its launchers have the new row and the new page. If the port's own C crashes, the log now says where.
+- **Online,** both players need v0.5.0. The toolkit now counts a triangle's texture from [another of its corners](https://github.com/CodaLilitari/psyq-recomp/commit/8e4321e). That changes three pixels in the pictures of the eight recorded runs, and so the state that two players compare. Earlier versions are refused before the match.
+- **[How the roster was checked](roster.md#how-it-was-checked),** and [the release](#release-v050-for-windows-and-linux).
 
 **To pick it up:**
 
 1. **Play it** with sound and a gamepad on a PC. Damage and what the computer picks are set by measuring, not by feel.
-2. **The launchers have no way to the roster yet.** Only the source tools take one. A page in both launchers would need the importer's two Python packages, `numpy` and `Pillow`, in the packages.
+2. **A match with the roster begins with a hitch** of about a tenth of a second, while its textures load.
 3. **The guns of the game's own fighters** go through a lightsaber that turns the roster's bolts aside.
 4. **More arenas,** if anyone wants them. [arenas.py](../tools/jk_roster/arenas.py) has a function for each, and [arenas.md](arenas.md) the rules that the console and the camera set. Nothing splashes yet when someone falls into Canyon Oasis's pool.
 
@@ -48,7 +50,7 @@ Vespera made the [optional roster](roster.md), with 30 fighters from Jedi Knight
 - **When you compare drawing lists, take an odd step.** In the recorded Arcade fight the game draws on odd frames only. Every 20th frame shows its menus and not one moment of the fight.
 - **Both packages,** as GitHub built them: [Release v0.4.1](#release-v041-for-windows-and-linux) and [Release v0.4.0](#release-v040-for-windows-and-linux).
 - **On a Windows PC with a graphics card:** [below](#on-a-real-windows-pc).
-- **Not checked:** sound output and controllers on either system; Vulkan on a graphics card; two PCs over the internet.
+- **Not checked:** sound output and controllers on either system; two PCs over the internet.
 
 ### On a real Windows PC
 
@@ -60,7 +62,7 @@ Three things were wrong, in this and in earlier releases:
 2. **F1 stopped at 6×.** The launcher offers 8×, and now F1 does too.
 3. **Setup asked for too little space:** 456 MB, the size of the disc copy. The build needs 26 MB more. In between, it ended with “Translating slus_00562 failed” instead of a word about space.
 
-### On the main branch since v0.4.1: a graphics check
+### Also new in v0.5.0: a graphics check
 
 What is left to try on real hardware needed a person at the PC each time. A program can do part of it now.
 
