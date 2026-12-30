@@ -686,7 +686,8 @@ static void arrange(psx_render_vertex *v, psx_render_edit *e, uint32_t n) {
 
 void motk_picture_init(void) {
     const char *smooth = psx_picture_option("smooth");
-    if (!psx_gpu_hw) return;                                       /* nobody would see it */
+    (void)psx_picture_option("hud");                               /* known, or the player would refuse it */
+    if (!psx_gpu_hw) return;                                       /* nobody would see either */
     pic = calloc(1, sizeof *pic);
     if (!pic) return;
     pic->smooth = smooth && strcmp(smooth, "0") != 0;

@@ -103,6 +103,17 @@ class WindowsPackage(unittest.TestCase):
         self.assertEqual(json.loads(f"[{re.search(r' Sources = . (.+) .;', source)[1]}]"), list(roster_setup.GAMES))
         self.assertIn(f'#define GAME_ADDON_READY "{len(ROSTER_SPECS)} fighters and ', header)
 
+    def test_the_picture_options_are_known_without_a_graphics_driver(self):
+        """The player refuses an option that nobody asks for, and without a driver nothing of picture.c but this runs."""
+        import argparse
+        import picture
+        parser = argparse.ArgumentParser()
+        picture.add_options(parser)
+        passed = {word.partition("=")[0] for word in picture.player_options(parser.parse_args([])) if "=" in word}
+        source = (ROOT / "src/picture.c").read_text(encoding="utf-8")
+        before = source.partition("void motk_picture_init(void) {")[2].partition("if (!psx_gpu_hw) return;")[0]
+        self.assertEqual(set(re.findall(r'psx_picture_option\("(\w+)"\)', before)), passed)
+
     def test_the_linux_launcher_has_its_look_and_texts(self):
         folder = ROOT / "launcher/linux"
         for picture in ("banner.png", "icon.png"):

@@ -3,7 +3,7 @@
 GitHub builds the Windows and the Linux package. They are then tried with the real disc, which GitHub does not have, and published as they are.
 
 1. **Set the version** in [release.txt](../launcher/release.txt), in both `Start here.txt` files under [launcher/](../launcher) and in the links of the [README](../README.md), the guides and the [handoff](handoff.md). The [tests](../tests/test_packages.py) compare the first three. If rosters come out better than those of the last release, raise `VERSION` in [jk_roster](../tools/jk_roster/__init__.py), and the **Fighters** page tells the players.
-2. **Push a branch named `release-vX.Y.Z`.** The [Packages workflow](../.github/workflows/packages.yml) runs the tests, builds both packages and [tries each without a disc](https://github.com/CodaLilitari/psyq-recomp/blob/5bfab0ea624253ea25675aea6aa58f4444116ed0/tests/check_package.py): on Windows, and on Ubuntu, Debian, Fedora, Arch Linux and openSUSE.
+2. **Push a branch named `release-vX.Y.Z`.** The [Packages workflow](../.github/workflows/packages.yml) runs the tests, builds both packages and [tries each without a disc](https://github.com/CodaLilitari/psyq-recomp/blob/85360435d7b43fc95bfbdbbad56cda3121bc4484/tests/check_package.py): on Windows, and on Ubuntu, Debian, Fedora, Arch Linux and openSUSE.
 3. **Try the files with the disc.** Download `windows` and `linux` from the run's page. On each system:
    - a new installation from the disc;
    - an update: open the new package over an installation of the last release, without the disc;
