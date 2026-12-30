@@ -22,10 +22,11 @@ Vespera made the first [roster](roster.md), with 30 fighters from Jedi Knight an
 
 **To pick it up:**
 
-1. **Play it** with sound and a gamepad on a PC. Damage and what the computer picks are set by measuring, not by feel.
-2. **A match with the roster begins with a hitch** of about a tenth of a second, while its textures load.
-3. **The guns of the game's own fighters** go through a lightsaber that turns the roster's bolts aside.
-4. **More arenas,** if anyone wants them. [arenas.py](../tools/jk_roster/arenas.py) has a function for each, and [arenas.md](arenas.md) the rules that the console and the camera set. Nothing splashes yet when someone falls into Canyon Oasis's pool.
+1. **The next release needs the toolkit's branch `smooth-edges`** ([why](#release-v050-for-windows-and-linux)).
+2. **Play it** with sound and a gamepad on a PC. Damage and what the computer picks are set by measuring, not by feel.
+3. **A match with the roster begins with a hitch** of about a tenth of a second, while its textures load.
+4. **The guns of the game's own fighters** go through a lightsaber that turns the roster's bolts aside.
+5. **More arenas,** if anyone wants them. [arenas.py](../tools/jk_roster/arenas.py) has a function for each, and [arenas.md](arenas.md) the rules that the console and the camera set. Nothing splashes yet when someone falls into Canyon Oasis's pool.
 
 ### New since v0.3.1
 
@@ -93,7 +94,10 @@ Tried with the real disc and the packages from [this run](https://github.com/Cod
 - **On a real Windows PC,** the one [above](#on-a-real-windows-pc): this package was set up there in 34 seconds, unpacking included. It drew the recorded Arcade fight through Direct3D 12 and through Vulkan. At 1× the two pictures are the same to the bit, and 0.07 % of their pixels differ from the software renderer's. With Vulkan the stray line below the picture is gone.
 - **The roster on that PC:** a test copy of the package before this one, whose importer is the same, found both games by itself and built the roster in three minutes. Its files are the same as on Linux. Sariss against Kyle Katarn in Battleground Jedi ran at 187 frames a second, at 4× in widescreen through Direct3D 12.
 - **Online:** [a Windows against a Linux player](online.md#windows-against-linux), v0.5.0 with itself and with v0.4.1.
+- **The published release,** on both: its files are the ones that were tried. **Check now** in v0.4.1 finds it, installs it and goes on into the game, with the save and the settings kept.
 - **Not checked:** the same as [before](#checked). The Fighters page's window has not been used by hand on a real Windows PC either.
+
+**Found right after it was published:** a thin line of stray colors at the bottom of the picture and at its sides, when the window has more pixels than the picture. That is so at 4× on a 4K screen, where the line is one pixel wide, and it was so in every release before. It has another cause than the line that v0.5.0 repaired. The picture is enlarged with a smooth filter, which mixed in what lies beside it in video memory. The toolkit's branch [`smooth-edges`](https://github.com/CodaLilitari/psyq-recomp/tree/smooth-edges) stays inside the picture. With it the eight recorded runs come out the same, and in the recorded Arcade fight, compared in windows of four sizes, only the outermost pixels change.
 
 ## Release v0.4.1, for Windows and Linux
 
