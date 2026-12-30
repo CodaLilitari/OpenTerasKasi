@@ -51,6 +51,11 @@ SCENERY = 0x8000                    # our own, for roster_arenas.c
 Point = Sequence[float]
 
 
+def _whole(value: float) -> int:
+    """The nearest whole number. The last digits of a sine are not the same on every computer: they do not decide."""
+    return round(round(float(value), 4))
+
+
 def _p(*xyz: float) -> np.ndarray:
     return np.array(xyz, float)
 
@@ -440,13 +445,17 @@ class Stage:
         """The faces as parts: one texture and at most 66 corners each. Near ones come first, what lies on something before
         that, and scenery last: of two faces that are equally far for the game's sorting, it draws the later one first."""
         def far(faces: list[Face]) -> float:
-            return float(np.mean([np.hypot(f.at[:, 0], f.at[:, 2]).mean() for f in faces]))
+            return round(float(np.mean([np.hypot(f.at[:, 0], f.at[:, 2]).mean() for f in faces])), 5)
+
+        def around(face: Face) -> tuple[int, float, float]:
+            """Its ring, its direction and its height."""
+            x, y, z = (round(float(v), 4) + 0.0 for v in face.at.mean(0))
+            return _whole(far([face]) / 9), round(math.atan2(x, z), 4), y
 
         parts: list[tuple[tuple[int, int, float], ParsedBmdNode]] = []
         for skin, (page, x0, y0) in places.items():
             s = self.skins[skin]
-            faces = [f for f in self.faces if f.skin == skin]
-            faces.sort(key=lambda f: (round(float(np.hypot(f.at[:, 0], f.at[:, 2]).mean()) / 9), math.atan2(*f.at.mean(0)[[0, 2]])))
+            faces = sorted((f for f in self.faces if f.skin == skin), key=around)
             w, h = s.cell[0] - 2, s.cell[1] - 2
             mark = LISTED | TEXTURED | (GLOWS if s.glows else 0) | (BOTH_SIDES if s.both_sides else 0) | (SCENERY if s.behind else 0)
             mixing = 0 if s.clear is None else s.clear + 1      # of the whole part
@@ -469,12 +478,12 @@ class Stage:
 
             for face in faces:
                 light = face.light if len(face.light) else np.ones(len(face.at))
-                steps = [round(float(v) / FULL_LIGHT * 1023) for v in light]
+                steps = [_whole(v / FULL_LIGHT * 1023) for v in light]
                 if max(steps) - min(steps) <= 12:
                     steps = [steps[0]] * len(steps)
                 keys = []
                 for p, step in zip(face.at, steps):
-                    at = tuple(round(v) for v in (p[0] * ACROSS, p[1] * UP, p[2] * ACROSS))
+                    at = tuple(map(_whole, (p[0] * ACROSS, p[1] * UP, p[2] * ACROSS)))
                     if max(abs(v) for v in at) > FARTHEST:
                         raise ValueError(f"{skin} reaches {at}, farther than {FARTHEST} units")
                     keys.append((*at, step))
@@ -487,7 +496,7 @@ class Stage:
                     corners.setdefault(k, len(corners))
                 shaded = len(set(steps)) > 1 and not s.glows
                 flags = mark | (SHADED if shaded else 0) | (FOUR if len(keys) == 4 else 0)
-                listed = [(corners[k], x0 + 1 + round(float(uv[0]) * w), y0 + 1 + round(float(uv[1]) * h)) for k, uv in zip(keys, face.uv)]
+                listed = [(corners[k], x0 + 1 + _whole(uv[0] * w), y0 + 1 + _whole(uv[1] * h)) for k, uv in zip(keys, face.uv)]
                 # The console draws a four in the order of a Z: two corners of one side, then two of the other.
                 order = (0, 3, 1, 2) if len(keys) == 4 else (0, 1, 2)
                 groups.setdefault(flags, []).extend(listed[i] for i in order)
@@ -663,5 +672,5 @@ def arena_file(built: BuiltArena, title: str, place: int, ring: tuple[int, int, 
     head += title.encode("ascii").ljust(32, b"\0") + bytes(looks.data)
     head = head.ljust(0xD0, b"\0")
     for kind, (x, y, z) in fires:                       # they are in the world, where heights are halved already
-        head += struct.pack("<Iiii", kind, round(x * ACROSS), round(y * UP / 2), round(z * ACROSS))
+        head += struct.pack("<Iiii", kind, _whole(x * ACROSS), _whole(y * UP / 2), _whole(z * ACROSS))
     return head.ljust(HEADER_BYTES, b"\0") + body

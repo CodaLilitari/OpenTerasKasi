@@ -2,6 +2,7 @@
 src/roster_arenas.c without the game."""
 from __future__ import annotations
 
+from dataclasses import replace
 import math
 import random
 import struct
@@ -244,6 +245,19 @@ class TestDesigns(unittest.TestCase):
             first = next(i for i, skin in enumerate(order) if skin in scenery)
             self.assertFalse(set(order[:first]) & set(scenery), name)
             self.assertEqual(list(dict.fromkeys(reversed(order[first:]))), list(scenery), name)
+
+    def test_the_last_digits_of_a_sine_decide_nothing(self) -> None:
+        """They are not the same on Windows and on Linux. The arenas have to be."""
+        rnd = np.random.default_rng(6)
+        for name, stage in self.stages.items():
+            places, exact = stage._place(), stage.faces
+            numbers = {skin: i for i, skin in enumerate(places)}
+            parts = stage._parts(places, numbers)
+            stage.faces = [replace(face, at=face.at + rnd.uniform(-1e-12, 1e-12, face.at.shape)) for face in exact]
+            try:
+                self.assertTrue(stage._parts(places, numbers) == parts, name)
+            finally:
+                stage.faces = exact
 
     def test_a_ledge_of_the_games_is_no_step(self) -> None:
         """At one side of Bespin's and the Death Star's ring the game has a ledge of its own height."""

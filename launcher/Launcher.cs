@@ -1245,7 +1245,8 @@ namespace DiscLauncher {
 
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]
         static extern IntPtr SendMessage(IntPtr handle,int msg,IntPtr showWhileFocused,string text);
-        static void Cue(TextBox field,string text) {
+        void Cue(TextBox field,string text) {
+            if (preview) return;                     // a field that has one is drawn empty, whatever is in it
             SendMessage(field.Handle,0x1501,new IntPtr(1),text); // EM_SETCUEBANNER
         }
         void DiscMode(bool setup) {

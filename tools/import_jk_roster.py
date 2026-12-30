@@ -310,10 +310,10 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
     if args.move_list is not None:
         args.move_list.write_text(as_page(move_list), encoding="utf-8")
     if not args.dry_run and out_dir is not None:
-        (out_dir / "roster.tsv").write_text(format_roster_tsv(tsv_rows), encoding="utf-8")
+        (out_dir / "roster.tsv").write_text(format_roster_tsv(tsv_rows), encoding="utf-8", newline="\n")
         (out_dir / "arenas.tsv").write_text(
-            "# id, title\n" + "".join(f"{entry['id']}\t{entry['title']}\n" for entry in arena_entries), encoding="utf-8")
-        (out_dir / "moves.txt").write_text(as_text(move_list), encoding="utf-8")
+            "# id, title\n" + "".join(f"{entry['id']}\t{entry['title']}\n" for entry in arena_entries), encoding="utf-8", newline="\n")
+        (out_dir / "moves.txt").write_text(as_text(move_list), encoding="utf-8", newline="\n")
         manifest_doc = {
             "format": "OTK-ROSTER v1",
             "version": VERSION,
@@ -325,7 +325,7 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
         }
         (out_dir / "manifest.json").write_text(
             json.dumps(manifest_doc, indent=2) + "\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
         report(
             f"Wrote {len(tsv_rows)} fighter(s) and {len(arena_entries)} arena(s) to {out_dir} "
