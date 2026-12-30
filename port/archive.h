@@ -23,4 +23,5 @@ DATA(800ab77c, ref g_picture_tail)
 /* 80052fe0 */ void picture_fixed(ref file);
 /* 80052e10 */ ref archive_read(const char *path, ref destination, int32_t *bytes, int32_t wait);
 
+ref picture_next(ref file, int32_t clut_x, int32_t clut_y, int32_t x, int32_t y);
 #endif

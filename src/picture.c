@@ -399,9 +399,13 @@ static uint16_t copied(unsigned i) { return psx_gpu_peek_vram(COPY_X + (i * 37 &
 /* 0x8005F374: copy the screen, every other column of it, for a transition or as the background of the pause menu.
  * It waits for the drawing first. So only now the renderer can keep the picture as it really was. */
 void motk_copy_screen(psx_cpu *c, psx_func original, uint32_t pc) {
-    int num, den;
     (void)pc;
     original(c);
+    motk_picture_copy();
+}
+
+void motk_picture_copy(void) {
+    int num, den;
     if (!pic) return;
     psx_gte_get_widescreen(&num, &den);
     pic->kept = (float)num / (float)den;

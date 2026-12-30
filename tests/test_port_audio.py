@@ -11,6 +11,9 @@ import build_headless  # noqa: E402
 
 
 NAMES = """
+#define FUNCTION_InitGeom 0x80072d34u
+#define FUNCTION_star_field 0x80017f98u
+#define FUNCTION_StoreImage 0x8006ecb8u
 #define FUNCTION_TransferImage 0x8006ec54u
 #define FUNCTION_SpuSetCommonAttr 0x80067208u
 #define FUNCTION_SpuSetVoiceAttr 0x8006759cu
@@ -23,6 +26,8 @@ CHECK = r"""
 
 uint8_t psx_ram[PSX_RAM_MAX_SIZE], psx_scratchpad[PSX_SCRATCH_SIZE];
 uint32_t psx_ram_mask = PSX_RAM_MAX_SIZE - 1;
+static uint32_t entered;
+int port_visited(uint32_t pc) { return pc == entered; }
 static void require_field(uint64_t ignored, int offset, int bytes, int compared) {
     for (int i = offset; i < offset + bytes; ++i)
         assert(((ignored >> i) & 1u) == !compared);
@@ -33,6 +38,20 @@ int main(void) {
     *area = (struct psyq_rect){0, 0, 128, 256};
     assert(port_looks_at(FUNCTION(TransferImage), 1, ADDRESS(area), 2) == 65536);
     assert(port_looks_at(FUNCTION(TransferImage), 0, ADDRESS(area), 8) == 8);
+    assert(port_looks_at(FUNCTION(StoreImage), 1, ADDRESS(area), 2) == 65536);
+    assert(port_looks_at(FUNCTION(StoreImage), 0, ADDRESS(area), 8) == 8);
+    assert(!port_is_stack(0x1f80000c));
+    entered = FUNCTION(star_field);
+    assert(!port_is_stack(0x1f800008));
+    assert(port_is_stack(0x1f80000c));
+    assert(port_is_stack(0x1f80001c));
+    assert(!port_is_stack(0x1f800020));
+    assert(!port_is_stack(0x800a5f9c));
+    entered = FUNCTION(InitGeom);
+    assert(port_is_stack(0x800a5f9c));
+    assert(port_is_stack(0x800ab6d0));
+    assert(!port_is_stack(0x800ab6d4));
+    assert(!port_is_stack(0x1f80000c));
     area->w = -1;
     assert(port_looks_at(FUNCTION(TransferImage), 1, ADDRESS(area), 2) == 2);
     struct spu_common common = {.fields = 3};
@@ -73,7 +92,7 @@ class AudioSelectors(unittest.TestCase):
             exe = root / ("fields.exe" if sys.platform == "win32" else "fields")
             (root / "port_names.h").write_text(NAMES)
             (root / "check.c").write_text(CHECK)
-            subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", str(root),
+            subprocess.run([cc, "-std=c11", "-DSPY_REPLAY", "-Wall", "-Wextra", "-Werror", "-I", str(root),
                             "-I", str(build_headless.toolkit() / "runtime"), "-I", str(ROOT / "port"),
                             str(ROOT / "port" / "allowed.c"), str(root / "check.c"), "-o", str(exe)],
                            check=True, timeout=60)

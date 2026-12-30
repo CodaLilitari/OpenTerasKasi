@@ -65,8 +65,8 @@ static uint32_t space_needed(void) {
 }
 
 void options_startup(void) {
-    g_start_index = 8;
-    g_start_player = g_start_round = g_start_mode = 0;
+    g_picks[1] = 8;
+    g_start_player = g_start_round = g_picks[0] = 0;
     g_fight_flags = 0;
     g_arena = 4;
     g_no_space = g_slot = g_card_result = 0;

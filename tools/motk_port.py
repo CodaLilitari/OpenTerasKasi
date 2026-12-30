@@ -3,6 +3,7 @@
 
     python3 -B tools/motk_port.py setup --us /path/to/SLUS_005.62 /path/to/disc.cue
     python3 -B tools/motk_port.py coverage
+    python3 -B tools/motk_port.py picks --roster /path/to/roster
     python3 -B tools/motk_port.py capture --jobs 1
     python3 -B tools/motk_port.py fights --roster /path/to/roster jerec bossk
 
@@ -147,8 +148,56 @@ def fights(argv: list[str]) -> int:
     return 0
 
 
+def picks(argv: list[str]) -> int:
+    """Use the actual picker, including undo and a cross-page practice opponent."""
+    import check_roster_audio as audio
+    from port.check import folder_of
+
+    parser = argparse.ArgumentParser(prog="tools/motk_port.py picks")
+    parser.add_argument("--roster", required=True, type=Path)
+    args = parser.parse_args(argv)
+    folder = args.roster.expanduser().resolve(strict=True)
+    user = files()
+    roster = audio.audit(folder)
+    if not {"bossk", "jerec"} <= set(roster):
+        parser.error("use the standard Jedi Knight roster with Jerec and Bossk")
+    frames = 2980
+    options = [user["exe"], "--disc", user["disc"], "--stack", "0x" + DISC["system_cnf"]["STACK"],
+               "--waits", "0", "--frames", str(frames), "--input", str(ROOT / "runs/roster-select.txt"),
+               "--option", "roster=" + str(folder), "--option", "roster_audio_trace=1",
+               "--option", "roster_select_trace=1"]
+    edition = dataclasses.replace(US, runs=lambda: [("jk-picks", options)])
+    game = dataclasses.replace(GAME, editions=(edition,))
+    result = port.main(game, ["runs", "--sound", "--jobs", "1"])
+    if result:
+        return result
+    logs = folder_of(game, edition) / "follow"
+    expected = [
+        "page 1 cursors 0 8", "confirm 0 0 1 jerec", "undo 0 0", "confirm 0 0 1 jerec",
+        "page 2 cursors 1 1", "confirm 1 0 1 bossk", "fight 0 jerec", "fight 1 bossk",
+    ]
+    streams = []
+    for stem in ("jk-picks-reference", "jk-picks"):
+        if f"{frames} frames run" not in (logs / (stem + ".report")).read_text(errors="replace"):
+            raise SystemExit(f"{stem} did not reach frame {frames}")
+        text = (logs / (stem + ".log")).read_text(errors="replace")
+        events = [line for line in text.splitlines() if line.startswith("roster-select ")]
+        if events != ["roster-select " + step for step in expected]:
+            raise SystemExit(f"unexpected selection in {stem}: {events}")
+        p1, p2 = (audio.trace(text, roster[key]["slots"], side) for side, key in enumerate(("jerec", "bossk")))
+        if not any(e["slot"] == 132 for e in p1) or not any(e["slot"] in (3, 4) for e in p2):
+            raise SystemExit(f"{stem} missed the special or a dummy hit reaction")
+        streams.append([line for line in text.splitlines() if line.startswith("roster-audio play ")])
+    if streams[0] != streams[1]:
+        raise SystemExit("different sound events after picking Jerec and Bossk")
+    print(f"Matched page changes, undo, Jerec ({len(p1)} starts) and Bossk ({len(p2)} starts)")
+    return 0
+
+
 if __name__ == "__main__":
     outside_checkout(WORK)
+    if sys.argv[1:2] == ["picks"]:
+        sys.exit(picks(sys.argv[2:]))
     if sys.argv[1:2] == ["fights"]:
         sys.exit(fights(sys.argv[2:]))
     sys.exit(setup(sys.argv[2:]) if sys.argv[1:2] == ["setup"] else port.main(GAME))

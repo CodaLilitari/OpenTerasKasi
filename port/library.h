@@ -40,8 +40,10 @@ struct spu_common {
 /* 8006a42c */ int32_t CdRead(int32_t sectors, ref buffer, int32_t mode);
 /* 8006a534 */ int32_t CdReadSync(int32_t mode, uint8_t result[8]);
 /* 8006e990 */ int32_t DrawSync(int32_t mode);
+/* 8006eb24 */ int32_t ClearImage(const struct psyq_rect *area, uint32_t red, uint32_t green, uint32_t blue);
 /* 8006ec54 */ int32_t TransferImage(const struct psyq_rect *area, const uint16_t *pixels);
 /* 8006ecb8 */ int32_t StoreImage(const struct psyq_rect *area, uint16_t *pixels);
+/* 8006ed1c */ int32_t MoveImage(const struct psyq_rect *area, int32_t x, int32_t y);
 /* 8006ee98 */ ref ClearOTagR(ref table, int32_t count);
 static inline int32_t LoadImage(ref area, ref pixels) {
     return TransferImage(port_at(area), port_at(pixels));

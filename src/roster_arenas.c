@@ -288,16 +288,16 @@ static void decide(uint32_t number, int of_the_roster, const char *test) {
 
 /* The character select asks for the arena's file, and the match is loaded later. For the next opponent the loading
  * begins at once: it has got the number already when it asks for the file. */
-void motk_arenas_ask_for_file(psx_cpu *c, int of_the_roster, const char *test) {
-    if (!my.loading) decide(c->r[4], of_the_roster, test);
+uint32_t motk_arenas_ask_for_file(uint32_t number, int of_the_roster, const char *test) {
+    if (!my.loading) decide(number, of_the_roster, test);
     my.asked = 1;
-    c->r[4] = my.was = guest_u8(ADDR_ARENA);            /* the character select is just reading the buttons */
+    return my.was = guest_u8(ADDR_ARENA);            /* the character select is just reading the buttons */
 }
 
-void motk_arenas_match_begins(psx_cpu *c, int of_the_roster, const char *test) {
-    if (!my.asked) decide(c->r[6], of_the_roster, test);
+uint32_t motk_arenas_match_begins(uint32_t number, int of_the_roster, const char *test) {
+    if (!my.asked) decide(number, of_the_roster, test);
     my.loading = 1;
-    c->r[6] = guest_u8(ADDR_ARENA);
+    return guest_u8(ADDR_ARENA);
 }
 
 void motk_arenas_match_loaded(void) { my.asked = my.loading = 0; }

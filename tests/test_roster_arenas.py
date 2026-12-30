@@ -16,7 +16,7 @@ import numpy as np
 
 from made_up_fighter import ROOT
 from test_roster_arms import Archives, recording, texture
-from test_roster_runtime import STUBS_C, build_headless
+from test_roster_runtime import CRT_FLAGS, STUBS_C, build_headless
 
 from jk_roster import arenas
 from jk_roster.arena import (ACROSS, BACKDROP_BYTES, FLAME, HEADER_BYTES, LOOKS_BYTES, MIST, MODEL_BYTES, MOVES_BYTES, SCENERY, UP, Looks,
@@ -352,9 +352,9 @@ static uint32_t sum(uint32_t from, uint32_t size) {
 /* The character select asks for the file, and then the match is loaded. */
 static void load(psx_cpu *c, uint32_t number, const char *test, int demo) {
     c->r[4] = number;
-    motk_arenas_ask_for_file(c, 1, test);
+    c->r[4] = motk_arenas_ask_for_file(c->r[4], 1, test);
     c->r[6] = guest_u8(ARENA);
-    if (!demo) motk_arenas_match_begins(c, 1, test);
+    if (!demo) c->r[6] = motk_arenas_match_begins(c->r[6], 1, test);
     motk_arenas_loaded(demo);
     motk_arenas_match_loaded();
 }
@@ -362,10 +362,10 @@ static void load(psx_cpu *c, uint32_t number, const char *test, int demo) {
 static int load_next(psx_cpu *c, uint32_t number, int of_the_roster) {
     put_u8(ARENA, (uint8_t)number);
     c->r[6] = number;
-    motk_arenas_match_begins(c, of_the_roster, "");
+    c->r[6] = motk_arenas_match_begins(c->r[6], of_the_roster, "");
     uint32_t entry = c->r[6];
     c->r[4] = guest_u8(ARENA);
-    motk_arenas_ask_for_file(c, of_the_roster, "");
+    c->r[4] = motk_arenas_ask_for_file(c->r[4], of_the_roster, "");
     motk_arenas_loaded(0);
     motk_arenas_match_loaded();
     uint8_t looks = guest_u8(TABLE + 408u * entry + 0x110u);
@@ -456,9 +456,9 @@ class TestRuntime(unittest.TestCase):
             checks = []
         cls.binary = cls.tmp / "arenas"
         built = subprocess.run([
-            cc, "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", *checks, "-I", str(build_headless.toolkit() / "runtime"), "-I", str(ROOT / "src"),
+            cc, "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror", *CRT_FLAGS, *checks, "-I", str(build_headless.toolkit() / "runtime"), "-I", str(ROOT / "src"),
             str(ROOT / "src" / "roster_arenas.c"), str(ROOT / "src" / "roster_sounds.c"), str(cls.tmp / "harness.c"), str(cls.tmp / "stubs.c"),
-            "-o", str(cls.binary), "-lm"], capture_output=True, text=True)
+            "-o", str(cls.binary), *([] if CRT_FLAGS else ["-lm"])], capture_output=True, text=True)
         if built.returncode:
             raise AssertionError(built.stderr)
         cls.pack = cls.tmp / "pack"

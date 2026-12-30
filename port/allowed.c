@@ -3,6 +3,8 @@
  * psyq-recomp. This definition is linked into BOTH comparison programs. */
 #include "port.h"
 #include "psyq.h"
+#include "display.h"
+#include "geometry.h"
 #include "port_names.h"
 #include <string.h>
 
@@ -39,13 +41,26 @@ uint64_t port_ignores(uint32_t function, unsigned argument, const void *what) {
     return 0;
 }
 
-/* Compare every transferred pixel even if the temporary rectangle and
- * palette moved between the guest stack and native code. */
+/* Both directions use a 16-bit rectangle. The screen-copy loop reads
+ * 8 x 240 words into a local buffer and writes back 4 x 240 words. */
 uint32_t port_looks_at(uint32_t function, unsigned argument, uint32_t first, uint32_t bytes) {
-    if (function == FUNCTION(TransferImage) && argument == 1 && first) {
+    if ((function == FUNCTION(TransferImage) || function == FUNCTION(StoreImage)) && argument == 1 && first) {
         const struct psyq_rect *area = port_at(first);
         if (area->w > 0 && area->h > 0 && area->w <= 1024 && area->h <= 512)
             return 2u * area->w * area->h;
     }
     return bytes;
 }
+
+#ifdef SPY_REPLAY
+/* The star renderer uses scratchpad space for s0, ra, s1, s2, s3. Only
+ * count these as saved registers when this replay entered that routine.
+ * Its three input words and the rest of the scratchpad still compare. */
+int port_is_stack(uint32_t address) {
+    /* InitGeom leaves two return addresses in static save slots: the
+     * incoming ra and a return into InitGeom. The C library keeps these
+     * on the host stack. Do not exclude the adjoining matrix state. */
+    if (address == 0x800a5f9c || address == 0x800ab6d0) return port_visited(FUNCTION(InitGeom));
+    return address >= 0x1f80000c && address < 0x1f800020 && port_visited(FUNCTION(star_field));
+}
+#endif

@@ -194,6 +194,7 @@ typedef struct roster_state {
 } roster_state;
 
 static roster_state *roster;
+static int trace_selection;
 
 /* ---- Guest RAM helpers ------------------------------------------------------------------------- */
 static void put_cstr(uint32_t addr, const char *s, size_t max_len) {
@@ -988,6 +989,8 @@ void motk_roster_init(psx_cpu *c) {
     (void)c;
     const char *trace = psx_game_option("roster_audio_trace");
     motk_sounds_trace(trace && strcmp(trace, "1") == 0);
+    trace = psx_game_option("roster_select_trace");
+    trace_selection = trace && strcmp(trace, "1") == 0;
     const char *dir = psx_game_option("roster");
     const char *solo = psx_game_option("roster_audio_solo");
     psx_sound_solo(dir && *dir && solo && strcmp(solo, "1") == 0);
@@ -1113,16 +1116,23 @@ void motk_roster_after_trail(uint32_t it) {
 void motk_roster_load_front_spr(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
     original(c);
-    if (!roster) return;
-    snapshot_retail_front_vram();
+    motk_front_loaded();
+}
+
+void motk_front_loaded(void) {
+    if (roster) snapshot_retail_front_vram();
 }
 
 /* 0x80056764: Character Select main loop. */
 void motk_roster_char_select(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster) { original(c); return; }
+    motk_select_begin(c->r[4]);
+    original(c);
+    motk_select_end();
+}
 
-    uint32_t flags = c->r[4];
+void motk_select_begin(uint32_t flags) {
+    if (!roster) return;
     roster->cur_page = 0u;
     roster->prev_pad[0] = 0u;
     roster->prev_pad[1] = 0u;
@@ -1154,7 +1164,10 @@ void motk_roster_char_select(psx_cpu *c, psx_func original, uint32_t pc) {
 
     roster->in_char_select = 1;
     if (!(flags & 0x0200u)) motk_arenas_select_begins(!(flags & 0x0400u));
-    original(c);
+}
+
+void motk_select_end(void) {
+    if (!roster) return;
     motk_arenas_select_ends();
     roster->in_char_select = 0;
     roster->cur_page = 0u;
@@ -1164,9 +1177,18 @@ void motk_roster_char_select(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x80057f9c: Character Select per-frame input handler. */
 void motk_roster_char_input(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
+    int arenas = motk_input_begin();
+    original(c);
+    motk_input_end(c, arenas);
+}
+
+int motk_input_begin(void) {
     int arenas = roster && roster->in_char_select && !(guest_u32(ADDR_CHAR_FLAGS) & 0x0200u);
     if (arenas) motk_arenas_before_buttons();
-    original(c);
+    return arenas;
+}
+
+void motk_input_end(psx_cpu *c, int arenas) {
     if (arenas) motk_arenas_after_buttons();
     if (!roster || !roster->in_char_select || roster->num_pages <= 1u) return;
 
@@ -1194,6 +1216,9 @@ void motk_roster_char_input(psx_cpu *c, psx_func original, uint32_t pc) {
 
         sync_page_slots_and_vram(c);
         refresh_active_cursors_after_page_change(c);
+        if (trace_selection)
+            fprintf(stderr, "roster-select page %u cursors %u %u\n", roster->cur_page,
+                    guest_u32(ADDR_CURSOR_SLOT), guest_u32(ADDR_CURSOR_SLOT + 4u));
         call_guest(c, FN_PLAY_SFX, 0u, 21u, 0u, 32u, NULL, 0u);
     }
 }
@@ -1201,7 +1226,12 @@ void motk_roster_char_input(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x800558f8: Deferred VRAM TIM upload queue (0x8008F8D8[0..3]: portraits & holograms). */
 void motk_roster_vram_queue(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster || !roster->in_char_select) { original(c); return; }
+    motk_selected_images();
+    original(c);
+}
+
+void motk_selected_images(void) {
+    if (!roster || !roster->in_char_select) return;
 
     uint32_t cflags = guest_u32(ADDR_CHAR_FLAGS);
     uint32_t locked = guest_u32(ADDR_LOCKED_MASK);
@@ -1266,16 +1296,21 @@ void motk_roster_vram_queue(psx_cpu *c, psx_func original, uint32_t pc) {
             put_u16(qa + 0u, 0xFFFFu); /* consumed */
         }
     }
-
-    original(c);
 }
 
 /* 0x80057814: Confirm fighter selection (a0 = player 0|1). */
 void motk_roster_confirm_pick(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster || !roster->in_char_select) { original(c); return; }
-
     uint32_t player = c->r[4] & 1u;
+    uint32_t slot = guest_u8(player ? ADDR_TEAM_IDX_P2 : ADDR_TEAM_IDX_P1);
+    int32_t code = motk_pick_code(player);
+    original(c);
+    if (code >= 0) put_u8((player ? ADDR_TEAM_P2 : ADDR_TEAM_P1) + slot, (uint8_t)code);
+}
+
+int32_t motk_pick_code(uint32_t player) {
+    if (!roster || !roster->in_char_select) return -1;
+
     uint32_t tslot = guest_u8(player == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
     uint32_t cursor = guest_u32(ADDR_CURSOR_SLOT + player * 4u);
     uint32_t slot = cursor & 0x0Fu;
@@ -1296,34 +1331,31 @@ void motk_roster_confirm_pick(psx_cpu *c, psx_func original, uint32_t pc) {
         }
     }
 
+    if (trace_selection)
+        fprintf(stderr, "roster-select confirm %u %u %u %s\n", player, tslot, slot,
+                chosen >= 0 && (uint32_t)chosen < roster->count ? roster->fighters[chosen].id : "-");
     if (tslot < 4u) {
         roster->team_custom[player][tslot] = chosen;
         roster->team_costume2[player][tslot] = c2;
     }
-
-    original(c);
-
-    /* Overwrite retail code written by f_80057814 with custom fighter's template code. */
-    if (chosen >= 0 && (uint32_t)chosen < roster->count && tslot < 4u) {
-        uint8_t code = roster->fighters[chosen].template_code;
-        if (c2) code |= 0x10u;
-        put_u8((player == 0u ? ADDR_TEAM_P1 : ADDR_TEAM_P2) + tslot, code);
-    }
+    if (chosen < 0 || (uint32_t)chosen >= roster->count || tslot >= 4u) return -1;
+    return roster->fighters[chosen].template_code | (c2 ? 16 : 0);
 }
 
 /* 0x80057568: Cancel / undo a locked fighter pick (a0 = player 0|1). */
 void motk_roster_cancel_pick(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster || !roster->in_char_select) { original(c); return; }
-
-    uint32_t player = c->r[4] & 1u;
-    uint32_t cflags = guest_u32(ADDR_CHAR_FLAGS);
-    uint32_t undo_player = player;
-    if (cflags & 0x0100u) undo_player = 1u - player; /* Practice dummy undo switches back to P1 */
-
+    uint32_t player = c->r[4] & 1u, flags = guest_u32(ADDR_CHAR_FLAGS);
     original(c);
+    motk_pick_undo(c, player, flags);
+}
+
+void motk_pick_undo(psx_cpu *c, uint32_t player, uint32_t cflags) {
+    if (!roster || !roster->in_char_select) return;
+    uint32_t undo_player = (cflags & 0x0100u) ? 1u - player : player;
 
     uint32_t tslot = guest_u8(undo_player == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
+    if (trace_selection) fprintf(stderr, "roster-select undo %u %u\n", undo_player, tslot);
     if (tslot < 4u) {
         roster->team_custom[undo_player][tslot] = -1;
         roster->team_costume2[undo_player][tslot] = 0u;
@@ -1341,10 +1373,13 @@ void motk_roster_cancel_pick(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x80057180: Back out of 2P / char select (a0 = player 0|1). */
 void motk_roster_back_out(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster || !roster->in_char_select) { original(c); return; }
-
     uint32_t player = c->r[4] & 1u;
     original(c);
+    motk_pick_exit(c, player);
+}
+
+void motk_pick_exit(psx_cpu *c, uint32_t player) {
+    if (!roster || !roster->in_char_select) return;
     for (int s = 0; s < 4; s++) {
         roster->team_custom[player][s] = -1;
         roster->team_costume2[player][s] = 0u;
@@ -1355,12 +1390,22 @@ void motk_roster_back_out(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x80058b54: Character Select names & mode/arena text + our centered Roster Page banner. */
 void motk_roster_char_text(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster || !roster->in_char_select) { original(c); return; }
+    int arenas = motk_names_begin();
+    original(c);
+    motk_names_end(c, arenas);
+}
+
+int motk_names_begin(void) {
+    if (!roster || !roster->in_char_select) return -1;
 
     int arenas = !(guest_u32(ADDR_CHAR_FLAGS) & 0x0200u);
     roster->in_char_text = 1;
     if (arenas) motk_arenas_before_text();
-    original(c);
+    return arenas;
+}
+
+void motk_names_end(psx_cpu *c, int arenas) {
+    if (arenas < 0) return;
     if (arenas) motk_arenas_after_text();
     roster->in_char_text = 0;
 
@@ -1405,7 +1450,7 @@ static void test_fight_word(unsigned number, char *word, size_t size) {
     word[n] = '\0';
 }
 
-static void put_up_a_test_fight(psx_cpu *c) {
+static void put_up_a_test_fight(uint32_t choices[3]) {
     for (uint32_t side = 0; side < 2u; side++) {
         uint32_t idx = guest_u8(side == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
         char who[32];
@@ -1419,7 +1464,7 @@ static void put_up_a_test_fight(psx_cpu *c) {
         roster->team_custom[side][idx] = (int16_t)custom;
         roster->team_costume2[side][idx] = 0u;
         put_u8((side == 0u ? ADDR_TEAM_P1 : ADDR_TEAM_P2) + idx, code);
-        c->r[4u + side] = code;
+        choices[side] = code;
     }
 }
 
@@ -1430,12 +1475,17 @@ static int one_is_of_the_roster(void) {
 /* 0x80053d7c: asks the disc for an arena's file (a0 = its number), before the match is loaded. */
 void motk_roster_load_arena(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
+    c->r[4] = motk_requested_arena(c->r[4]);
+    original(c);
+}
+
+uint32_t motk_requested_arena(uint32_t number) {
     if (roster && (int8_t)guest_u8(ADDR_GAME_MODE) != 7) {
         char arena[32];
         test_fight_word(2u, arena, sizeof arena);
-        motk_arenas_ask_for_file(c, one_is_of_the_roster(), arena);
+        return motk_arenas_ask_for_file(number, one_is_of_the_roster(), arena);
     }
-    original(c);
+    return number;
 }
 
 /* A roster fighter's moves, weapons and sounds; id NULL for one of the game's own. */
@@ -1452,7 +1502,13 @@ static void load_own_files(int side, const char *id) {
 /* 0x80053e78: Match loader (a0 = p1_code, a1 = p2_code, a2 = arena_id). */
 void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
-    if (!roster) { original(c); return; }
+    motk_match_begin(&c->r[4]);
+    original(c);
+    motk_match_end();
+}
+
+void motk_match_begin(uint32_t choices[3]) {
+    if (!roster) return;
 
     int8_t mode = (int8_t)guest_u8(ADDR_GAME_MODE);
     if (mode == 7) {
@@ -1463,19 +1519,17 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
         roster->active_costume2[1] = 0u;
         load_own_files(0, NULL);
         load_own_files(1, NULL);
-        original(c);
-        motk_arenas_match_loaded();
         return;
     }
 
     char arena[32];
     test_fight_word(2u, arena, sizeof arena);
-    put_up_a_test_fight(c);
-    motk_arenas_match_begins(c, one_is_of_the_roster(), arena);
+    put_up_a_test_fight(choices);
+    choices[2] = motk_arenas_match_begins(choices[2], one_is_of_the_roster(), arena);
 
     for (uint32_t side = 0; side < 2u; side++) {
         uint32_t idx = guest_u8(side == 0u ? ADDR_TEAM_IDX_P1 : ADDR_TEAM_IDX_P2);
-        uint32_t arg_code = c->r[4u + side];
+        uint32_t arg_code = choices[side];
         uint8_t base_code = (uint8_t)(arg_code & 0x2Fu);
         int16_t cid = (idx < 4u) ? roster->team_custom[side][idx] : -1;
 
@@ -1500,12 +1554,14 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
     if (roster->active_custom[0] >= 0 && roster->active_custom[0] == roster->active_custom[1] &&
         roster->active_costume2[0] == roster->active_costume2[1]) {
         roster->active_costume2[1] ^= 1u;
-        c->r[5] ^= 0x10u;
+        choices[1] ^= 0x10u;
     }
 
     write_match_names_to_scratch();
     for (int side = 0; side < 2; side++) {
         int16_t cid = roster->active_custom[side];
+        if (trace_selection)
+            fprintf(stderr, "roster-select fight %d %s\n", side, cid >= 0 ? roster->fighters[cid].id : "-");
         load_own_files(side, cid >= 0 ? roster->fighters[cid].id : NULL);
     }
 
@@ -1513,7 +1569,10 @@ void motk_roster_load_match(psx_cpu *c, psx_func original, uint32_t pc) {
     roster->ambient_side = -1;
     roster->saber_clut_src[0] = 0u;
     roster->saber_clut_src[1] = 0u;
-    original(c);
+}
+
+void motk_match_end(void) {
+    if (!roster) return;
     motk_arenas_match_loaded();
     roster->in_match_load = 0;
     roster->ambient_side = -1;
@@ -1744,22 +1803,26 @@ void motk_roster_vs_wait(psx_cpu *c, psx_func original, uint32_t pc) {
 /* 0x800551c4: Sprite creator (a0=cx, a1=cy, a2=px, a3=py). Redirects custom VS icons. */
 void motk_roster_create_sprite(psx_cpu *c, psx_func original, uint32_t pc) {
     (void)pc;
+    motk_icon_position(&c->r[4]);
+    original(c);
+}
+
+void motk_icon_position(uint32_t xy[4]) {
     if (roster && roster->in_vs_screen) {
         /* Skip defeated-fighter red X overlay at clut=(256,509), pix=(688,480). */
-        int is_red_x = (c->r[4] == 256u && c->r[5] == 509u && c->r[6] == 688u && c->r[7] == 480u);
+        int is_red_x = (xy[0] == 256u && xy[1] == 509u && xy[2] == 688u && xy[3] == 480u);
         if (!is_red_x && roster->vs_call_idx < 12) {
             int16_t vidx = roster->vs_slot_for_call[roster->vs_call_idx++];
             if (vidx >= 0) {
                 uint16_t cx, cy, px, py;
                 front_icon_coords((uint32_t)vidx, &cx, &cy, &px, &py);
-                c->r[4] = cx;
-                c->r[5] = cy;
-                c->r[6] = px;
-                c->r[7] = py;
+                xy[0] = cx;
+                xy[1] = cy;
+                xy[2] = px;
+                xy[3] = py;
             }
         }
     }
-    original(c);
 }
 
 /* 0x8005a8b4: In-fight HUD (reads gp+2692 P1 name and gp+2696 P2 name). */

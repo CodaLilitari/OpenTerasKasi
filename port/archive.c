@@ -64,18 +64,18 @@ static ref rectangles(ref block, int32_t x, int32_t y) {
     return start;
 }
 
-static ref picture(ref file, int32_t clut_x, int32_t clut_y, int32_t x, int32_t y) {
+ref picture_next(ref file, int32_t clut_x, int32_t clut_y, int32_t x, int32_t y) {
     ref block = file + 8;
     if ((*AT(uint32_t, file + 4) & 7u) != 2) block = rectangles(block, clut_x, clut_y);
     return rectangles(block, x, y);
 }
 
 void picture_load(ref file, int32_t clut_x, int32_t clut_y, int32_t x, int32_t y) {
-    picture(file, clut_x, clut_y, x, y);
+    picture_next(file, clut_x, clut_y, x, y);
 }
 
 void picture_fixed(ref file) {
-    g_picture_end = picture(file, 256, 511, 512, 384);
+    g_picture_end = picture_next(file, 256, 511, 512, 384);
     g_picture_tail = g_picture_end + 0x47160;
 }
 

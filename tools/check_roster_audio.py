@@ -123,13 +123,13 @@ def audit(pack: Path) -> dict:
     return result
 
 
-def trace(log: str, slots: dict[int, list[tuple[int, int]]]) -> list[dict[str, int]]:
+def trace(log: str, slots: dict[int, list[tuple[int, int]]], side: int = 0) -> list[dict[str, int]]:
     events = []
     for line in log.splitlines():
         if not line.startswith("roster-audio play "):
             continue
         event = {k: int(v) for k, v in (p.split("=") for p in line.split()[2:])}
-        if event["side"] != 0:
+        if event["side"] != side:
             continue
         group = slots.get(event["slot"], [])
         take = event["take"]
@@ -138,7 +138,7 @@ def trace(log: str, slots: dict[int, list[tuple[int, int]]]) -> list[dict[str, i
         require(event["handle"] > 0 and max(event["left"], event["right"]) > 0,
                 f"silent or rejected sample at frame {event['frame']}")
         events.append(event)
-    require(events, "no mixer events for player one (check the build and selectors)")
+    require(events, f"no mixer events for player {side + 1} (check the build and selectors)")
     return events
 
 

@@ -11,8 +11,8 @@ void motk_arenas_before_buttons(void);          /* around the character select's
 void motk_arenas_after_buttons(void);
 void motk_arenas_before_text(void);             /* around its text */
 void motk_arenas_after_text(void);
-void motk_arenas_ask_for_file(psx_cpu *c, int of_the_roster, const char *test);     /* a0 = the arena's number */
-void motk_arenas_match_begins(psx_cpu *c, int of_the_roster, const char *test);     /* a2 = the arena's number */
+uint32_t motk_arenas_ask_for_file(uint32_t number, int of_the_roster, const char *test);     /* a0 = the arena's number */
+uint32_t motk_arenas_match_begins(uint32_t number, int of_the_roster, const char *test);     /* a2 = the arena's number */
 void motk_arenas_loaded(int demo);              /* the arena's file is in memory and about to be used */
 void motk_arenas_match_loaded(void);
 void motk_arenas_quiet(void);                   /* another screen begins */

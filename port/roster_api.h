@@ -42,4 +42,20 @@ void motk_picture_print(uint32_t light, uint32_t color, uint32_t flags, int32_t 
 uint32_t motk_ribbon_begin(uint32_t it);
 void motk_ribbon_end(uint32_t it, uint32_t size);
 
+void motk_picture_copy(void);
+void motk_front_loaded(void);
+uint32_t motk_requested_arena(uint32_t number);
+void motk_match_begin(uint32_t choices[3]);
+void motk_match_end(void);
+void motk_selected_images(void);
+void motk_icon_position(uint32_t xy[4]);
+int32_t motk_pick_code(uint32_t player);
+void motk_pick_undo(struct psx_cpu *c, uint32_t player, uint32_t flags);
+void motk_pick_exit(struct psx_cpu *c, uint32_t player);
+void motk_select_begin(uint32_t flags);
+void motk_select_end(void);
+int motk_input_begin(void);
+void motk_input_end(struct psx_cpu *c, int arenas);
+int motk_names_begin(void);
+void motk_names_end(struct psx_cpu *c, int arenas);
 #endif

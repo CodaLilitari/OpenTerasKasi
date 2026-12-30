@@ -63,6 +63,10 @@ class AudioAudit(unittest.TestCase):
         row = ("roster-audio play frame=10 side=0 slot=1 take=1 rate=11025 "
                "samples=3 left=0 right=1 loop=0 handle=2")
         self.assertEqual(10, audit.trace(row, slots)[0]["frame"])
+        dummy = row.replace("side=0", "side=1")
+        self.assertEqual(1, audit.trace(row + "\n" + dummy, slots, side=1)[0]["side"])
+        with self.assertRaises(ValueError):
+            audit.trace(row, slots, side=1)
         for wrong in ("side=0", "rate=11025", "samples=3", "take=1", "handle=2", "right=1"):
             with self.assertRaises(ValueError):
                 audit.trace(row.replace(wrong, wrong.split("=")[0] + "=" + ("1" if wrong == "side=0" else "0")), slots)
