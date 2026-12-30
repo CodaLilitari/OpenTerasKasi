@@ -16,6 +16,7 @@ struct ribbon {
 };
 DATA(800ab21c, int32_t g_ribbon_count)
 DATA(800ac410, struct ribbon g_ribbons[3])
+GONE(800358c4, "Reads two current and two previous joint addresses, then discards them and the empty ribbon result")
 /* 80044204 */ void ribbons_reset(void);
 /* 80044210 */ void ribbon_make(void);
 /* 80044470 */ int32_t ribbon_empty(void);
