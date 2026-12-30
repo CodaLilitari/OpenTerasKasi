@@ -9,6 +9,10 @@
 #define GAME_JOIN "P1 chooses VS MODE on the main menu for two players."
 /* A page for the picture. This line explains its first check box. */
 #define GAME_PICTURE "Steady 3D keeps fighters from trembling and floor lines straight. Widescreen shows more of the arena."
+/* And a row on it for the new display: its title, the words for --display and what the page calls them. */
+#define GAME_DISPLAY "LIFE BARS AND NAMES"
+#define GAME_DISPLAY_OPTIONS "new", "aurebesh", "basic", "original"
+#define GAME_DISPLAY_NAMES "Aurebesh + readable", "Aurebesh", "Readable", "Original"
 
 #define GAME_BODY 0x0b1725u
 #define GAME_FIELD 0x06101cu

@@ -36,7 +36,7 @@ The native build runs the intro movies, Arcade and two-player Versus, with all 1
 
 **New in v0.4.0:** [the picture](docs/picture.md). Widescreen shows more of each arena and keeps menus and life bars in shape. At up to 8 times the console's resolution, fighters no longer tremble and floor lines are straight. The launcher has a page for all of it. The character select shows its holograms whole; so far half of each was missing. Movies are no longer stretched.
 
-**Not in a release yet,** and so far only in the [source tools](#build-from-source): [a new display](docs/picture.md#the-new-display), with lightsabers for life bars and the names in Aurebesh, and [34 fighters and six arenas](docs/roster.md) made from your own copy of Jedi Knight.
+**Not in a release yet:** [a new display](docs/picture.md#the-new-display), with lightsabers for life bars and the names in Aurebesh, and [34 fighters and six arenas](docs/roster.md) made from your own copy of Jedi Knight. So far only the [source tools](#build-from-source) take these.
 
 Eight [scripted runs](data/runs-us.json) check the current source with every PlayStation device model switched off. They cover the movies, the title, character select, an Arcade fight, the running drop kick and a save. [Two-player matches](docs/online.md#end-to-end-verification-29-december-2026) are checked over direct UDP and a relay. The [source tools](#build-from-source) also provide asset extraction, reference checks and a lobby browser.
 

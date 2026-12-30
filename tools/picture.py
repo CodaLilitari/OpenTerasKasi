@@ -11,6 +11,9 @@ def add_options(parser):
                        help="times the console's resolution (default: 4)")
     group.add_argument("--plain-3d", action="store_true", help="round models to whole pixels, as the console does")
     group.add_argument("--smooth-textures", action="store_true", help="blend the pixels of textures")
+    group.add_argument("--display", choices=("new", "aurebesh", "basic", "original"),
+                       help="life bars and lettering. new: lightsabers, names in Aurebesh with our letters below; aurebesh: "
+                            "without ours; basic: only ours; original: the game's own (default: new, but original at 1x)")
     group.add_argument("--fullscreen", action="store_true", help="start without a window (F11 switches)")
 
 
@@ -21,6 +24,9 @@ def player_options(args):
                "--res-scale", str(args.res_scale)]
     if not args.plain_3d:
         options += ["--option", "smooth=1"]
+    display = args.display or ("original" if args.res_scale == 1 else "new")
+    if display != "original":
+        options += ["--option", f"hud={display}"]       # src/hud.c
     if args.smooth_textures:
         options += ["--texture-filter", "linear"]
     if args.fullscreen:

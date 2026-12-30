@@ -159,10 +159,13 @@ class WindowsSetup(unittest.TestCase):
             return setup.picture.player_options(setup.parse_args([*words]))
         usual = chosen()
         self.assertEqual(usual, ["--title", "OpenTerasKasi", "--renderer", "auto", "--aspect", "4:3", "--res-scale", "4",
-                                 "--option", "smooth=1"])
+                                 "--option", "smooth=1", "--option", "hud=new"])
         self.assertEqual(chosen("--widescreen"), [*usual[:5], "16:9-wide", *usual[6:]])
         self.assertEqual(chosen("--res-scale", "1", "--plain-3d"), [*usual[:7], "1"])
         self.assertEqual(chosen("--smooth-textures", "--fullscreen"), [*usual, "--texture-filter", "linear", "--fullscreen"])
+        self.assertEqual(chosen("--display", "original"), usual[:-2])
+        self.assertEqual(chosen("--display", "aurebesh"), [*usual[:-1], "hud=aurebesh"])
+        self.assertEqual(chosen("--res-scale", "1", "--plain-3d", "--display", "basic"), [*usual[:7], "1", "--option", "hud=basic"])
         self.assertIn("16:9-wide", chosen("--join", "192.0.2.1", "--widescreen"))
         # The MCP adapter's graphics check shows the same, and at 1x the console's own picture.
         self.assertEqual(setup.picture_options(4, False), usual)

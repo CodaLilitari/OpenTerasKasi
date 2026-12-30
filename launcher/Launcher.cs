@@ -39,6 +39,7 @@ namespace DiscLauncher {
         public const string Filter = "US raw image (*.bin, *.cue, *.iso)|*.bin;*.cue;*.iso";
         public const string Join = "P2 presses Start at Character Select to join the fight.";
         public const string Look = "Steady 3D keeps fighters from trembling. Widescreen shows more of the ring.";
+        public static readonly string[] Displays = {}, DisplayNames = {};
         public static readonly bool Fire = true;
 #else
         public const string Name = "OpenTerasKasi", Serial = "SLUS-00562", Subtitle = "MASTERS OF TERÄS KÄSI";
@@ -47,6 +48,9 @@ namespace DiscLauncher {
         public const string Filter = "US disc CUE sheet (*.cue)|*.cue";
         public const string Join = "P1 chooses VS MODE on the main menu for two players.";
         public const string Look = "Steady 3D keeps fighters from trembling and floor lines straight. Widescreen shows more of the arena.";
+        // Life bars, names and lettering. The game's own come last.
+        public static readonly string[] Displays = { "new", "aurebesh", "basic", "original" };
+        public static readonly string[] DisplayNames = { "Aurebesh + readable", "Aurebesh", "Readable", "Original" };
         public static readonly bool Fire = false;
 #endif
         public const string Home = Name + @"\us";
@@ -71,7 +75,7 @@ namespace DiscLauncher {
     sealed class Options {
         public bool Check, Smoke, Verify, Prepare, Setup, Play, RelayHost, Help;
         public bool Widescreen, Plain3d, SmoothTextures, Fullscreen;
-        public string Disc, Mode, Layout, Host, Join, Relay, Room, Delay, ResScale, Preview, State = "setup";
+        public string Disc, Mode, Layout, Host, Join, Relay, Room, Delay, ResScale, Display, Preview, State = "setup";
         public float Scale = 1;
         public bool Quiet { get { return Check || Smoke || Verify || Prepare || Play || Help; } }
         public static Options Parse(string[] args) {
@@ -105,6 +109,7 @@ namespace DiscLauncher {
                     case "--room": o.Room = v; break;
                     case "--input-delay": o.Delay = v; break;
                     case "--res-scale": o.ResScale = v; break;
+                    case "--display": o.Display = v; break;
                     case "--preview": o.Preview = v; break;
                     case "--preview-state": o.State = v; break;
                     case "--preview-scale":
@@ -121,6 +126,8 @@ namespace DiscLauncher {
                 throw new ArgumentException("Choose --kb-layout classic or wasd.");
             if (o.ResScale != null && Array.IndexOf(Game.Scales,o.ResScale) < 0)
                 throw new ArgumentException("Choose --res-scale 1, 2, 4 or 8.");
+            if (o.Display != null && Array.IndexOf(Game.Displays,o.Display) < 0)
+                throw new ArgumentException("Choose --display " + String.Join(", ",Game.Displays) + ".");
             if (o.Play && (o.Prepare || o.Smoke || o.Verify)) throw new ArgumentException("Choose play or setup checks.");
             if (o.Host != null || o.Join != null || o.Relay != null) {
                 if (o.Prepare || o.Smoke || o.Verify) throw new ArgumentException("Setup checks cannot start an online match.");
@@ -182,6 +189,7 @@ namespace DiscLauncher {
             if (o.Layout != null) args += " --kb-layout " + o.Layout;
             if (o.Widescreen) args += " --widescreen";
             if (o.ResScale != null) args += " --res-scale " + o.ResScale;
+            if (o.Display != null) args += " --display " + o.Display;
             if (o.Plain3d) args += " --plain-3d";
             if (o.SmoothTextures) args += " --smooth-textures";
             if (o.Fullscreen) args += " --fullscreen";
@@ -261,6 +269,7 @@ namespace DiscLauncher {
                     Console.WriteLine("  --input-delay FRAMES         Set host delay from 1 to 30 frames");
                     Console.WriteLine("  --host PORT | --join HOST[:PORT] | --relay HOST[:PORT] --room CODE [--relay-host]");
                     Console.WriteLine("  [--widescreen] [--res-scale 1|2|4|8] [--plain-3d] [--smooth-textures] [--fullscreen]");
+                    if (Game.Displays.Length > 0) Console.WriteLine("  [--display " + String.Join("|",Game.Displays) + "]");
                     return 0;
                 }
                 Application.EnableVisualStyles();
@@ -642,10 +651,10 @@ namespace DiscLauncher {
         MenuButton check, install, stay, later;
         public ProcessStartInfo Next { get; private set; }
         readonly Panel main=new Panel(), help=new Panel(), network=new Panel(), history=new Panel(), look=new Panel();
-        readonly MenuButton[] shapes=new MenuButton[2], sharpness=new MenuButton[4];
+        readonly MenuButton[] shapes=new MenuButton[2], sharpness=new MenuButton[4], displays=new MenuButton[Game.Displays.Length];
         readonly UpdateCheckBox steady=new UpdateCheckBox(), smooth=new UpdateCheckBox(), full=new UpdateCheckBox();
         bool wide;
-        int detail=2;
+        int detail=2, display;
         readonly MenuButton[] modes=new MenuButton[4], roles=new MenuButton[4], layouts=new MenuButton[2];
         readonly float scale;
         readonly Bitmap banner;
@@ -695,11 +704,11 @@ namespace DiscLauncher {
             field.Leave+=delegate { border.BackColor=Game.Edge; };
             return field;
         }
-        void Row(MenuButton[] row,Panel parent,int y,string[] titles,Action<int> select) {
-            int cell=776/row.Length;
+        void Row(MenuButton[] row,Panel parent,int y,string[] titles,Action<int> select,int x=40,int width=776) {
+            int cell=width/row.Length;
             for(int i=0;i<row.Length;i++) {
                 int n=i;
-                row[i]=ButtonAt(parent,titles[i],40+i*cell,y,cell-8,44,delegate { select(n); });
+                row[i]=ButtonAt(parent,titles[i],x+i*cell,y,cell-8,44,delegate { select(n); });
             }
         }
         void Mark(MenuButton[] row,int active) {
@@ -767,7 +776,11 @@ namespace DiscLauncher {
                         automatic.Checked=saved.Length>=3 && saved[2]=="check-updates";
                         if (o.Mode==null && Array.IndexOf(Game.Modes,saved[0])>=0) o.Mode=saved[0];
                         if (o.Layout==null && saved[1]=="wasd") o.Layout="wasd";
-                        foreach (string line in saved) if (line.StartsWith("picture=")) LoadPicture(line.Substring(8).Split(' '),o);
+                        foreach (string line in saved) {
+                            if (line.StartsWith("picture=")) LoadPicture(line.Substring(8).Split(' '),o);
+                            if (line.StartsWith("display=") && o.Display==null && Array.IndexOf(Game.Displays,line.Substring(8))>=0)
+                                o.Display=line.Substring(8);
+                        }
                     }
                 } catch (IOException) {} catch (UnauthorizedAccessException) {}
             }
@@ -775,6 +788,8 @@ namespace DiscLauncher {
             wasd=o.Layout=="wasd";
             wide=o.Widescreen;
             if (o.ResScale!=null) detail=Array.IndexOf(Game.Scales,o.ResScale);
+            // Who plays at the console's sharpness and has not chosen yet keeps the console's display.
+            display=o.Display!=null ? Array.IndexOf(Game.Displays,o.Display) : detail==0 ? Math.Max(0,Game.Displays.Length-1) : 0;
             MainPage();
             PicturePage(o);
             UpdatePage();
@@ -852,6 +867,7 @@ namespace DiscLauncher {
             o.Layout=wasd ? "wasd" : "classic";
             o.Widescreen=wide; o.ResScale=Game.Scales[detail];
             o.Plain3d=!steady.Checked; o.SmoothTextures=smooth.Checked; o.Fullscreen=full.Checked;
+            if (Game.Displays.Length>0) o.Display=Game.Displays[display];
             return o;
         }
         bool SaveSettings() {
@@ -862,7 +878,8 @@ namespace DiscLauncher {
                                                    automatic.Checked ? "check-updates" : "offline",
                                                    "picture="+(wide ? "wide " : "tv ")+Game.Scales[detail]+
                                                    (steady.Checked ? " steady" : " plain")+(smooth.Checked ? " linear" : " nearest")+
-                                                   (full.Checked ? " full" : " window")});
+                                                   (full.Checked ? " full" : " window"),
+                                                   Game.Displays.Length>0 ? "display="+Game.Displays[display] : ""});
                 return true;
             } catch (IOException) {} catch (UnauthorizedAccessException) {}
             return false;
@@ -877,12 +894,20 @@ namespace DiscLauncher {
         void PicturePage(Options o) {
             Caption(look,"Picture",38,0,400,36,25,Game.Text,true);
             Caption(look,"All of this only changes what you see. The game, its timing and your saves stay the same.",39,42,772,30,15,Game.Soft);
+            bool both=Game.Displays.Length>0;        // screen and sharpness share a row, to make room for the display
             Caption(look,"SCREEN",40,79,220,22,13,Game.Accent,true);
-            Row(shapes,look,103,new[]{"Original 4:3","Widescreen 16:9"},delegate(int i) { wide=i==1; Mark(shapes,i); SaveSettings(); });
-            Caption(look,"SHARPNESS",40,158,220,22,13,Game.Accent,true);
-            Row(sharpness,look,182,new[]{"Console","2×","4×","8×"},delegate(int i) { detail=i; Mark(sharpness,i); SaveSettings(); });
+            Row(shapes,look,103,new[]{"Original 4:3","Widescreen 16:9"},delegate(int i) { wide=i==1; Mark(shapes,i); SaveSettings(); },
+                40,both ? 392 : 776);
+            Caption(look,"SHARPNESS",both ? 432 : 40,both ? 79 : 158,220,22,13,Game.Accent,true);
+            Row(sharpness,look,both ? 103 : 182,new[]{"Console","2×","4×","8×"},delegate(int i) { detail=i; Mark(sharpness,i); SaveSettings(); },
+                both ? 432 : 40,both ? 384 : 776);
             Mark(shapes,wide ? 1 : 0);
             Mark(sharpness,detail);
+            if (both) {
+                Caption(look,"LIFE BARS AND NAMES",40,158,400,22,13,Game.Accent,true);
+                Row(displays,look,182,Game.DisplayNames,delegate(int i) { display=i; Mark(displays,i); SaveSettings(); });
+                Mark(displays,display);
+            }
             var boxes=new[]{steady,smooth,full};
             var names=new[]{"Steady 3D","Smooth textures","Full screen"};
             var notes=new[]{"Models and floors go exactly where the game puts them, instead of to the nearest whole pixel.",

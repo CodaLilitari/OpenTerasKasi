@@ -70,7 +70,7 @@ For a local fight, **P1 chooses VS MODE** from the main menu.
 
 ### Picture
 
-**Picture** on the main page has widescreen, four levels of sharpness, **Steady 3D**, **Smooth textures** and full screen. The launcher keeps your choice. [What each setting does](picture.md).
+**Picture** on the main page has widescreen, four levels of sharpness, the new or the original life bars and names, **Steady 3D**, **Smooth textures** and full screen. The launcher keeps your choice. [What each setting does](picture.md).
 
 [![Screen shape, sharpness and Steady 3D on the Picture page](screenshots/windows-picture.png)](screenshots/windows-picture.png)
 
@@ -123,7 +123,7 @@ Run these examples individually from the extracted folder in PowerShell. Piping 
 - `--smoke-test` runs the player for three frames and checks its stop reason, frame count and cycle count. A fresh installation already runs this check.
 - `--verify-reference` runs the [fmv-220 movie case](../data/runs-us.json) for 220 frames using the CPU renderer and dummy SDL drivers. It checks the final frame hash and counters. The audio waveform, controller hardware and network play are outside this check.
 - `--play` starts directly. Select `--mode solo`, `two` or `mixed` and `--kb-layout classic` or `wasd`. Direct launches default to `solo` and `classic`. For one local player online, use `--host PORT`, `--join HOST:PORT` or `--relay HOST:PORT --room NUMBER`. The relay host adds `--relay-host`. Only hosts set `--input-delay FRAMES`.
-- `--widescreen`, `--res-scale 1`, `2`, `4` or `8`, `--plain-3d`, `--smooth-textures` and `--fullscreen` set [the picture](picture.md) for this start. `--play` without them uses 4:3, 4× and Steady 3D, not your choice on the **Picture** page.
+- `--widescreen`, `--res-scale 1`, `2`, `4` or `8`, `--display new`, `aurebesh`, `basic` or `original`, `--plain-3d`, `--smooth-textures` and `--fullscreen` set [the picture](picture.md) for this start. `--play` without them uses 4:3, 4×, the new display and Steady 3D, not your choice on the **Picture** page.
 - `--check-updates` alone performs a manual check and prints `CURRENT` or an offer such as `UPDATE v0.4.2`. It never installs an update.
 
 A successful command returns 0. Exit 10 means setup needs your disc. Exit 64 indicates invalid launcher arguments. Exit 70 can indicate an incomplete ZIP, a second running launcher or a process startup failure.
