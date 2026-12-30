@@ -21,6 +21,7 @@ import argparse
 import json
 import platform
 import sys
+import tempfile
 from functools import partial
 from pathlib import Path
 
@@ -28,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import build_headless  # noqa: E402
 import lobby_server  # noqa: E402
+import native_input  # noqa: E402
 
 build_headless.runner_tools()  # use the same toolkit as check_runs
 import psxonline  # noqa: E402
@@ -45,18 +47,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lag", default="25:5", help="PSX_NET_LAG one-way MS[:JITTER] (default 25:5)")
     parser.add_argument("--disable-device", default="sio0,cdrom,gpu,mdec,spu,dma,irq,timers")
     parser.add_argument("--save-frame", help="save verified online 2P Versus PPM frame here")
-    parser.add_argument("--port", action="store_true", help="use the --port build for both players")
+    engine = parser.add_mutually_exclusive_group()
+    engine.add_argument("--port", action="store_true", help="use the mixed comparison build for both players")
+    engine.add_argument("--native", action="store_true", help="use the native C player at both ends")
     args = parser.parse_args(argv)
 
     disc_meta = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
     stack = (disc_meta.get("system_cnf") or {}).get("STACK") or "801ffff0"
     suffix = ".exe" if platform.system() == "Windows" else ""
-    _, directory = build_headless.build_paths(args.port)
+    _, directory = build_headless.build_paths(args.port, args.native)
     binary = directory / f"motk-headless{suffix}"
     if not binary.exists():
         raise SystemExit(f"missing {binary}: run tools/build_headless.py first")
 
+    if args.native:
+        with tempfile.TemporaryDirectory(prefix="tk-online-") as keys:
+            return matches(args, binary, stack, Path(keys))
+    return matches(args, binary, stack)
+
+
+def matches(args: argparse.Namespace, binary: Path, stack: str, keys: Path | None = None) -> int:
     p1 = ROOT / "runs" / "online-p1.txt"
+    if keys is not None:
+        p1 = native_input.without_logos(p1, keys)
     p2 = ROOT / "runs" / "online-p2.txt"
     save_ppm = Path(args.save_frame) if args.save_frame else None
 

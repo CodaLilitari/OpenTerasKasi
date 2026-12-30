@@ -4,6 +4,7 @@
     python3 -B tools/motk_port.py setup --us /path/to/SLUS_005.62 /path/to/disc.cue
     python3 -B tools/motk_port.py coverage
     python3 -B tools/motk_port.py picks --roster /path/to/roster
+    python3 -B tools/motk_port.py picks --roster /path/to/roster --native
     python3 -B tools/motk_port.py capture --jobs 1
     python3 -B tools/motk_port.py fights --roster /path/to/roster jerec bossk
 
@@ -17,6 +18,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -151,6 +153,30 @@ def fights(argv: list[str]) -> int:
     return 0
 
 
+def native_picks(cases: list[tuple[str, list[str]]]) -> Path:
+    """Run the two menu scripts on a build with no translation or forced IDs."""
+    import native_input
+
+    logs = WORK / "us/native-picks"
+    logs.mkdir(parents=True, exist_ok=True)
+    binary = headless.build_paths(False, True)[1] / ("motk-headless.exe" if os.name == "nt" else "motk-headless")
+    if not binary.is_file():
+        raise SystemExit(f"Build tools/build_headless.py --native first. Missing {binary}")
+    for case, options in cases:
+        report = logs / (case + ".report")
+        report.unlink(missing_ok=True)
+        command = [str(binary), *options, "--report", str(report)]
+        first = command.index("--input") + 1
+        command[first] = str(native_input.without_logos(Path(command[first]), logs))
+        if "--disable-device" not in command:
+            command += ["--disable-device", "sio0,cdrom,gpu,mdec,spu,dma,irq,timers"]
+        with (logs / (case + ".log")).open("wb") as log:
+            run = subprocess.run(command, cwd=logs, stdout=log, stderr=subprocess.STDOUT, timeout=420)
+        if run.returncode != 6 or not report.is_file():
+            raise SystemExit(f"{case} stopped early. See {logs / (case + '.log')}")
+    return logs
+
+
 def picks(argv: list[str]) -> int:
     """Use the actual picker and both controller ports. No forced match IDs."""
     import check_roster_audio as audio
@@ -159,6 +185,7 @@ def picks(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="tools/motk_port.py picks")
     parser.add_argument("--roster", required=True, type=Path)
     parser.add_argument("--case", choices=["practice", "versus", "both"], default="both")
+    parser.add_argument("--native", action="store_true", help="exercise the standalone C player without a reference")
     args = parser.parse_args(argv)
     folder = args.roster.expanduser().resolve(strict=True)
     user = files()
@@ -178,17 +205,20 @@ def picks(argv: list[str]) -> int:
     for case, _ in cases:
         if not {"jerec", opponents[case]} <= set(roster):
             parser.error("use the standard Jedi Knight roster for the recorded selections")
-    edition = dataclasses.replace(US, runs=lambda: cases)
-    game = dataclasses.replace(GAME, editions=(edition,))
-    result = port.main(game, ["runs", "--sound", "--jobs", "1"])
-    if result:
-        return result
-    logs = folder_of(game, edition) / "follow"
+    if args.native:
+        logs = native_picks(cases)
+    else:
+        edition = dataclasses.replace(US, runs=lambda: cases)
+        game = dataclasses.replace(GAME, editions=(edition,))
+        result = port.main(game, ["runs", "--sound", "--jobs", "1"])
+        if result:
+            return result
+        logs = folder_of(game, edition) / "follow"
     for case, options in cases:
         opponent = opponents[case]
         frames = options[options.index("--frames") + 1]
         streams = []
-        for stem in (case + "-reference", case):
+        for stem in ([case] if args.native else [case + "-reference", case]):
             if f"{frames} frames run" not in (logs / (stem + ".report")).read_text(errors="replace"):
                 raise SystemExit(f"{stem} did not reach frame {frames}")
             text = (logs / (stem + ".log")).read_text(errors="replace")
@@ -210,9 +240,10 @@ def picks(argv: list[str]) -> int:
             if events != wanted or not any(e["slot"] in (3, 4) for e in p2):
                 raise SystemExit(f"unexpected selection or missing P2 hit reaction in {stem}: {events}")
             streams.append([line for line in text.splitlines() if line.startswith(("roster-audio play ", "roster-bout "))])
-        if streams[0] != streams[1]:
+        if not args.native and streams[0] != streams[1]:
             raise SystemExit(f"{case} had different message timing or imported sounds")
-        print(f"{case}: matched selection and messages, Jerec ({len(p1)} starts), {opponent} ({len(p2)} starts)")
+        result_text = "native selection and messages OK" if args.native else "matched selection and messages"
+        print(f"{case}: {result_text}, Jerec ({len(p1)} starts), {opponent} ({len(p2)} starts)")
     return 0
 
 

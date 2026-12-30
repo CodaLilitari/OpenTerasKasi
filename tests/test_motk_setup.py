@@ -99,7 +99,7 @@ class SetupMetadataTest(unittest.TestCase):
             cfg["online_mode"] = mode
             cmd = command()
             self.assertIn(flag, cmd)
-            self.assertNotIn("--native", cmd)
+            self.assertIn("--native", cmd)
             self.assertNotIn("--roster", cmd)
             self.assertNotIn("--p2", cmd)
             self.assertNotIn("--gamepad-port", cmd)

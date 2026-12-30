@@ -7,6 +7,7 @@ void motk_picture_init(void);
 
 #ifdef PSYQ_PORT_ONLY
 #include "../port/menu.h"
+#include "net.h"
 #include <stdio.h>
 
 /* The loader already clears RAM before loading the executable's data.
@@ -26,7 +27,10 @@ static void start_game(psx_cpu *c, uint32_t address, uint32_t pc) {
 
 void psx_game_init(psx_cpu *c) {
 #ifdef PSYQ_PORT_ONLY
-    fputs("OpenTerasKasi: standalone C player (offline, no movies)\n", stderr);
+    /* C gameplay can change while its entry addresses stay fixed. Bump
+     * the final number on changes to simulation or input timing. */
+    psx_net_extension(0x544b434e00000001ull, NULL);
+    fputs("OpenTerasKasi: standalone C player (no movies)\n", stderr);
     psx_register_native(0x80065a44u, start_game);
 #endif
     port_cpu = c;

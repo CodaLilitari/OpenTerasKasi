@@ -370,7 +370,7 @@ def parse_args(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument("--disc", type=Path, help="verify and build from your original US disc")
     parser.add_argument("--setup-only", action="store_true")
-    parser.add_argument("--port", "--native", action="store_true", help="standalone offline C player without movies")
+    parser.add_argument("--port", "--native", action="store_true", help="standalone C player without movies")
     parser.add_argument("--smoke-test", action="store_true", help="check local startup and exit")
     parser.add_argument("--verify-reference", action="store_true", help="check the pinned movie and exit")
     parser.add_argument("--mode", choices=("solo", "two", "mixed"), default="solo")
@@ -399,8 +399,6 @@ def parse_args(argv):
         parser.error("Room codes must be between 1 and 999999.")
     if args.input_delay is not None and not (args.host or args.relay_host):
         parser.error("--input-delay requires --host or --relay-host.")
-    if args.port and (args.host or args.join or args.relay):
-        parser.error("Native C is for offline play. Choose Classic for online matches.")
     if args.roster and (args.host or args.join or args.relay):
         parser.error("Online matches are played without the fighters from Jedi Knight.")
     if (args.jkdf2 or args.mots) and not args.build_roster:

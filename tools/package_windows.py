@@ -19,7 +19,7 @@ def sources():
 
 
 def ports(kit):
-    """Build the offline C player from source in CI, without a disc or generated translations."""
+    """Build the standalone C player from source in CI, without a disc or generated translations."""
     return {"motk-native": kit.Port(config="config/slus_00562.json",
                                     sources=tuple(sources()["slus_00562"]),
                                     overlays=build_play.headless.native_overlays())}

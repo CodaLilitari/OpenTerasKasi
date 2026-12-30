@@ -162,8 +162,8 @@ def native_glue(kit: Path, generated: Path) -> None:
 def checked_boot(parser: argparse.ArgumentParser, args: argparse.Namespace, disc: dict) -> Path | None:
     if args.force and (args.port or args.native):
         parser.error("Only a translated build accepts --force")
-    if args.native and any(value is not None for value in (args.host, args.join, args.relay)):
-        parser.error("Use the regular player for online matches")
+    if args.port and any(value is not None for value in (args.host, args.join, args.relay)):
+        parser.error("Use --native or Classic for online play. The mixed build is for comparisons.")
     if args.native and args.run and not args.disc:
         parser.error("--native --run needs --disc with the game data")
     if args.exe is None:
@@ -238,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--option", action="append", default=[], help="with --run: pass --option NAME=VALUE to the game")
     engine = parser.add_mutually_exclusive_group()
     engine.add_argument("--port", action="store_true", help="mixed C and translated comparison build")
-    engine.add_argument("--native", action="store_true", help="standalone offline C player without movies")
+    engine.add_argument("--native", action="store_true", help="standalone C player without movies")
     parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
     args = parser.parse_args(argv)
 

@@ -281,9 +281,17 @@ class WindowsSetup(unittest.TestCase):
             self.assertEqual(setup.main([]), 0)
             self.assertEqual(run.call_args.args[0][0], regular)
         self.assertEqual(self.built, [])
-        for flags in (["--host", "1999"], ["--join", "192.0.2.1"], ["--relay", "example.org", "--room", "test"]):
+        for flags in (["--host", "1999"], ["--join", "192.0.2.1"], ["--relay", "example.invalid", "--room", "36"]):
+            with self.subTest(connection=flags[0]), mock.patch.object(subprocess, "run") as start:
+                start.return_value.returncode = 0
+                self.assertEqual(setup.main(["--native", *flags]), 0)
+                command = start.call_args.args[0]
+                self.assertEqual(command[0], native)
+                self.assertIn(flags[0], command)
+                self.assertNotIn("--card", command)
+                self.assertNotIn("roster=../roster", command)
             with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
-                setup.parse_args(["--port", *flags])
+                setup.parse_args(["--native", "--roster", *flags])
 
     def test_first_use_can_be_native_only_and_later_add_classic(self):
         with mock.patch.object(setup, "compile_target", side_effect=AssertionError("translated")):

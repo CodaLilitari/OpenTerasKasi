@@ -95,12 +95,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--option", action="append", default=[], help="with --run: pass --option NAME=VALUE to the game")
     engine = parser.add_mutually_exclusive_group()
     engine.add_argument("--port", action="store_true", help="mixed C and translated comparison build")
-    engine.add_argument("--native", action="store_true", help="standalone offline C player without movies")
+    engine.add_argument("--native", action="store_true", help="standalone C player without movies")
     parser.add_argument("--force", action="store_true", help="build even if the executable's hash is not the known one")
     args = parser.parse_args(argv)
     online = any(value is not None for value in (args.host, args.join, args.relay))
-    if online and args.port:
-        parser.error("The C port preview uses different timing. Use the regular player online.")
     if online and args.input2:
         parser.error("--input2 is for offline play; each peer uses --input for its own pad")
     if args.gamepad_port == 2 and (online or args.input2):

@@ -176,7 +176,6 @@ namespace DiscLauncher {
             if (Relay == null && (RelayHost || Room != null)) throw new ArgumentException("Room settings require a relay.");
             string address = Host ?? Join ?? Relay;
             if (address != null) {
-                if (Port) throw new ArgumentException("Native C is for offline play. Choose Classic for online matches.");
                 if (Addon) throw new ArgumentException(Game.AddonOffline);
                 if (Mode != null && Mode != "solo") throw new ArgumentException("Use one local player for online play.");
                 if (!Regex.IsMatch(address,@"\A[a-zA-Z0-9][a-zA-Z0-9._-]*(?::[0-9]+)?\z"))
@@ -217,7 +216,7 @@ namespace DiscLauncher {
             string args = "";
             if (o.Mode != null) args += " --mode " + o.Mode;
             if (o.Layout != null) args += " --kb-layout " + o.Layout;
-            if (o.Port) args += " --port";
+            if (o.Port) args += " --native";
             if (o.Widescreen) args += " --widescreen";
             if (o.ResScale != null) args += " --res-scale " + o.ResScale;
             if (o.Display != null) args += " --display " + o.Display;
@@ -302,7 +301,7 @@ namespace DiscLauncher {
                     Console.WriteLine("  --verify-reference           Check against the reference movie");
                     Console.WriteLine("  --smoke-test                 Verify the local player");
 #if TERAS
-                    Console.WriteLine("  --native                     Play offline in native C, without movies");
+                    Console.WriteLine("  --native                     Start at the title in native C, without movies");
 #endif
                     Console.WriteLine("  --play                       Start directly using the selected options");
                     Console.WriteLine("  --input-delay FRAMES         Set host delay from 1 to 30 frames");
@@ -943,7 +942,7 @@ namespace DiscLauncher {
             o.Plain3d=!steady.Checked; o.SmoothTextures=smooth.Checked; o.Fullscreen=full.Checked;
             if (Game.Displays.Length>0) o.Display=Game.Displays[display];
 #if TERAS
-            o.Port=withPort && online==null;
+            o.Port=withPort;
 #endif
             o.Addon=withAddon && built && online==null;
             return o;
@@ -1241,7 +1240,7 @@ namespace DiscLauncher {
             usePort.ForeColor=Game.Text; usePort.Cursor=Cursors.Hand;
             Place(main,usePort,278,2,217,32);
             usePort.BringToFront();
-            tips.SetToolTip(usePort,"Start at the title in offline native C. Turn this off for Classic with movies and online play.");
+            tips.SetToolTip(usePort,"Start at the title in native C. Turn this off for Classic with movies. Both share your local saves.");
             usePort.Click+=delegate { withPort=usePort.Checked; SaveSettings(); Info(); };
 #else
             var badge=Caption(main,"●    Local installation     /     " + Game.Serial + "     /     US retail",42,90,590,30,16,Game.Accent,true);
@@ -1322,11 +1321,11 @@ namespace DiscLauncher {
         }
         void Info() {
 #if TERAS
-            usePort.Enabled=online==null && !busy;
-            usePort.Checked=online==null && withPort;
+            usePort.Enabled=!busy;
+            usePort.Checked=withPort;
             if (!choosing) intro.Text=usePort.Checked
-                ? "Offline play starts at the title. Turn off Native C for Classic with movies and online play."
-                : "Classic plays movies and supports online matches. Both players share your saves.";
+                ? "Native C starts at the title. For online matches, both players must choose Native C."
+                : "Classic includes movies. For online matches, both players must choose Classic.";
 #endif
             status.ForeColor=Game.Text;
             tips.SetToolTip(status,"");
@@ -1345,7 +1344,7 @@ namespace DiscLauncher {
 
         void NetworkPage() {
             Caption(network,"Online play",38,0,768,36,25,Game.Text,true);
-            Caption(network,"Both players need matching builds and the same screen, 4:3 or 16:9. Use a network or relay you trust.",39,42,772,30,15,Game.Soft);
+            Caption(network,"Match versions, Native C setting and screen ratio. Use a network or relay you trust.",39,42,772,30,15,Game.Soft);
             Row(roles,network,79,new[]{"Direct host","Direct join","Relay host","Relay join"},SetRole);
             addressLabel=Caption(network,"",40,151,405,23,14,Game.Accent,true);
             Caption(network,"ROOM CODE",487,151,132,23,14,Game.Accent,true);
@@ -1443,7 +1442,7 @@ namespace DiscLauncher {
             check.Enabled=!busy && !checking;
             automatic.Enabled=!busy;
 #if TERAS
-            usePort.Enabled=online==null && !busy;
+            usePort.Enabled=!busy;
 #endif
             if (busy) {
                 status.ForeColor=Game.Accent;
