@@ -150,6 +150,8 @@ static void fill(const ramp *r, const node *q, unsigned n, float base, float hig
         node a[8], b[8];
         unsigned m = n;
         float low = base - r->up[k] * high, top = base - r->up[k + 1] * high;
+        /* An animated letter can shrink until both stops round to the same row. */
+        if (!(low > top)) continue;
         memcpy(a, q, n * sizeof *q);
         if (k) { m = cut(a, m, b, low, 1); memcpy(a, b, m * sizeof *b); }
         if (k + 2 < r->n) { m = cut(a, m, b, top, 0); memcpy(a, b, m * sizeof *b); }

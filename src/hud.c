@@ -734,11 +734,16 @@ static void other_line(const note *l, const letter *at_first, float edge, int fi
     }
     if (!l->named || !(it->names & AUREBESH)) return;
     /* Where two fighters meet: the name once more above it, small and in the color of the blade. */
-    char all[64] = "";
-    for (unsigned i = 0; i < words && strlen(all) + strlen(word[i].text) + 2 < sizeof all; i++) {
-        if (i) strcat(all, " ");
-        strcat(all, word[i].text);
+    char all[64];
+    size_t used = 0;
+    for (unsigned i = 0; i < words; i++) {
+        size_t length = strlen(word[i].text);
+        if (used + length + 2 >= sizeof all) break;
+        if (i) all[used++] = ' ';
+        memcpy(all + used, word[i].text, length);
+        used += length;
     }
+    all[used] = '\0';
     uint8_t blade[3];
     blade_of(blade, word[0].y > LINES, all);
     ink light = solid(0.30f + 0.70f * (float)blade[0] / 255, 0.30f + 0.70f * (float)blade[1] / 255, 0.30f + 0.70f * (float)blade[2] / 255, light_of(word[0].rgb));

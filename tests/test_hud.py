@@ -2,8 +2,10 @@
 font are made up."""
 from __future__ import annotations
 
+import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -36,7 +38,8 @@ static int of_the_roster = 1;
 uint32_t motk_roster_blade(unsigned side) { return !of_the_roster ? 0xFFFFFFu : side ? 0x0000FFu : 0x00FF00u; }        /* red, green */
 int motk_roster_is_name(uint32_t text) { return text == 0x80100000u; }
 
-enum { TABLE = 0x800C2FF0u, PIECE = 0x80110000u, FIGHTER = 0x800AC26Cu, SMALL = 0x8008B390u, LARGE = 0x8008B818u,
+static const uint32_t SMALL = 0x8008B390u, LARGE = 0x8008B818u;
+enum { TABLE = 0x800C2FF0u, PIECE = 0x80110000u, FIGHTER = 0x800AC26Cu,
        NAMES = 0x80100000u, SAID = 0x80101000u, LETTERS = 0x80120000u, SET = 0x4000u, FLAT = 0x80130000u };
 
 static void put(uint32_t a, uint32_t word) { memcpy(psx_ram + (a & psx_ram_mask & ~3u), &word, 4); }
@@ -176,6 +179,18 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "off")) {
         fight(0);
         printf("on %d overlay %d taken %u\n", on, psx_render_overlay != NULL, submit());
+    } else if (!strcmp(argv[1], "flat-text")) {
+        psx_overlay_vertex corners[512];
+        hand h = {.alphabet = READABLE, .narrow = 1, .fill = ramp_of(solid(1, 1, 1, 1), solid(0, 0, 0, 1))};
+        draw_begin(corners, 512, 1);
+        write_text(&h, "A", 10, 180, 0);
+        h.high = 1e-7f;            /* base - height rounds to base */
+        write_text(&h, "A", 10, 180, 0);
+        printf("flat %u\n", draw_end());
+        h.high = 12;
+        draw_begin(corners, 512, 1);
+        write_text(&h, "A", 10, 180, 0);
+        printf("visible %d\n", draw_end() > 0);
     } else if (!strcmp(argv[1], "pieces")) {
         fight(0);
         quad(PIECE + 0x4000 + 8, 0, 0, 512, 240, 0, 0, 0x1C, 0x7800, 128);             /* lightning over the whole screen */
@@ -329,22 +344,35 @@ class TheDisplay(unittest.TestCase):
         cls.folder = tempfile.TemporaryDirectory()
         source = Path(cls.folder.name) / "display.c"
         source.write_text(HARNESS, encoding="utf-8")
-        cls.program = Path(cls.folder.name) / "display"
+        cls.program = Path(cls.folder.name) / ("display.exe" if sys.platform == "win32" else "display")
+        math_lib = [] if sys.platform == "win32" else ["-lm"]
         command = [cc, "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "src"), "-I", str(build_headless.toolkit() / "runtime"),
-                   str(source), str(ROOT / "src" / "hud.c"), str(ROOT / "src" / "hud_draw.c"), "-lm", "-o", str(cls.program)]
+                   str(source), str(ROOT / "src" / "hud.c"), str(ROOT / "src" / "hud_draw.c"), *math_lib, "-o", str(cls.program)]
         checked = subprocess.run([*command, "-fsanitize=address,undefined", "-fno-sanitize-recover=all"], capture_output=True, text=True)
         built = checked if checked.returncode == 0 else subprocess.run(command, capture_output=True, text=True)
         if built.returncode:
-            raise AssertionError(built.stderr)
+            raise AssertionError(built.stdout + built.stderr)
+        cls.test_env = None
+        if sys.platform == "win32" and checked.returncode == 0:
+            # The Windows LLVM installer keeps Clang's dynamic ASan runtime
+            # under its resource directory rather than beside the compiler.
+            info = subprocess.run([cc, "-print-resource-dir"], capture_output=True, text=True, timeout=15)
+            if info.returncode == 0 and info.stdout.strip():
+                runtime = Path(info.stdout.strip()) / "lib" / "windows"
+                if runtime.is_absolute() and runtime.is_dir():
+                    cls.test_env = dict(os.environ, PATH=str(runtime) + os.pathsep + os.environ.get("PATH", ""))
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.folder.cleanup()
 
     def run_it(self, what: str, option: str | None = "both") -> list[str]:
-        result = subprocess.run([str(self.program), what, *([option] if option is not None else [])], capture_output=True, text=True, timeout=300)
+        result = subprocess.run([str(self.program), what, *([option] if option is not None else [])], capture_output=True, text=True, timeout=300, env=self.test_env)
         self.assertEqual(result.returncode, 0, result.stdout[-500:] + result.stderr[-3000:])
         return result.stdout.splitlines()
+
+    def test_collapsed_color_bands_leave_no_triangles(self) -> None:
+        self.assertEqual(self.run_it("flat-text"), ["flat 0", "visible 1"])
 
     def test_only_when_it_is_wanted(self) -> None:
         for option in (None, "", "0"):

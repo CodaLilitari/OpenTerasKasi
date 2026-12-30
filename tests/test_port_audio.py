@@ -12,6 +12,9 @@ import build_headless  # noqa: E402
 
 NAMES = """
 #define FUNCTION_InitGeom 0x80072d34u
+#define FUNCTION_card_init 0x80075d54u
+#define FUNCTION_InitPAD 0x8006c9f4u
+#define FUNCTION_PadInit 0x8006cb24u
 #define FUNCTION_star_field 0x80017f98u
 #define FUNCTION_StoreImage 0x8006ecb8u
 #define FUNCTION_TransferImage 0x8006ec54u
@@ -52,6 +55,20 @@ int main(void) {
     assert(port_is_stack(0x800ab6d0));
     assert(!port_is_stack(0x800ab6d4));
     assert(!port_is_stack(0x1f80000c));
+    assert(!port_is_stack(0x800ab6c0));
+    assert(!port_may_differ(0x800ab6e4));
+    entered = FUNCTION(InitPAD);
+    assert(port_is_stack(0x800ab6c0));
+    entered = FUNCTION(PadInit);
+    assert(port_is_stack(0x800ab6c0));
+    assert(!port_is_stack(0x800ab6e0));
+    entered = FUNCTION(card_init);
+    assert(!port_is_stack(0x800ab6c0));
+    assert(port_is_stack(0x800ab6e0));
+    assert(port_may_differ(0x800ab6e4));
+    assert(port_may_differ(0x80075f20));
+    assert(port_may_differ(0x80075f2b));
+    assert(!port_may_differ(0x80075f2c));
     area->w = -1;
     assert(port_looks_at(FUNCTION(TransferImage), 1, ADDRESS(area), 2) == 2);
     struct spu_common common = {.fields = 3};
