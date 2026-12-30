@@ -30,7 +30,7 @@ from PIL import Image
 from .anim import STAY, Frame, Library
 from .bmd import quantize_mat_to_4bpp, serialize_bmd
 from .sith import SithAssets, decode_mat, parse_3do
-from .texpack import encode_png_rgba, fnv1a_64
+from .texpack import TextureAliases, encode_png_rgba, fnv1a_64
 from .tk_disc import ParsedBmdNode, ParsedPolyGroup
 from .types import MatTexture
 
@@ -599,7 +599,8 @@ def page_hash(page: bytes, clut: Sequence[int], depth: int = 0) -> int:
     return fnv1a_64(texels.tobytes(), seed=fnv1a_64(struct.pack("<HHB", 256, 256, depth)))
 
 
-def write_textures(built: BuiltArena, folder, seen: set[int] | None = None) -> int:
+def write_textures(built: BuiltArena, folder, seen: set[int] | None = None,
+                   aliases: TextureAliases | None = None) -> int:
     """The texture pack's pictures of an arena, named as the player looks for them. Answers how many there are."""
     total = 0
     folder.mkdir(parents=True, exist_ok=True)
@@ -612,6 +613,8 @@ def write_textures(built: BuiltArena, folder, seen: set[int] | None = None) -> i
                 continue
             seen.add(number)
         data = encode_png_rgba(picture.tobytes(), picture.shape[1], picture.shape[0])
+        if aliases is not None and aliases.alias(number, data):
+            continue
         (folder / f"{number:016x}_{built.name}_c{clut:02d}_256x256.png").write_bytes(data)
         total += 1
     return total

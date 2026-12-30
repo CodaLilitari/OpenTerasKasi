@@ -34,6 +34,7 @@ from jk_roster.bmd import (  # noqa: E402
     validate_bmd,
 )
 from jk_roster.texpack import (  # noqa: E402
+    TextureAliases,
     compute_vram_tex_hash_4bpp,
     emit_fighter_texpack,
     encode_png_rgba,
@@ -383,6 +384,22 @@ class TestJkBmd(unittest.TestCase):
                 # Parse IHDR width/height
                 w, h = struct.unpack(">II", raw_png[16:24])
                 self.assertEqual((w, h), (256, 256))
+
+            shared = Path(tmp) / "shared"
+            table = TextureAliases()
+            compact = emit_fighter_texpack(spec.id, built, shared, aliases=table)
+            table.save(shared)
+            # Every original key must recover its own exact PNG, including the other costume.
+            files = {p.name[:16]: p for p in compact}
+            self.assertEqual(len(files), len({p.read_bytes() for p in emitted}))
+            self.assertLess(len(files), len(emitted))
+            rows = (shared / "texture-aliases.tsv").read_text().splitlines()
+            mapping = dict(line.split("\t") for line in rows)
+            self.assertEqual(set(files) | set(mapping), {p.name[:16] for p in emitted})
+            self.assertFalse(set(files) & set(mapping))
+            for p in emitted:
+                key = p.name[:16]
+                self.assertEqual(files[mapping.get(key, key)].read_bytes(), p.read_bytes())
 
         # Verify roster.tsv formatting matches OTK-ROSTER v1 contract
         tsv = format_roster_tsv([(spec, True, False)])

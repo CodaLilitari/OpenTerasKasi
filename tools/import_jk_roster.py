@@ -31,7 +31,7 @@ if str(_TOOLS_DIR) not in sys.path:
 
 from jk_roster import VERSION  # noqa: E402
 from jk_roster.bmd import build_fighter_bmds, validate_bmd  # noqa: E402
-from jk_roster.texpack import emit_fighter_texpack  # noqa: E402
+from jk_roster.texpack import TextureAliases, emit_fighter_texpack  # noqa: E402
 from jk_roster.tk_disc import TkDiscExtractor  # noqa: E402
 from jk_roster.types import FighterSpec  # noqa: E402
 
@@ -196,12 +196,18 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
     written_hashes: set[int] = set()
     move_list: list[tuple] = []
     total_pngs = 0
+    aliases = None
 
     out_dir: Path | None = args.out
     if not args.dry_run and out_dir is not None:
         (out_dir / "fighters").mkdir(parents=True, exist_ok=True)
         if not args.no_texture_pack:
-            (out_dir / "textures").mkdir(parents=True, exist_ok=True)
+            textures = out_dir / "textures"
+            textures.mkdir(parents=True, exist_ok=True)
+            # The launcher supplies an empty directory. A source user may have
+            # custom files or a hand-written map. Leave that map alone.
+            if not any(textures.iterdir()):
+                aliases = TextureAliases()
 
     with TkDiscExtractor(args.disc) as extractor:
         rigs = extractor.extract_templates(needed_templates)
@@ -270,6 +276,7 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
                         built,
                         out_dir / "textures",
                         written_hashes=written_hashes,
+                        aliases=aliases,
                     )
                     png_count = len(emitted)
                     total_pngs += png_count
@@ -306,7 +313,7 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
             if not args.dry_run and out_dir is not None:
                 arenas.write_arena(assets, name, arena, extractor.arena_looks(arenas.RANCOR), out_dir / "arenas")
                 if not args.no_texture_pack:
-                    png_count = write_textures(arena, out_dir / "textures", written_hashes)
+                    png_count = write_textures(arena, out_dir / "textures", written_hashes, aliases=aliases)
                     total_pngs += png_count
             arena_entries.append({"id": name, "title": title, **arena.counts, "texpack_pngs": png_count})
             report(f"  arena {title}: {arena.counts['faces']} faces, {arena.counts['bytes']} bytes, pngs={png_count}")
@@ -318,12 +325,15 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
         (out_dir / "arenas.tsv").write_text(
             "# id, title\n" + "".join(f"{entry['id']}\t{entry['title']}\n" for entry in arena_entries), encoding="utf-8", newline="\n")
         (out_dir / "moves.txt").write_text(as_text(move_list), encoding="utf-8", newline="\n")
+        if aliases is not None:
+            aliases.save(out_dir / "textures")
         manifest_doc = {
             "format": "OTK-ROSTER v1",
             "version": VERSION,
             "games": {key: str(folder.resolve()) for key, folder in (("jkdf2", args.jkdf2), ("mots", args.mots)) if folder},
             "fighter_count": len(tsv_rows),
             "texture_pack_pngs": total_pngs,
+            "texture_pack_aliases": len(aliases.keys) if aliases is not None else 0,
             "fighters": manifest_entries,
             "arenas": arena_entries,
         }

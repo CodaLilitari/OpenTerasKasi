@@ -98,11 +98,33 @@ def encode_png_rgba(rgba: bytes, width: int, height: int) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
+class TextureAliases:
+    """Keep one exact PNG for a set of VRAM hashes in a newly built pack."""
+
+    def __init__(self) -> None:
+        self.files: dict[bytes, int] = {}
+        self.keys: dict[int, int] = {}
+
+    def alias(self, key: int, png: bytes) -> bool:
+        original = self.files.setdefault(png, key)
+        if original == key:
+            return False
+        self.keys[key] = original
+        return True
+
+    def save(self, folder: Path) -> None:
+        if self.keys:
+            rows = (f"{key:016x}\t{target:016x}\n" for key, target in sorted(self.keys.items()))
+            with (folder / "texture-aliases.tsv").open("x", encoding="ascii", newline="\n") as stream:
+                stream.writelines(rows)
+
+
 def emit_fighter_texpack(
     slug: str,
     built: BuiltFighterBmd,
     out_dir: Path,
     written_hashes: set[int] | None = None,
+    aliases: TextureAliases | None = None,
 ) -> list[Path]:
     """Write lossless 32-bit RGBA PNGs for every body (tpage=0, clut) hash in model & model2, and for a weapon's.
 
@@ -123,6 +145,8 @@ def emit_fighter_texpack(
         seen.add(h)
         if key not in pictures:
             pictures[key] = encode_png_rgba(rgba, width, height)
+        if aliases is not None and aliases.alias(h, pictures[key]):
+            return
         dst = out_dir / f"{h:016x}_{slug}_{name}_256x{th}.png"
         dst.write_bytes(pictures[key])
         emitted.append(dst)
