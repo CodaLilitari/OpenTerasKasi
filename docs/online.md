@@ -2,7 +2,7 @@
 
 ## With the launcher
 
-1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Use the same release on both PCs, and the same screen on the **Picture** page: both 4:3 or both widescreen. One can run Windows and the other Linux. A match needs v0.5.0 or v0.5.1 on both sides. Earlier versions are refused.
+1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Select the same release, **Native C (no movies)** setting and screen shape on both PCs. Both can choose Native C or both can choose Classic. One can run Windows and the other Linux. Custom rosters are offline only.
 2. Choose **Online…**. For a direct match, choose **Direct host** on one PC and **Direct join** on the other. For a relay match, choose **Relay host** and **Relay join** with the same relay address and room code.
 3. Choose **Use connection**, then **Play**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
 
@@ -32,6 +32,8 @@ python3 -B tools/lobby_server.py --bind 0.0.0.0 --port 7847
 Both Lobby Directory (`PXLB`) and NAT-Friendly UDP Relay (`PXRL`/`PXNP`) run on the same UDP port with zero third-party dependencies.
 
 ## Command-line usage (Direct P2P and UDP Relay)
+
+The examples below use Classic. For Native C, add `--native` to the player command on **both** computers. This also works with the packaged launchers. The relay only forwards packets.
 
 ### Direct P2P (LAN or port-forwarded internet)
 
@@ -77,12 +79,14 @@ python3 -B tools/build_play.py \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
-- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
+- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
 - Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
 - Both peers must agree on expanded widescreen projection. If they do not, the guest reads “the host runs a different build, or only one of you plays in widescreen”, and no match begins. F3 is locked online. The rest of [the picture](picture.md), window scale and mute can differ.
 - While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).
 
 ## Checking a match
+
+The [standalone player](../src/motk_game.c) sets a distinct simulation ID before connecting. A Native C player and a Classic player cannot start a match together. Build `tools/build_headless.py --native` first and pass `--native` to the [online checker](../tools/check_online.py) with your `--exe` and `--disc` to test Native C. The checker skips only the three inputs used to advance past the opening logos.
 
 [check_online.py](../tools/check_online.py) requires at least 30 frames. Each peer must reach its budget and produce the complete sequence of 30-frame fingerprints. The host must verify every checkpoint. Both final frames must be complete and identical. Relay runs also require forwarded packets and a clean worker shutdown.
 
@@ -99,7 +103,7 @@ Two independent `motk-headless` processes over `127.0.0.1` UDP, with `--disable-
 | Desyncs | **0** | **0** |
 | Final frame, both peers | `22def29ce96b1c85...` | `22def29ce96b1c85...` |
 
-The same match ended on `fd7f6824c482cb51...` with v0.3.1. Nothing in it has changed since but the picture, which the software renderer now draws [as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/architecture.md#the-picture-measured).
+The same match ended on `fd7f6824c482cb51...` with v0.3.1. At the time of the December 29 check the difference was in the picture, which the software renderer now draws [as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/architecture.md#the-picture-measured).
 
 ![Han Solo vs. Boba Fett Online Versus](screenshots/online-versus.png)
 
@@ -112,6 +116,19 @@ python3 -B tools/check_online.py \
 ```
 
 ## Windows against Linux
+
+### Release v0.6.0
+
+The [Windows and Linux downloads](handoff.md#release-v060-for-windows-and-linux) played the same 1,780-frame Versus recording over a private network on one Windows machine with Ubuntu in WSL2. Linux hosted the direct games. Windows hosted the games through the Linux relay. Both sides used the installed SDL players in software, 4:3, `PSX_NET_LAG=25:5` and four frames of input delay. Native C skips the Start presses for the logos. The state logs and final pictures matched byte for byte within each pair.
+
+| Player on both sides | Direct checks | Relay checks | Final frame SHA-256 prefix |
+| --- | ---: | ---: | --- |
+| Native C | 59/59 | 59/59 | `bfdca11ff66500d3` |
+| Classic | 59/59 | 59/59 | `7abf7cd208bce17a` |
+
+We also tried both mismatches. A Windows Classic client refused a Linux Native C host before the match, and a Windows Native C client refused a Linux Classic host. If the game mentions a different build or widescreen setting, first check the release, **Native C (no movies)** and screen shape together. This test did not cross the public internet.
+
+### Previous releases
 
 The [two packages of v0.4.0](handoff.md#release-v040-for-windows-and-linux) were set up from the disc, the Windows one under Wine, and played the match above against each other, with the same simulated latency: Windows as host and Linux as host, each direct and through the relay. All four matches agreed in 59 of 59 state fingerprints and ended on the same frame, `22def29ce96b1c85...`. With the [packages of v0.4.1](handoff.md#release-v041-for-windows-and-linux) they ended the same way, and so did all eight between a v0.4.1 and a v0.4.0.
 

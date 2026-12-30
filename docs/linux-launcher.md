@@ -1,6 +1,6 @@
 # OpenTerasKasi for Linux
 
-**[Download OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/OpenTerasKasi-US-linux-x64.tar.gz)** · [Release v0.5.1](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.1) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.5.1/SHA256SUMS.txt) · [Launcher screens](screenshots/README.md#linux-launcher)
+**[Download OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/OpenTerasKasi-US-linux-x64.tar.gz)** · [Release v0.6.0](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.6.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/SHA256SUMS.txt) · [Launcher screens](screenshots/README.md#linux-launcher)
 
 You need a 64-bit x86 PC, a system with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later versions of them, a current Arch Linux, openSUSE Tumbleweed or SteamOS), and your own unmodified US disc (`SLUS-00562`). There is nothing to install: Python, the compiler and SDL3 are in the package, and setup works offline. Alpine and other systems without glibc will not do. Nobody has tried it on a Steam Deck yet.
 
@@ -22,23 +22,24 @@ The game, the launcher, the controls and the saves are the same as [on Windows](
    ```
 
    Keep the `app` folder beside it.
-3. Drop the CUE sheet of your disc on the window, paste its path or choose **Browse…**. Keep its 17 tracks with it. Choose a player mode, then **Set up and play**. The launcher checks the disc, copies it and builds the player. **View log** shows the current stage. [What the disc image has to be](windows-launcher.md#disc-requirements).
-4. From then on, open the same file and choose **Play**. The disc image is no longer needed. Keep a backup of it.
+3. Drop the CUE sheet of your disc on the window, paste its path or choose **Browse…**. Keep its 17 tracks with it. Choose your controls. Select **Native C (no movies)** to start at the title without compiling, or leave it unchecked for Classic with movies. Click **Set up and play**. The launcher verifies and copies all tracks. Classic compiles locally. **View log** shows the current stage. [What the disc image has to be](windows-launcher.md#disc-requirements).
+4. From then on, open the same file and choose **Play**. You can switch players here. The first time you choose Classic, the launcher can build it from your local copy. Keep your original image as a backup.
 
 | First launch · Set up and play | Later launches · Play |
 | --- | --- |
 | [![OpenTerasKasi one-time disc setup on Linux](screenshots/linux-setup.png)](screenshots/linux-setup.png) | [![OpenTerasKasi ready to play on Linux](screenshots/linux-ready.png)](screenshots/linux-ready.png) |
 
-Setup took under half a minute on a PC with two processor cores. The installed game takes about 470 MB, the extracted package 255 MB. An update needs another 490 MB until it is done.
+Allow 320 MB for the extracted package and 500 MB for the installed game. Setup needs room for a second copy during an update. The optional roster needs extra space. Both players share your disc files and saves.
 
 ## Picture, sound and gamepads
 
 - The launcher and the player run in X11 and Wayland sessions.
 - The player draws with your graphics card, through Vulkan. Without a Vulkan driver it draws in software, at the PlayStation's own resolution and in 4:3.
 - **Picture** has widescreen, sharpness, the life bars and more ([what each setting does](picture.md)).
+- Rebuild an older roster once to get the [updated voices and effects](roster.md#sounds). These fighters are available offline in both engines.
 - **Fighters** makes [up to 34 fighters and six arenas](roster.md) from your own copy of Jedi Knight or Mysteries of the Sith. It finds the games of Steam, also of its Flatpak and Snap, and those of OpenJKDF2. For any other, choose the folder that has `Res2.gob` or `JKMRES.GOO`, or the one above it.
 - Sound goes to PipeWire, PulseAudio or ALSA, whichever your system has.
-- [Keys, gamepads and player modes](../README.md#keyboard-and-gamepads) and [online play](windows-launcher.md#online-play) are as on Windows. The two systems can play each other, with the same release on both PCs.
+- [Keys, gamepads and player modes](../README.md#keyboard-and-gamepads) and [online play](windows-launcher.md#online-play) are as on Windows. For matches across Windows and Linux, use the same release, Native C setting and screen shape.
 
 ## Saves and other files
 
@@ -50,7 +51,7 @@ Everything is in `~/.local/share/OpenTerasKasi/us`, or in `$XDG_DATA_HOME/OpenTe
 
 ## Updates
 
-**Check now** looks for a newer release. **Auto update checks** does so once a day and is off until you turn it on. If you accept an update, it is downloaded, checked and put in a folder of its own beside the current one, for example `OpenTerasKasi-v0.5.2`. Your disc copy and saves stay in use. [Details](windows-launcher.md#optional-updates).
+**Check now** looks for a newer release. **Auto update checks** does so once a day and is off until you turn it on. If you accept an update, it is downloaded, checked and put in a folder of its own beside the current one, for example `OpenTerasKasi-v0.6.1`. Your disc copy and saves stay in use. [Details](windows-launcher.md#optional-updates).
 
 ## If something goes wrong
 
@@ -64,13 +65,13 @@ Everything is in `~/.local/share/OpenTerasKasi/us`, or in `$XDG_DATA_HOME/OpenTe
 From the extracted folder:
 
 ```sh
-./OpenTerasKasi --setup-only --disc ~/Discs/"Teras Kasi.cue"
-./OpenTerasKasi --smoke-test
+./OpenTerasKasi --native --setup-only --disc ~/Discs/"Teras Kasi.cue"
+./OpenTerasKasi --native --smoke-test
 ./OpenTerasKasi --verify-reference
-./OpenTerasKasi --play --mode mixed --kb-layout classic
+./OpenTerasKasi --native --play --mode mixed --kb-layout classic
 ```
 
-The first three need no window, so they also work over SSH. `./OpenTerasKasi --help` lists all options, online play included. [What they do, and the exit codes](windows-launcher.md#command-line-and-verification), is the same on both systems.
+The first three need no window, so they also work over SSH. The movie check adds Classic if needed. For Classic setup or play, omit `--native`. `./OpenTerasKasi --help` lists all options, online play included. [What they do, and the exit codes](windows-launcher.md#command-line-and-verification), is the same on both systems.
 
 For the optional [local MCP tools](windows-launcher.md#local-mcp-control), this prints the entry for your client:
 
@@ -78,11 +79,11 @@ For the optional [local MCP tools](windows-launcher.md#local-mcp-control), this 
 ./app/python/bin/python3 -I -B -X utf8 ./app/psxmcp.py --print-config
 ```
 
-The tool `graphics` opens a window. If your client does not hand `DISPLAY` or `WAYLAND_DISPLAY` and `XDG_RUNTIME_DIR` on to the server, add them to the entry’s `env`.
+A native-only installation supports [the native presets](port.md#local-control), including `native-fight` and `native-roster`. The tool `graphics` opens a window. If your client does not hand `DISPLAY` or `WAYLAND_DISPLAY` and `XDG_RUNTIME_DIR` on to the server, add them to the entry’s `env`.
 
 ## Building the package
 
-GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:
+GitHub builds the released package, on Ubuntu 22.04 ([workflow](../.github/workflows/packages.yml), [how releases are made](releasing.md)). To build one yourself on Ubuntu 22.04, install Python 3, GCC and the packages listed in [build_sdl3.sh](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/tools/linux/build_sdl3.sh), and run this in a checkout with its submodule:
 
 ```sh
 python3 -B psyq-recomp/tools/get_build_tools.py linux ../downloads numpy pillow
@@ -90,4 +91,4 @@ bash psyq-recomp/tools/linux/build_sdl3.sh ../downloads/SDL3-3.4.22.tar.gz ../sd
 python3 -B tools/package_linux.py --downloads ../downloads --sdl ../sdl3 --out ../OpenTerasKasi-linux
 ```
 
-What is in it and why, for both systems: [Packages for Windows and Linux](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/packaging.md).
+What is in it and why, for both systems: [Packages for Windows and Linux](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/docs/packaging.md).

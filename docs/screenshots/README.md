@@ -2,9 +2,9 @@
 
 ## Launcher
 
-The launcher has the same screens on Windows and Linux. [Download](../../README.md#play-on-windows-or-linux) · [Windows guide](../windows-launcher.md) · [Linux guide](../linux-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.5.1)
+The launcher has the same screens on Windows and Linux. [Download](../../README.md#play-on-windows-or-linux) · [Windows guide](../windows-launcher.md) · [Linux guide](../linux-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.6.0)
 
-Extract the package and open `OpenTerasKasi.exe` on Windows, or `OpenTerasKasi` on Linux. Select the original US CUE. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
+Extract the package and open `OpenTerasKasi.exe` on Windows, or `OpenTerasKasi` on Linux. Select your original US CUE. To start at the title and skip compilation, check **Native C (no movies)**. Leave it off for Classic with the movies. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
 
 ### Windows launcher
 
@@ -14,7 +14,7 @@ Extract the package and open `OpenTerasKasi.exe` on Windows, or `OpenTerasKasi` 
 
 #### During setup
 
-The launcher verifies your disc and builds the player locally. **View log** shows the current stage. The progress count below is illustrative.
+The launcher verifies your disc and, for Classic, builds the player locally. **View log** shows the current stage. The progress count below is illustrative.
 
 [![OpenTerasKasi building the player with the bundled compiler](windows-working.png)](windows-working.png)
 
@@ -38,27 +38,44 @@ The launcher verifies your disc and builds the player locally. **View log** show
 
 ### How these previews were made
 
-The v0.5.0 launchers rendered the 848 × 594 previews offscreen: the [Windows one](../../launcher/Launcher.cs) on the Windows machine where [GitHub built it](../../.github/workflows/packages.yml), the [Linux one](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/tools/linux/launcher.c) from its package. Preview mode supplies example installation, progress and connection states. It loads no disc or personal settings and makes no network connection.
+The Windows and Linux launchers came from the [v0.6.0 packages](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52774024577). Each rendered its own previews offscreen, using example progress, connection and installation states. They show no personal settings. The ready screens show Native C selected. Setup shows Classic, the default. The regular previews measure 848 × 594. The Windows Fighters page uses 1.025× scaling (869 × 609).
 
-To reproduce them, open the extracted release folder and run the following loop, on Windows in PowerShell:
+To reproduce them from the extracted packages, run this in PowerShell on Windows
 
 ```powershell
 foreach ($state in 'setup', 'working', 'ready', 'controls', 'online', 'picture', 'roster') {
-    .\OpenTerasKasi.exe --preview "windows-$state.png" --preview-state $state | Out-Host
+    $scale = if ($state -eq 'roster') { '1.025' } else { '1' }
+    $extra = @()
+    if ($state -eq 'ready') { $extra += '--native' }
+    .\OpenTerasKasi.exe --preview "windows-$state.png" --preview-state $state --preview-scale $scale @extra | Out-Host
 }
 ```
 
-On Linux:
+On Linux, run
 
 ```sh
-for state in setup ready; do ./OpenTerasKasi --preview "linux-$state.png" --preview-state $state; done
+./OpenTerasKasi --preview linux-setup.png --preview-state setup
+./OpenTerasKasi --native --preview linux-ready.png --preview-state ready
 ```
+
+## Native C in v0.6.0
+
+| [Jerec and Bossk](native-jerec-bossk.png) | [Han's running drop kick](native-practice-kick.png) |
+| :---: | :---: |
+| ![Jerec and Bossk in Practice](native-jerec-bossk.png) | ![Practice showing one hit for 40 damage](native-practice-kick.png) |
+
+Captured on 30 December 2026 from the standalone Windows `motk-native.exe` installed by the [v0.6.0 package](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52774024577). The player used a complete US disc installation. Both frames use SDL3 GPU with Vulkan on a GeForce RTX 5070 Ti, 4× internal resolution, Steady 3D, 16:9 widescreen, nearest filtering and the new bilingual display.
+
+For both recordings, [the input adapter](../../tools/native_input.py) skips the three early Start presses used during logos. All later frame numbers stay the same. Run from the installed game directory with the usual disc, stack and device settings. Add `--renderer gpu --gpu-driver vulkan --res-scale 4 --aspect 16:9-wide --option smooth=1 --option hud=new --frame-window 1280x720 --input FILE --frames N --frame OUT.ppm`. The player's RGB output was saved as PNG without cropping or retouching.
+
+- **Frame 2408**, [roster-select.txt](../../runs/roster-select.txt), used the full [version 2 roster](../roster.md#sounds) and `--option roster=../roster --texture-pack ../roster/textures`. The recording switches pages and cancels the first pick before choosing Jerec. The opponent comes from the next page.
+- **Frame 2162**, [practice-dropkick.txt](../../runs/practice-dropkick.txt), used the stock game. Han runs forward, lands the drop kick and the Practice display reports 40 damage.
 
 ## Gameplay and movie captures
 
-The older images below retain their original build information. The [v0.5.1 checks](../handoff.md#release-v051-for-windows-and-linux) cover the current release.
+The older images below retain their original build information. See the [v0.6.0 checks](../handoff.md#release-v060-for-windows-and-linux) for the current players.
 
-Every gameplay and movie screenshot in this directory was captured directly from our native, device-free `OpenTerasKasi` build running over Andrei's US `SLUS-00562` disc, via `tools/check_runs.py` against [data/runs-us.json](../../data/runs-us.json) and `tools/check_online.py` for the 2-player online Versus match, then scaled to PlayStation 4:3 CRT display aspect (`640×480`, and `640×256` for the letterboxed 24-bit `512×128` FMV). Those marked **22** or **29 December** have all eight device models off. The others are from 17 December (`psyq-recomp` `6e0c9f5`, six models off). Since 29 December the software renderer draws [every pixel as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
+Each of the earlier captures in the following table came from the device-free Classic `OpenTerasKasi` build running over Andrei's US `SLUS-00562` disc, via `tools/check_runs.py` against [data/runs-us.json](../../data/runs-us.json) and `tools/check_online.py` for the 2-player online Versus match, then scaled to PlayStation 4:3 CRT display aspect (`640×480`, and `640×256` for the letterboxed 24-bit `512×128` FMV). Those marked **22** or **29 December** have all eight device models off. The others are from 17 December (`psyq-recomp` `6e0c9f5`, six models off). Since 29 December the software renderer draws [every pixel as a console does](https://github.com/CodaLilitari/psyq-recomp/blob/4cbb9b848a59299eb776fc6a8a1f11a95748a86f/docs/architecture.md#the-picture-measured).
 
 | Screenshot | Pinned case | Native VRAM | Display | How it was captured |
 | --- | --- | --- | --- | --- |

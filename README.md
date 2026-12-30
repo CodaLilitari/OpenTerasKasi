@@ -35,6 +35,7 @@ Play **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) on Windows or Linu
 
 - **A standalone [C player](docs/port.md).** Character selection, all 18 fighter overlays, combat, rounds, results, Practice, card saves and the custom roster run in C. It builds without the game and reads your files at play time. The [source coverage](docs/port.md#what-is-native) is 1,079 of 1,084 nonempty game routines. Native C omits movie playback, including the opening and ending movies.
 - **[Fighter voices and effects](docs/port.md#listen-to-an-import).** Rebuild older packs in **Fighters** to hear Jerec's campaign voice in place of borrowed grunts. Repeated hits cycle through takes and simultaneous hurt reactions no longer pile up on one fighter. The mixer also handles loud overlapping effects more cleanly.
+- **[Shared HD textures](docs/roster.md#the-files-of-a-roster).** A full roster now stores 174 distinct pictures for 1,346 texture keys. That saved 30 MiB in our two-game installation.
 - **[Online Versus](docs/online.md).** Use the same release, the same Native C setting and the same screen ratio. Windows and Linux can play together. Extra fighters and arenas stay offline.
 - **[Local testing](docs/windows-launcher.md#local-mcp-control).** Native C has its own MCP presets. `native-roster` uses the in-game selector and plays a Practice match with your imported fighters.
 
@@ -46,11 +47,19 @@ There are [seven native recordings](data/native-runs-us.json) and [eight Classic
 
 ## Gameplay screenshots
 
+| Native C · Jerec vs. Bossk with the JKDF2 pack | Native C · Han's running drop kick in Practice |
+| :---: | :---: |
+| [![Jerec and Bossk face off in the snow with their names above the fight](docs/screenshots/native-jerec-bossk.png)](docs/screenshots/native-jerec-bossk.png) | [![Han lands a running drop kick for 40 damage](docs/screenshots/native-practice-kick.png)](docs/screenshots/native-practice-kick.png) |
+
+Both frames came from [v0.6.0 running on Windows](docs/screenshots/README.md#native-c-in-v060) at 4× in widescreen. [Build the extra fighters](docs/roster.md#build-the-roster-in-the-launcher) from your own Jedi Knight games.
+
+### Earlier Classic captures
+
 | Carbon Freezing Chamber, Widescreen at 4× | Endor, Widescreen at 4× |
 | :---: | :---: |
 | [![Han Solo vs. Thok in widescreen](docs/screenshots/carbon-freeze-widescreen.png)](docs/picture.md) | [![Han Solo vs. Hoar in widescreen](docs/screenshots/endor-widescreen.png)](docs/picture.md) |
 
-[What the settings do](docs/picture.md). The pictures below are the console's own.
+[What the settings do](docs/picture.md). The following captures use the game’s original resolution.
 
 The [launcher gallery](docs/screenshots/README.md#launcher) shows the interface. See [capture details](docs/screenshots/README.md#gameplay-and-movie-captures) for the original frames.
 

@@ -8,7 +8,7 @@
 
 ## The settings
 
-Open [**Picture**](screenshots/windows-picture.png) in the launcher. Your choice is kept for the next time.
+Open [**Picture**](screenshots/windows-picture.png) in the launcher. [Native C and Classic](port.md) share these settings. Your choice is kept for the next time.
 
 | Setting | What it does | At first |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ During play, **F1** changes the sharpness, **F2** the textures, **F3** the shape
 
 **Movies** stay as they are on the disc: 512 × 128 pixels in a cinema shape. They get as wide as the window, with bars above and below.
 
-Without a graphics driver (Vulkan or Direct3D 12) the player still starts. It then draws in software, at the console's resolution and in 4:3, whatever is chosen. That picture is [the console's, pixel for pixel](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/architecture.md#the-picture-measured), as far as it could be measured.
+Without a graphics driver (Vulkan or Direct3D 12) the player still starts. It then draws in software, at the console's resolution and in 4:3, whatever is chosen. That picture is [the console's, pixel for pixel](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/docs/architecture.md#the-picture-measured), as far as it could be measured.
 
 On the command line of the launcher and of [`tools/build_play.py`](../tools/build_play.py), the same settings are `--widescreen`, `--res-scale 1|2|4|8`, `--plain-3d`, `--smooth-textures`, `--display new|aurebesh|basic|original` and `--fullscreen` ([picture.py](../tools/picture.py)).
 
@@ -55,7 +55,7 @@ The launcher's **Picture** page chooses, or `--display` on the command line. The
 
 Without a choice it is `new`. Whoever has set the sharpness to **Console** gets `original` until he chooses. A player that is built already takes the same words: `build/motk-play` with `--option hud=new`, `aurebesh` or `basic`. Online, each player chooses for himself. Drawn in software, without a graphics driver, the game keeps its own display.
 
-**How it works.** The game goes on drawing its display, into its own memory and video memory. Before a picture is shown, [picture.c](../src/picture.c) hands its flat parts to [hud.c](../src/hud.c). That knows the 24 pieces of the display by the address of their drawing commands, and every letter by where its picture lies in the game's two fonts. It holds them back and notes what they say: how long a bar is, which letter stands where, and in which color. The new display is drawn from these notes, [over the finished picture](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/presentation.md#a-drawing-over-the-picture). So it is there whenever the game's own is, fades where that fades, and stays behind the pause menu.
+**How it works.** The game goes on drawing its display, into its own memory and video memory. Before a picture is shown, [picture.c](../src/picture.c) hands its flat parts to [hud.c](../src/hud.c). That knows the 24 pieces of the display by the address of their drawing commands, and every letter by where its picture lies in the game's two fonts. It holds them back and notes what they say: how long a bar is, which letter stands where, and in which color. The new display is drawn from these notes, [over the finished picture](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/docs/presentation.md#a-drawing-over-the-picture). So it is there whenever the game's own is, fades where that fades, and stays behind the pause menu.
 
 The letters are outlines ([hud_font.h](../src/hud_font.h)), made by [make_hud_font.py](../tools/make_hud_font.py). The Aurebesh is from [*Aurebesh AF*](https://aurekfonts.github.io) by **AurekFonts**, by its font file in the public domain (CC0). Ours are drawn for this game, to go with it.
 
@@ -85,6 +85,10 @@ One thing still starts at the old edges: the two names before a match fly in fro
 
 ## How it was checked
 
+The [v0.6.0 Native C captures](screenshots/README.md#native-c-in-v060) show the original and imported rosters through Vulkan on a Windows PC. The drop kick registers 40 damage. Jerec and Bossk use the imported texture pack and the HUD shows both fighters’ names. When a color band shrinks to zero height, the [HUD](../src/hud.c) now skips it before calculating its gradient.
+
+**Shared roster textures.** We replayed [Jerec against Bossk](../runs/roster-select.txt) at normal speed with 4× internal resolution through Vulkan on a GeForce RTX 5070 Ti. A build with one image per key had a 478.2 ms slowest frame. With [shared PNGs](roster.md#the-files-of-a-roster) the slowest frame took 20.9 ms. Both runs reported 104,701 triangles with HD textures, and their final images matched byte for byte. Direct3D 12 gave the same final image in a separate check. These figures describe one pair of runs on one machine. Drive speed, caching and other work on the PC can affect loading.
+
 On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driver:
 
 - **The game stays the same.** 4,000 frames of the title, the menus and an Arcade fight, compared every ten frames with the software renderer. In 4:3, at 4× and with Steady 3D on or off, all of the game's memory, all of video memory and the clock are identical at 400 of 400 points. In widescreen the clock is identical too, and the game's memory differs only in its drawing commands, in the lists that string them together, and at times in one word where it measures how long the drawing took.
@@ -110,6 +114,6 @@ On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driv
 
 ## For developers
 
-The addresses of the thirteen routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/presentation.md).
+The addresses of the thirteen routines are under `wrappers` in [slus_00562.json](../config/slus_00562.json), and each function in [picture.c](../src/picture.c) says what its routine does. The general part, from the address of a drawing command to the kept picture, belongs to the toolkit: [Editing the displayed frame](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/docs/presentation.md).
 
-Texture packs work too. The player takes `--dump-textures DIR` and `--texture-pack DIR` ([how](https://github.com/CodaLilitari/psyq-recomp/blob/7039f32ffbae13472a28ac69a4b13139510b07b1/docs/architecture.md#4-what-exists)), and F6 switches a pack on and off. The launcher has no field for one yet, and nobody has made one for this game.
+Texture packs work too. The player takes `--dump-textures DIR` and `--texture-pack DIR` ([how](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/docs/architecture.md#4-what-exists)), and F6 switches a pack on and off. When you enable the [Jedi Knight roster](roster.md), the launcher loads its pack automatically. To try a separate pack for the stock game, use the command line.

@@ -1,8 +1,36 @@
 # Handoff, December 2026
 
-## Pick up here (29 December 2026)
+## Release v0.6.0, for Windows and Linux
 
-**v0.5.1 is the current release.** It is v0.5.0 with [clean edges around the picture](#release-v051-for-windows-and-linux), on the toolkit's [`7039f32`](https://github.com/CodaLilitari/psyq-recomp/tree/7039f32ffbae13472a28ac69a4b13139510b07b1). v0.5.0 brought [fighters and arenas from Jedi Knight](roster.md), which the launcher makes from the player's own games, and [a new display](picture.md#the-new-display) for the fights. The releases before it brought [the picture](#new-since-v031) and ran [on a real Windows PC](#on-a-real-windows-pc) for the first time.
+**Start here.** Read [the C port](port.md) for the build, tests and known differences. The [launchers](screenshots/README.md#launcher) offer **Native C (no movies)**. Classic remains the default. Both accept the same disc, cards, picture options and offline roster. Setup can install the C player alone, then add Classic later from local files. Rebuild older [fighter packs](roster.md#sounds) for the new takes.
+
+**Source.** [This build](https://github.com/CodaLilitari/OpenTerasKasi/commit/c7774feb1921629e293f99e82f0c40b707cc162f) pins [psyq-recomp a81fe64](https://github.com/CodaLilitari/psyq-recomp/tree/a81fe64f469a43939060f96915325640792716b5). The standalone build reports 1,158 C entry points, zero translated bodies and 1,079 of 1,084 nonempty game routines covered. It needs retail data to play. The C path starts at the title, omits movies and returns from fights without playing character endings. Keep Classic for the original sequence.
+
+### Setup and installed players
+
+- The [package run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52774024577) passed all ten jobs. The [checksums](releases/v0.6.0.sha256) identify the downloaded archives. The disc checks ran separately on Windows x64 and Ubuntu 26.04 under WSL2 with the original US CUE and 17 tracks.
+- A fresh default setup on each system installed both players and verified 22 files. In separate profiles we chose Native C alone and checked that there was no Classic binary. All seven [Native C runs](port.md#build-and-play) passed. The packaged MCP server returned the same Windows and Linux states and images for the title, selection, Arcade, Practice and roster checkpoints.
+- Added Classic without supplying a CUE. Checked all eight Classic runs on each system and the MCP fight on both. The installed SDL checks use dummy drivers and compare frames and counters. Sound has separate checks below.
+- Updated a separate v0.5.1 installation on each system with no external disc. Verified both players and the 220-frame Classic reference. Compared SHA-256 for 19 game files, two cards and launcher settings before and after both upgrade paths. The Native C install also kept its roster receipt.
+
+### Display, controls and multiplayer
+
+- The Windows build rendered [two Practice scenes](screenshots/README.md#native-c-in-v060) through Vulkan with 4× internal resolution on an RTX 5070 Ti. Jerec vs. Bossk indexed 174 PNGs and reported 104,701 HD triangle hits. A second capture with Direct3D 12 gave the same final PNG. The drop kick landed for 40 damage. WASAPI opened at 44.1 kHz with player volume set to zero. That proves the device opened. The listening tests used recorded output.
+- The Windows toolkit's [31 frontend tests](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/tests/test_frontends.py) passed, including virtual pads, hotplug, mixed keyboard and pad, and rumble. SDL found no connected physical pad.
+- The installed Windows and Linux players [agreed on 59 of 59 checkpoints](online.md#release-v060) on each of four direct and relay runs. Both directions of a mixed-player connection failed before the match, as intended.
+- The game suite ran 194 tests on Ubuntu and 193 with one platform skip on Windows. The [toolkit run](https://github.com/CodaLilitari/psyq-recomp/actions/runs/52773334075) passed on both. Physical controller feel, speaker output, a Linux hardware GPU and online play across two remote PCs still need field checks.
+
+### Sound and the roster
+
+- Both downloaded packages built roster version 2 from the two installed Jedi Knight games. For the 34 fighters and six arenas, 174 unique PNGs and 1,172 aliases covered all 1,346 texture keys. We compared the PNG hash for every key with the previous one-file-per-key build. All matched. The texture folder shrank from 47,820,115 to 16,185,096 bytes, including the alias table. Of 599 files in each roster, 598 matched byte for byte across systems. Only the input directories in `manifest.json` differed.
+- In the developer comparison build, the game and C routines ran on the same virtual clock. All seven stock recordings matched, including the PCM hashes. The [imported fighter comparison](port.md#compare-the-code) also matched the recorded PCM in each of 34 fights and the sequence of all 639 mixer starts. Sound and game state also matched in the two selector runs for [Jerec against Bossk](../runs/roster-select.txt) and [Jerec against Maw](../runs/roster-vs-p1.txt) with [player two](../runs/roster-vs-p2.txt).
+- Replayed both selections in the standalone C player. Practice changes pages, cancels a pick, then chooses Jerec and Bossk. Versus goes through two ring-outs and back to selection. The standalone replay of Practice had 17 Jerec sound starts and four for Bossk. The equal-clock pair had 16 and four. The two Versus checks had 23 and 61 each. These counts include effects. Keep the standalone recordings separate from equal-clock comparisons.
+- The standalone player ran [a 2,780-frame Practice script](../runs/roster-weapon.txt) on all nine stock stages, rotating the nine base fighters through both player slots. We also ran six custom matches, one per imported arena. Each one showed the chosen arena model in memory and started its ambient sound. We compared the final frame and last 12 seconds of stereo PCM in all 15 runs before and after sharing textures. These were software checks. The GPU comparison is [separate](picture.md#how-it-was-checked).
+- [Checking the audio](port.md#listen-to-an-import) exercises real moves. The Jerec replay gives him meter to trigger Force Destruction and lightning. Play the solo recording to hear just the imports and the normal recording to judge the mix. Never upload these files or a roster.
+
+## Notes from v0.5.1 (29 December 2026)
+
+**v0.5.1 was the December 29 release.** It is v0.5.0 with [clean edges around the picture](#release-v051-for-windows-and-linux), on the toolkit's [`7039f32`](https://github.com/CodaLilitari/psyq-recomp/tree/7039f32ffbae13472a28ac69a4b13139510b07b1). v0.5.0 brought [fighters and arenas from Jedi Knight](roster.md), which the launcher makes from the player's own games, and [a new display](picture.md#the-new-display) for the fights. The releases before it brought [the picture](#new-since-v031) and ran [on a real Windows PC](#on-a-real-windows-pc) for the first time.
 
 ### New in v0.5.0
 
@@ -36,7 +64,7 @@ Vespera made the first [roster](roster.md), with 30 fighters from Jedi Knight an
 - **The window** is called "OpenTerasKasi" and opens as large as suits the screen, no longer at 960 × 720.
 - **Online,** both players need the same screen shape. The rest of the picture is up to each. v0.3.1 and this version refuse to play each other, tried in both directions.
 
-### On the current toolkit
+### On the v0.4.1 toolkit
 
 - **v0.4.1's pin is [`25f22e0`](https://github.com/CodaLilitari/psyq-recomp/tree/25f22e03cb1f76b9b4390351000e684125797c10).** It needs `audio_pack.c` among the runtime sources, here for [build_headless.py](../tools/build_headless.py).
 - **Seven of the eight references were recorded again,** after looking at each. Only their pictures changed. Cycles, sound and all other counters are v0.3.1's, to the last digit.

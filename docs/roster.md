@@ -2,7 +2,7 @@
 
 If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of the Sith** (1998), OpenTerasKasi can bring their characters into the game: up to **34 fighters** on pages of their own in the character select. Each has a moveset, a weapon and sounds of his own, all made from your games. All seven Dark Jedi are there as in Jedi Knight's campaign, Boc with both his lightsabers. And they bring [six arenas](#the-arenas) along.
 
-**Neither this repository nor a release contains game data.** You build the roster on your computer, from your own *Masters of Teräs Käsi* disc and your own copy of Jedi Knight. Your games are only read. Without a roster the game plays as ever: the eight [recorded runs](../data/runs-us.json) come out the same, cycle for cycle.
+**Neither this repository nor a release contains game data.** You build the roster on your computer, from your own *Masters of Teräs Käsi* disc and your own copy of Jedi Knight. Your games are only read. The same roster works in [Native C](port.md) and Classic. Both modes support offline fights with the extra fighters and arenas. Online matches use the original roster.
 
 | Character select, `JKDF2 1/3` | Boc against Gorc | Jerec's lightning |
 | :---: | :---: | :---: |
@@ -43,7 +43,7 @@ You need:
 
 - the US disc of *Masters of Teräs Käsi* (`SLUS-00562`) as a CUE and BIN image,
 - Jedi Knight, Mysteries of the Sith or both, as installed,
-- Python 3.10 or newer with `numpy` and `Pillow`, and about 110 MB of free space.
+- Python 3.10 or newer with `numpy` and `Pillow`, and about 130 MB of free space.
 
 ```sh
 python3 -m pip install numpy Pillow
@@ -56,7 +56,7 @@ python3 -B tools/import_jk_roster.py \
 
 Keep the disc image, the games and the roster outside this repository. Leave out `--mots` or `--jkdf2` if you only have one of the two.
 
-**Build it again if there is no `"version": 1` in its `manifest.json`.** An older one still loads, but it lacks what has been added since.
+**Rebuild packs made before v0.6.0.** Check for `"version": 2` in `manifest.json`. Older packs still play, but you need to rebuild to hear [the new voice selections](#sounds).
 
 | Option | What it does |
 | --- | --- |
@@ -72,7 +72,7 @@ Keep the disc image, the games and the roster outside this repository. Leave out
 From the launcher, just choose **Play**. From source, `--roster` takes the folder that you built, and its textures with it:
 
 ```sh
-python3 -B tools/build_play.py \
+python3 -B tools/build_play.py --native \
   --exe ../psx-work/motk/extracted/SLUS_005.62 \
   --disc "/path/to/Star Wars - Masters of Teras Kasi.cue" \
   --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers \
@@ -82,7 +82,7 @@ python3 -B tools/build_play.py \
 ```
 
 - **From the source GUI** (`tools/gui.py`): put the folder into **Roster Pack Folder (optional)** and press **Launch Game**.
-- **With a player that is built already:** `build/motk-play` takes `--option roster=<folder>` and `--texture-pack <folder>/textures`.
+- **After building**, use `native/build/motk-play` for Native C or `build/motk-play` for Classic under the [work folder](port.md#build-and-play). Both accept `--option roster=<folder>` and `--texture-pack <folder>/textures`.
 - **F6** switches the textures off and on.
 - **The life bars** are [the new display](picture.md#the-new-display), each in the color of the fighter's own blade. `--display original` gives back the game's.
 - **Online matches are always played without it.** Both launchers leave it out there, and the player refuses to start with it.
@@ -154,7 +154,7 @@ Characters that *Masters of Teräs Käsi* has itself are left out: Luke, Vader, 
 
 The game mixes voices, swings, hits, shots and powers from your installed games with the normal match audio. The effects slider sets their level. Each sound rotates through its own takes, so a swing can no longer make the next grunt skip a recording. When a shot and the hit reaction both request a pain sound in the same frame, the fighter cries out once. The opponent can still react independently.
 
-**Source build, roster version 2.** Rebuild older packs to get Jerec’s campaign breaths and growls in place of Kyle’s borrowed grunts. The importer uses short sections from `i00je04z.wav` and `i00je03z.wav` when available, with a short fade at each cut. An installation missing the campaign takes can still use the earlier alternatives. Rebuilding with `--no-voices` keeps the template fighter’s voice, even if a previous import left a `voice.bin` in the folder.
+**v0.6.0 uses roster version 2.** Rebuild older packs to get Jerec’s campaign breaths and growls in place of Kyle’s borrowed grunts. The importer uses short sections from `i00je04z.wav` and `i00je03z.wav` when available, with a short fade at each cut. An installation missing the campaign takes can still use the earlier alternatives. Rebuilding with `--no-voices` keeps the template fighter’s voice, even if a previous import left a `voice.bin` in the folder.
 
 The main bank holds 16-bit PCM at the recording’s sample rate. It trims silence and adjusts peaks. A smaller compressed overlay fits the template’s audio budget and covers a missing main bank. Some fighters share recordings where their source game has no unique performance.
 
@@ -186,7 +186,8 @@ Jedi Knight's levels do not fit: a ring here is 25 metres wide, and most of thei
 ├── arenas.tsv              the arenas: file and name, separated by a tab
 ├── moves.txt               the list of moves, for reading
 ├── manifest.json           sizes and counts, for checking
-├── textures/               pictures for the player's texture pack, named by their hash in video memory
+├── textures/               PNGs named by the texture hash in video memory
+│   └── texture-aliases.tsv  optional list of other hashes that use the same picture
 ├── arenas/<id>.bin         "OARN" 1: colors, lights, ring, fires, backdrop, model
 ├── arenas/<id>.snd         "OSND" 1: what is heard around the ring
 └── fighters/<id>/
@@ -201,6 +202,10 @@ Jedi Knight's levels do not fit: a ring here is 25 metres wide, and most of thei
     ├── voice.bin           "OWSF" 1: the voice in the console's own format, for when sounds.bin is missing
     └── model2.bmd, strip2.tim, portrait2.tim    the second costume
 ```
+
+**Shared textures.** A picture can appear at several places in the game’s video memory. The importer saves one PNG and writes the other keys in `textures/texture-aliases.tsv`. Each line has a 16-digit hexadecimal key, a tab and the key of the PNG to use. It takes one step to look up a picture. A PNG named for the first key takes precedence, so you can replace just one use of a shared texture. Older packs with individual PNGs still work.
+
+Our full pack went from 1,346 PNGs to 174 PNGs and 1,172 aliases. We checked the SHA-256 of the image picked for each key. Every image matched the earlier pack. This saved 30.2 MiB across the fighters and arenas.
 
 Only the first five of a fighter's files are needed. Without `moves.bin`, `arms.bin` and `sounds.bin` he has the moves, weapon and sounds of the one he is built on. A file that is damaged is refused with a line that names it.
 
@@ -230,6 +235,12 @@ Only the first five of a fighter's files are needed. Without `moves.bin`, `arms.
 
 ### How it was checked
 
+The v0.6.0 Windows and Linux packages built the full version 2 roster from the same installed games. The contents matched byte for byte apart from the two installation paths in the manifest. The [standalone C player](port.md) then ran a scripted Practice bout for each fighter. Each produced both a voice and an effect, with 135 vocal starts and 401 effect starts across the 34 recordings. The bank audit found 272 voice slots and 200 referenced effects.
+
+In four additional recordings we isolated the imports, then recorded the same inputs with game audio enabled. Jerec, Bossk, Sariss and Boc each had audible signal on the isolated track. None of the four stereo mixes reached full scale in the checked excerpts. This measures headroom. Use the [listening test](port.md#listen-to-an-import) to judge voice balance on your speakers.
+
+The [new capture](screenshots/native-jerec-bossk.png) shows Jerec and Bossk in the standalone Windows player. The [recorded inputs](../runs/roster-select.txt) pick them from the character selector, including a canceled selection and a page change. The same recording through the local MCP adapter produced identical game states and frames on Windows and Linux.
+
 With the real disc and both games, on Linux, on 29 December 2026:
 
 - **Fights:** everyone once as player 1 and once as player 2, 68 fights of 40 seconds, random buttons against the computer. None stopped.
@@ -243,4 +254,4 @@ With the real disc and both games, on Linux, on 29 December 2026:
 - **Windows,** under Wine: six fights, one in each arena, gave the same picture and the same sound as on Linux, bit for bit. That was the runner without a window. The player with its window drew one of them through Mesa's software Vulkan. Only at the edges of [the new display](picture.md#the-new-display) was it a shade different.
 - **On a graphics card,** in a Windows PC: Maw against Kyle Katarn before the tower, in widescreen with the roster's textures, through Direct3D 12 at 4× and through Vulkan at 8×. It ran at 218 and 287 frames a second, where the game needs 60. The picture is the one from Linux. When the match begins, one frame takes a tenth of a second.
 
-**Not tried yet:** a gamepad. Nobody has listened to it yet.
+The December 29 pass did not include listening or gamepad checks. The [v0.6.0 handoff](handoff.md#release-v060-for-windows-and-linux) separates the subsequent audio checks and virtual-controller tests from hardware still to be tried.
