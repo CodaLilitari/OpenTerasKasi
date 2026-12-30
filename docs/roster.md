@@ -219,6 +219,7 @@ With the real disc and both games, on Linux, on 29 December 2026:
 - **The arenas' sounds:** in a recording they begin with the fight and end with it. They are as loud as those of the game's louder arenas.
 - **The game without a roster:** the eight [recorded runs](../data/runs-us.json) come out as recorded.
 - **Damaged files:** 6,000 of a fighter's and 2,800 of an arena's, with the compiler's checks for bad memory use on. Each was refused or played.
-- **Windows,** under Wine, before the last two arenas were there: four fights, one in each arena, with seven of the roster and Mara Jade gave the same picture and the same sound as on Linux, bit for bit. That was the runner without a window. The player with its window, in widescreen at 4× and with the roster's textures, drew one of these fights through Mesa's software Vulkan, again with the very same picture.
+- **Windows,** under Wine: six fights, one in each arena, gave the same picture and the same sound as on Linux, bit for bit. That was the runner without a window. The player with its window drew one of them through Mesa's software Vulkan. Only at the edges of [the new display](picture.md#the-new-display) was it a shade different.
+- **On a graphics card,** in a Windows PC: Maw against Kyle Katarn before the tower, in widescreen with the roster's textures, through Direct3D 12 at 4× and through Vulkan at 8×. It ran at 218 and 287 frames a second, where the game needs 60. The picture is the one from Linux. When the match begins, one frame takes a tenth of a second.
 
-**Not tried yet:** a real Windows PC, a graphics card, a gamepad. Nobody has listened to it yet.
+**Not tried yet:** a gamepad. Nobody has listened to it yet.

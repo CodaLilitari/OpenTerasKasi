@@ -94,8 +94,9 @@ On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driv
 - **Online,** two players with different settings but the same shape agree at 59 of 59 points, in 4:3 and in widescreen. Different shapes are refused.
 - **By eye:** every entry of the main menu, all nine arenas, the movies, the change between two screens, the pause menu, a lost match and its continue screen; character select with all fighters unlocked in a test build; and F3 pressed in a fight, in the middle of a change of screens and in the pause menu.
 - **On a graphics card,** in a Windows PC, through Direct3D 12: movies, menus, character select and two arenas, in 4:3 and in widescreen, from 1× to 8×. At 8× the game still ran at full speed ([more](handoff.md#on-a-real-windows-pc)).
+- **Vulkan on a graphics card,** later that day, in the same PC: the recorded Arcade fight at 1×, 4× and 8×, at more than 600 frames a second. At 1× the picture is the same as through Direct3D 12, to the bit, and 0.07 % of its pixels differ from the software renderer's. In a window of 1278 × 720 a line of stray colors stood below the picture. The branch `feat/jk-mots-roster` has a toolkit that keeps to whole pixels there.
 
-**Not checked:** Vulkan on a graphics card. Through Vulkan, the Linux player and, under Wine, the Windows player have drawn the game in software.
+**Not checked:** a graphics card under Linux. There Mesa's software Vulkan has drawn everything.
 
 [The new display](#the-new-display) came later on the same day, on the same machine:
 
@@ -105,7 +106,7 @@ On 29 December 2026, with the US disc, on Linux with Mesa's software Vulkan driv
 - **By eye:** fights in the game's nine arenas and the roster's six, from the lightsabers being switched on to the knockout, the marks for won rounds and the results; full power, little life and an endless round; the pause menu, Practice, Survival and Team Battle; all menus, the four pages of records, the credits and the memory card; the demo fights; and character select and the screen before a match with fighters of the roster. In widescreen, in 4:3 and stretched.
 - **[Its tests](../tests/test_hud.py)** need no disc. They have a made-up fight and font, and also throw random drawing commands at it, with the compiler's checks for bad memory use on.
 
-It has not been drawn by a graphics card yet.
+- **On a graphics card,** in a Windows PC: the recorded Arcade fight and character select through Direct3D 12, the fight also through Vulkan, in widescreen at 4× and 8×.
 
 ## For developers
 

@@ -15,7 +15,8 @@ Vespera made the [optional roster](roster.md), with 30 fighters from Jedi Knight
 - **[A new display](picture.md#the-new-display),** for the game with and without the roster: lightsabers for life bars, names in Aurebesh, and new letters for every text. [hud.c](../src/hud.c) notes what the game's own display says, and draws. [hud_draw.c](../src/hud_draw.c) has the shapes, [hud_font.h](../src/hud_font.h) the letters. Both launchers have it on their **Picture** page, and [picture.py](../tools/picture.py) as `--display`. `new` is the default. Andrei has seen it with both kinds of names and has not chosen between them yet.
 - **New in the player:** [roster_moves.c](../src/roster_moves.c), [roster_shots.c](../src/roster_shots.c), [roster_arenas.c](../src/roster_arenas.c) and [roster_sounds.c](../src/roster_sounds.c). New in the importer: most of [tools/jk_roster/](../tools/jk_roster/) from [anim.py](../tools/jk_roster/anim.py) to [weapons.py](../tools/jk_roster/weapons.py). What they rest on: [how the game keeps a fighter's moves](fighters.md) and [an arena](arenas.md).
 - **The pin** is the toolkit's branch [`overlay`](https://github.com/CodaLilitari/psyq-recomp/tree/overlay), `8ac5e39`. It lets a game draw over the finished picture and its launchers offer the choice, and contains the branch `own-sounds`, with which it can play recordings of its own beside the console's. It has to go into the toolkit's `main` before the next release here.
-- **[How it was checked](roster.md#how-it-was-checked),** and what has not been tried.
+- **[How it was checked](roster.md#how-it-was-checked),** and what has not been tried. GitHub's [Packages workflow](../.github/workflows/packages.yml) builds and tries the branch when it is started by hand: `gh workflow run packages.yml --ref feat/jk-mots-roster`.
+- **A match with the roster begins with a hitch** of about a tenth of a second, while its textures load.
 
 **To pick it up:**
 
@@ -67,11 +68,13 @@ What is left to try on real hardware needed a person at the PC each time. A prog
 - **[A small server for a test PC](https://github.com/CodaLilitari/psyq-recomp/blob/8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9/docs/agent.md#try-builds-on-a-test-pc)** in the toolkit. Registered there once, it sets up any package beside the installed game and runs that check with it.
 - **Here** it takes a newer pin, [`8e8f46b`](https://github.com/CodaLilitari/psyq-recomp/tree/8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9), and `picture_options` in [setup_game.py](../launcher/setup_game.py), which asks for the launcher's picture. The pin's [other changes since v0.4.1](https://github.com/CodaLilitari/psyq-recomp/compare/25f22e03cb1f76b9b4390351000e684125797c10...8e8f46b67cab6bf4ff06c92375cf4d245c68ebd9) are for another port's launcher, which shares a source file with the Linux launcher here, and for the packages' own checks.
 
-Tried with the real disc and the packages from [this run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52518244657), on Linux and under Wine: `graphics` with every preset, all of it through the server; the other tools and the eight recorded runs, which came out as recorded. The Linux launcher's seven pages are the same to the byte as v0.4.1's. In the fight at 1×, 0.07 % of the pixels differ from the software renderer's, with Mesa's software Vulkan. **Not tried on a graphics card yet.**
+Tried with the real disc and the packages from [this run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52518244657), on Linux and under Wine: `graphics` with every preset, all of it through the server; the other tools and the eight recorded runs, which came out as recorded. The Linux launcher's seven pages are the same to the byte as v0.4.1's. In the fight at 1×, 0.07 % of the pixels differ from the software renderer's, with Mesa's software Vulkan.
+
+**Then on a real PC,** through that server: the packages of the branch `feat/jk-mots-roster` from [this run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52655532050), on an NVIDIA card, through Direct3D 12 and Vulkan, at 1×, 4× and 8×. All of it was right but one line of pixels ([more](picture.md#how-it-was-checked)), which the branch's toolkit repairs.
 
 ### Next, in order
 
-1. **Real hardware,** what is left of it: sound and physical controllers, Vulkan on a graphics card, and a match between two PCs over the internet.
+1. **Real hardware,** what is left of it: sound and physical controllers, a graphics card under Linux, and a match between two PCs over the internet.
 2. **Texture packs.** The player can dump and replace textures. The launcher has no field for a pack yet. An inspector for `FILE.WFF` (`0x8008F188`) would help to make one.
 3. **Buttons of one's own choice,** save states and shorter loads, from the [goals](../README.md#goals).
 4. **PAL and Japanese discs**, if anyone wants them.
