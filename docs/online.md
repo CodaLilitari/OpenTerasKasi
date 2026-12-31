@@ -2,9 +2,9 @@
 
 ## With the launcher
 
-1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Select the same release, **Native C (no movies)** setting and screen shape on both PCs. Both can choose Native C or both can choose Classic. One can run Windows and the other Linux. Custom rosters are offline only.
+1. Both players complete [one-time setup](windows-launcher.md#first-run) with their own US discs. Select the same release, **Native C** setting and screen shape on both PCs. Both can choose Native C or both can choose Classic. One can run Windows and the other Linux. Custom rosters are offline only.
 2. Choose **Online…**. For a direct match, choose **Direct host** on one PC and **Direct join** on the other. For a relay match, choose **Relay host** and **Relay join** with the same relay address and room code.
-3. Choose **Use connection**, then **Play**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
+3. Choose **Use connection**, then **Play**. Both see the movies at the same time, and either player can skip them with **Start**. Each player uses P1 controls on their own PC. The host chooses **VS MODE** on the main menu.
 
 [![OpenTerasKasi connection options with Relay host selected](screenshots/windows-online.png)](windows-launcher.md#online-play)
 
@@ -79,7 +79,7 @@ python3 -B tools/build_play.py \
     --relay SERVER_IP:7847 --room 1999 --run
 ```
 
-- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/a81fe64f469a43939060f96915325640792716b5/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
+- Both players must use the same US `SLUS-00562` disc and build. Use the same toolkit revision on both ends. The [handshake](https://github.com/CodaLilitari/psyq-recomp/blob/e24db12e3cce6edcecf0d478f9c2b15991420729/runtime/net.c) checks the entry point, function and overlay layout and widescreen projection. Verify your own disc separately.
 - Memory cards (`--card` / `--card2`) are automatically disabled online so both peers start from identical deterministic state.
 - Both peers must agree on expanded widescreen projection. If they do not, the guest reads “the host runs a different build, or only one of you plays in widescreen”, and no match begins. F3 is locked online. The rest of [the picture](picture.md), window scale and mute can differ.
 - While playing, the window title displays live connection and ping status (`ONLINE P1 18ms`).
@@ -126,7 +126,7 @@ The [Windows and Linux downloads](handoff.md#release-v060-for-windows-and-linux)
 | Native C | 59/59 | 59/59 | `bfdca11ff66500d3` |
 | Classic | 59/59 | 59/59 | `7abf7cd208bce17a` |
 
-We also tried both mismatches. A Windows Classic client refused a Linux Native C host before the match, and a Windows Native C client refused a Linux Classic host. If the game mentions a different build or widescreen setting, first check the release, **Native C (no movies)** and screen shape together. This test did not cross the public internet.
+We also tried both mismatches. A Windows Classic client refused a Linux Native C host before the match, and a Windows Native C client refused a Linux Classic host. If the game mentions a different build or widescreen setting, first check the release, **Native C** and screen shape together. This test did not cross the public internet.
 
 ### Previous releases
 

@@ -43,10 +43,10 @@ namespace DiscLauncher {
         public static readonly string[] Sources = {}, SourceNames = {}, SourceExamples = {};
         public const string Addon = "", AddonFile = "", AddonButton = "", AddonTitle = "", AddonText = "", AddonUse = "";
         public const string AddonNote = "", AddonUsed = "", AddonOffline = "", AddonReady = "", AddonHelp = "";
-        public static readonly bool Fire = true;
+        public static readonly bool Fire = true, Movies = false;
 #else
         public const string Name = "OpenTerasKasi", Serial = "SLUS-00562", Subtitle = "MASTERS OF TERÄS KÄSI";
-        public const string Need = "Choose the US CUE with all 17 tracks. Native C starts at the title. Classic includes movies.";
+        public const string Need = "Choose the US CUE with all 17 tracks. Setup checks and copies them once.";
         public const string Drop = "Drop your CUE sheet here, or paste its path";
         public const string Filter = "US disc CUE sheet (*.cue)|*.cue";
         public const string Join = "P1 chooses VS MODE on the main menu for two players.";
@@ -68,7 +68,7 @@ namespace DiscLauncher {
         public const string AddonOffline = "Online matches are played without the fighters from Jedi Knight.";
         public const string AddonReady = "34 fighters and 6 arenas are ready.";
         public const string AddonHelp = "Make fighters from your own Jedi Knight games";
-        public static readonly bool Fire = false;
+        public static readonly bool Fire = false, Movies = true;      // the picture page can leave the movies out
 #endif
         public const string Home = Name + @"\us";
         public static readonly string[] Modes = { "solo", "two", "mixed" };
@@ -91,7 +91,7 @@ namespace DiscLauncher {
 
     sealed class Options {
         public bool Check, Smoke, Verify, Prepare, Setup, Play, RelayHost, Help;
-        public bool Widescreen, Plain3d, SmoothTextures, Fullscreen, Addon, BuildAddon, Port;
+        public bool Widescreen, Plain3d, SmoothTextures, Fullscreen, SkipMovies, Addon, BuildAddon, Port;
         public string[] Sources = new string[Game.Sources.Length];      // the folders of other games
         public string Disc, Mode, Layout, Host, Join, Relay, Room, Delay, ResScale, Display, Preview, State = "setup";
         public float Scale = 1;
@@ -118,6 +118,7 @@ namespace DiscLauncher {
                     case "--plain-3d": o.Plain3d = true; continue;
                     case "--smooth-textures": o.SmoothTextures = true; continue;
                     case "--fullscreen": o.Fullscreen = true; continue;
+                    case "--skip-movies": o.SkipMovies = true; continue;
                 }
                 if (++i >= args.Length || args[i].StartsWith("--") || String.IsNullOrWhiteSpace(args[i]))
                     throw new ArgumentException("Invalid option or missing value for " + flag);
@@ -223,6 +224,7 @@ namespace DiscLauncher {
             if (o.Plain3d) args += " --plain-3d";
             if (o.SmoothTextures) args += " --smooth-textures";
             if (o.Fullscreen) args += " --fullscreen";
+            if (o.SkipMovies) args += " --skip-movies";
             if (o.Addon) args += " --" + Game.Addon;
             if (o.Host != null) args += " --host " + o.Host;
             if (o.Join != null) args += " --join " + o.Join;
@@ -301,13 +303,14 @@ namespace DiscLauncher {
                     Console.WriteLine("  --verify-reference           Check against the reference movie");
                     Console.WriteLine("  --smoke-test                 Verify the local player");
 #if TERAS
-                    Console.WriteLine("  --native                     Start at the title in native C, without movies");
+                    Console.WriteLine("  --native                     Use Native C instead of Classic");
 #endif
                     Console.WriteLine("  --play                       Start directly using the selected options");
                     Console.WriteLine("  --input-delay FRAMES         Set host delay from 1 to 30 frames");
                     Console.WriteLine("  --host PORT | --join HOST[:PORT] | --relay HOST[:PORT] --room CODE [--relay-host]");
                     Console.WriteLine("  [--widescreen] [--res-scale 1|2|4|8] [--plain-3d] [--smooth-textures] [--fullscreen]");
                     if (Game.Displays.Length > 0) Console.WriteLine("  [--display " + String.Join("|",Game.Displays) + "]");
+                    if (Game.Movies) Console.WriteLine("  --skip-movies                Start at the title and leave out the endings, except online");
                     if (Game.Sources.Length > 0) {
                         Console.WriteLine("  --build-" + Game.Addon + " [--" + String.Join(" FOLDER] [--",Game.Sources) + " FOLDER]");
                         Console.WriteLine("                               " + Game.AddonHelp);
@@ -706,7 +709,7 @@ namespace DiscLauncher {
         MenuButton build, leave;
         bool withAddon=true, built, building, asked;     // withAddon is what the player wants, once there is one
         readonly MenuButton[] shapes=new MenuButton[2], sharpness=new MenuButton[4], displays=new MenuButton[Game.Displays.Length];
-        readonly UpdateCheckBox steady=new UpdateCheckBox(), smooth=new UpdateCheckBox(), full=new UpdateCheckBox();
+        readonly UpdateCheckBox steady=new UpdateCheckBox(), smooth=new UpdateCheckBox(), full=new UpdateCheckBox(), skip=new UpdateCheckBox();
         bool wide;
         int detail=2, display;
         readonly MenuButton[] modes=new MenuButton[4], roles=new MenuButton[4], layouts=new MenuButton[2];
@@ -825,6 +828,9 @@ namespace DiscLauncher {
                 installed=File.Exists(Path.Combine(home,"game","ready.json"));
                 built=Game.Sources.Length>0 && File.Exists(Path.Combine(home,Game.AddonFile));
                 settings=Path.Combine(home,"launcher.ini");
+#if TERAS
+                bool chosen=o.Port;
+#endif
                 try {
                     string[] saved=File.ReadAllLines(settings);
                     if (saved.Length>=2) {
@@ -837,11 +843,16 @@ namespace DiscLauncher {
                                 o.Display=line.Substring(8);
 #if TERAS
                             if (line=="c-port=on") o.Port=true;
+                            if (line.StartsWith("c-port=")) chosen=true;
 #endif
+                            if (Game.Movies && line=="movies=off") o.SkipMovies=true;
                             if (Game.Sources.Length>0 && line==Game.Addon+"=off") withAddon=false;
                         }
                     }
                 } catch (IOException) {} catch (UnauthorizedAccessException) {}
+#if TERAS
+                if (!chosen && !installed) o.Port=true;     // a new installation begins with Native C
+#endif
             }
             mode=Math.Max(0,Array.IndexOf(Game.Modes,o.Mode));
             wasd=o.Layout=="wasd";
@@ -874,7 +885,7 @@ namespace DiscLauncher {
                     addonText.Text=Game.AddonReady;
                     ShowPage(addon);
                 }
-                else if (o.State=="update") Offer("v0.5.2");
+                else if (o.State=="update") Offer("v0.8.0");
                 else if (o.State=="working") { SetBusy(true); Report("Compiling player (42 of 75)...",false); }
                 else if (o.State!="setup" && o.State!="ready") throw new ArgumentException("Invalid preview state.");
             }
@@ -939,7 +950,7 @@ namespace DiscLauncher {
             o.Mode=online==null ? Game.Modes[mode] : "solo";
             o.Layout=wasd ? "wasd" : "classic";
             o.Widescreen=wide; o.ResScale=Game.Scales[detail];
-            o.Plain3d=!steady.Checked; o.SmoothTextures=smooth.Checked; o.Fullscreen=full.Checked;
+            o.Plain3d=!steady.Checked; o.SmoothTextures=smooth.Checked; o.Fullscreen=full.Checked; o.SkipMovies=skip.Checked;
             if (Game.Displays.Length>0) o.Display=Game.Displays[display];
 #if TERAS
             o.Port=withPort;
@@ -957,6 +968,7 @@ namespace DiscLauncher {
                                                    (steady.Checked ? " steady" : " plain")+(smooth.Checked ? " linear" : " nearest")+
                                                    (full.Checked ? " full" : " window"),
                                                    Game.Displays.Length>0 ? "display="+Game.Displays[display] : "",
+                                                   Game.Movies ? skip.Checked ? "movies=off" : "movies=on" : "",
 #if TERAS
                                                    withPort ? "c-port=on" : "c-port=off",
 #endif
@@ -989,17 +1001,19 @@ namespace DiscLauncher {
                 Row(displays,look,182,Game.DisplayNames,delegate(int i) { display=i; Mark(displays,i); SaveSettings(); });
                 Mark(displays,display);
             }
-            var boxes=new[]{steady,smooth,full};
-            var names=new[]{"Steady 3D","Smooth textures","Full screen"};
+            var boxes=new[]{steady,smooth,full,skip};
+            var names=new[]{"Steady 3D","Smooth textures","Full screen","Skip movies"};
             var notes=new[]{"Models and floors go exactly where the game puts them, instead of to the nearest whole pixel.",
-                            "Blend the pixels of textures instead of showing them as squares.","Start in full screen. F11 switches during play."};
-            var chosen=new[]{!o.Plain3d,o.SmoothTextures,o.Fullscreen};
-            for (int i=0;i<3;i++) {
+                            "Blend the pixels of textures instead of showing them as squares.","Start in full screen. F11 switches during play.",
+                            "Start at the title and leave out the endings. Without this, Start skips a movie. Online matches keep them."};
+            var chosen=new[]{!o.Plain3d,o.SmoothTextures,o.Fullscreen,o.SkipMovies};
+            int count=Game.Movies ? 4 : 3, column=776/count;
+            for (int i=0;i<count;i++) {
                 boxes[i].Text=names[i]; boxes[i].Checked=chosen[i];
                 boxes[i].Font=FontAt(15,false); boxes[i].ForeColor=Game.Text; boxes[i].Cursor=Cursors.Hand;
                 boxes[i].AccessibleDescription=notes[i];
                 tips.SetToolTip(boxes[i],notes[i]);
-                Place(look,boxes[i],40+i*258,234,240,34);
+                Place(look,boxes[i],40+i*column,234,column-18,34);
                 boxes[i].Click+=delegate { SaveSettings(); };
             }
             Caption(look,Game.Look,39,272,772,26,15,Game.Soft);
@@ -1236,11 +1250,11 @@ namespace DiscLauncher {
 #if TERAS
             var badge=Caption(main,"●    Installed   /   " + Game.Serial + "   /   US",42,90,305,30,16,Game.Accent,true);
             heading.Width=S(232);
-            usePort.Text="Native C (no movies)"; usePort.Font=FontAt(15,false);
+            usePort.Text="Native C"; usePort.Font=FontAt(15,false);
             usePort.ForeColor=Game.Text; usePort.Cursor=Cursors.Hand;
-            Place(main,usePort,278,2,217,32);
+            Place(main,usePort,278,2,110,32);
             usePort.BringToFront();
-            tips.SetToolTip(usePort,"Start at the title in native C. Turn this off for Classic with movies. Both share your local saves.");
+            tips.SetToolTip(usePort,"The whole game, rewritten in C. Turn this off for Classic, which is translated from your disc. Both share your local saves.");
             usePort.Click+=delegate { withPort=usePort.Checked; SaveSettings(); Info(); };
 #else
             var badge=Caption(main,"●    Local installation     /     " + Game.Serial + "     /     US retail",42,90,590,30,16,Game.Accent,true);
@@ -1324,8 +1338,8 @@ namespace DiscLauncher {
             usePort.Enabled=!busy;
             usePort.Checked=withPort;
             if (!choosing) intro.Text=usePort.Checked
-                ? "Native C starts at the title. For online matches, both players must choose Native C."
-                : "Classic includes movies. For online matches, both players must choose Classic.";
+                ? "Native C is the whole game, rewritten in C. For online matches, both players must choose it."
+                : "Classic is translated from your disc. For online matches, both players must choose it.";
 #endif
             status.ForeColor=Game.Text;
             tips.SetToolTip(status,"");
@@ -1410,7 +1424,7 @@ namespace DiscLauncher {
             keyMap=Caption(help,"",361,117,242,115,16,Game.Text);
             Caption(help,"I J K L\nRight Ctrl  /  Backspace\nN  /  M  /  U  /  O\nY P    ·    7 9    ·    B H",609,117,200,115,16,Game.Text);
             Caption(help,"GAMEPADS",40,229,185,23,14,Game.Accent,true);
-            Caption(help,"Move with the D-pad or left stick. Press Start or Menu to begin.\nThe bottom, right, left and top buttons correspond to Cross, Circle, Square and Triangle.",
+            Caption(help,"Move with the D-pad or left stick. Press Start or Menu to begin"+(Game.Movies ? " or to skip a movie" : "")+".\nThe bottom, right, left and top buttons correspond to Cross, Circle, Square and Triangle.",
                     40,255,772,51,15,Game.Soft);
             ButtonAt(help,"&Back",40,312,127,44,delegate { ShowPage(main); });
             SetKeys(wasd);

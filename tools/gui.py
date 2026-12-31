@@ -80,7 +80,7 @@ def default_config() -> dict:
         "work_dir": str(DEFAULT_WORK),
         "sdl_dir": os.environ.get("SDL3_DIR", ""),
         "roster_dir": "",
-        "use_port": False,
+        "use_port": True,
         "disable_devices": True,
         "extract_all": False,
         "instant_cd": False,
@@ -105,6 +105,7 @@ def load_config() -> dict:
         try:
             saved = json.loads(source.read_text(encoding="utf-8"))
             if isinstance(saved, dict):
+                cfg["use_port"] = False                    # what was in use before there was a choice
                 cfg.update({k: v for k, v in saved.items() if k in cfg})
         except (OSError, json.JSONDecodeError):
             pass
@@ -739,7 +740,7 @@ WEB_HTML = """<!doctype html>
     </div>
     <div class="checks">
       <label><input id="disable_devices" type="checkbox" checked> Disable all 8 hardware device models</label>
-      <label><input id="use_port" type="checkbox"> Native C (no movies)</label>
+      <label><input id="use_port" type="checkbox"> Native C</label>
       <label><input id="extract_all" type="checkbox"> Also extract FILE.WFF &amp; MOVIE.STR</label>
       <label><input id="instant_cd" type="checkbox"> Instant CD loads</label>
       <label><input id="mute" type="checkbox"> Mute audio</label>
@@ -1159,7 +1160,7 @@ def run_tk_gui() -> int:
 
     opts = ttk.Frame(form)
     opts.grid(row=4, column=0, columnspan=3, sticky=tk.W, pady=(6, 0))
-    ttk.Checkbutton(form, text="Native C (no movies)", variable=use_port_var).grid(
+    ttk.Checkbutton(form, text="Native C", variable=use_port_var).grid(
         row=5, column=0, columnspan=3, sticky=tk.W)
     ttk.Checkbutton(opts, text="Disable all 8 hardware device models", variable=dis_var).pack(side=tk.LEFT, padx=(0, 14))
     ttk.Checkbutton(opts, text="Also extract FILE.WFF & MOVIE.STR", variable=all_var).pack(side=tk.LEFT, padx=(0, 14))

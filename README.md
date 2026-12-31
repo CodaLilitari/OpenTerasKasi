@@ -1,23 +1,23 @@
 # OpenTerasKasi
 
-Play **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) on Windows or Linux with your own US PlayStation disc. **v0.6.0** includes two players. **Native C** starts at the title and runs the fights, menus and optional Jedi Knight roster without any recompiled game code. **Classic** plays the original movies too. Both use the same disc files, memory cards and controls.
+Play **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) on Windows or Linux with your own US PlayStation disc. **v0.7.0** includes two players. **Native C** is the whole game rewritten in C: movies, menus, fights, saves and the optional Jedi Knight roster, without any recompiled game code. **Classic** is translated from your disc when you set it up. Both use the same disc files, memory cards and controls.
 
 ## Play on Windows or Linux
 
 | Windows 10 or 11, x64 | Linux, x64 |
 | :---: | :---: |
-| **[OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/OpenTerasKasi-US-win64.zip)** | **[OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/OpenTerasKasi-US-linux-x64.tar.gz)** |
+| **[OpenTerasKasi-US-win64.zip](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.7.0/OpenTerasKasi-US-win64.zip)** | **[OpenTerasKasi-US-linux-x64.tar.gz](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.7.0/OpenTerasKasi-US-linux-x64.tar.gz)** |
 | with .NET Framework 4.8 | with glibc 2.35 or newer, as in Ubuntu 22.04, Debian 12 or Fedora 36 |
 | [Windows guide](docs/windows-launcher.md) | [Linux guide](docs/linux-launcher.md) |
 
-[v0.6.0 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.6.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/SHA256SUMS.txt)
+[v0.7.0 release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.7.0) · [SHA-256](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.7.0/SHA256SUMS.txt)
 
 1. Extract the entire package and open **`OpenTerasKasi.exe`** on Windows, or **`OpenTerasKasi`** on Linux. Keep the `app` folder beside it.
 2. Drop your US **CUE** (`SLUS-00562`) onto the window, or choose **Browse…**. Keep all [17 tracks](docs/disc-notes.md) with it, including the 16 music tracks. A data-only ISO will not work.
-3. Check **Native C (no movies)** to start at the title. Leave it unchecked for **Classic**, the default with movies.
-4. Choose **Set up and play**. Setup checks and copies your tracks offline. Native C is ready to run. Classic takes a few extra minutes to compile locally. The package includes Python, the compiler and SDL3.
+3. Keep **Native C** checked, or clear the box for **Classic**.
+4. Choose **Set up and play**. Setup checks and copies your tracks offline. Then Native C is ready to run. Classic takes a few extra minutes to compile. The package has all it needs.
 
-**Next time**, open the same file and choose **Play**. Switch players with the same checkbox. If you chose Native C first, the launcher can build Classic later from its local copy. Keep your original disc image as a backup.
+**Next time**, open the same file and choose **Play**. **Start** skips a movie. Switch players with the same box: the launcher can build Classic later from its local copy. Keep your original disc image as a backup.
 
 **Own Jedi Knight or Mysteries of the Sith?** Choose **Fighters** in the launcher. It makes [up to 34 more fighters and six arenas](#fighters-from-jedi-knight) from your own copy.
 
@@ -31,9 +31,16 @@ Play **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) on Windows or Linu
 
 ## Project status
 
-### What changed in v0.6.0
+### What changed in v0.7.0
 
-- **A standalone [C player](docs/port.md).** Character selection, all 18 fighter overlays, combat, rounds, results, Practice, card saves and the custom roster run in C. It builds without the game and reads your files at play time. The [source coverage](docs/port.md#what-is-native) is 1,079 of 1,084 nonempty game routines. Native C omits movie playback, including the opening and ending movies.
+- **The movies play in Native C.** The LucasArts logo, the intro and the nine endings, with their sound. **Start** skips them. The logo and the intro also stop at the four buttons for the right thumb. **Skip movies** on the [Picture](docs/picture.md) page begins at the title and leaves the endings out.
+- **Every routine of the game is now in C,** [1,082 of 1,082](docs/port.md#what-is-native). The movie player had the last five. On one clock, its pictures and sound are [the same as the original's](docs/port.md#the-movies) in the logo, the whole intro and all nine endings.
+- **A new installation begins with Native C.** If you have the game already, the launcher keeps the player you use.
+- **Arcade ends with the credits for a fighter from Jedi Knight,** no longer with the ending of the one whose place they take.
+
+### What v0.6.0 brought
+
+- **A standalone [C player](docs/port.md).** Character selection, all 18 fighter overlays, combat, rounds, results, Practice, card saves and the custom roster run in C. It builds without the game and reads your files at play time.
 - **[Fighter voices and effects](docs/port.md#listen-to-an-import).** Rebuild older packs in **Fighters** to hear Jerec's campaign voice in place of borrowed grunts. Repeated hits cycle through takes and simultaneous hurt reactions no longer pile up on one fighter. The mixer also handles loud overlapping effects more cleanly.
 - **[Shared HD textures](docs/roster.md#the-files-of-a-roster).** A full roster now stores 174 distinct pictures for 1,346 texture keys. That saved 30 MiB in our two-game installation.
 - **[Online Versus](docs/online.md).** Use the same release, the same Native C setting and the same screen ratio. Windows and Linux can play together. Extra fighters and arenas stay offline.
@@ -41,7 +48,7 @@ Play **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) on Windows or Linu
 
 [Upgrading](docs/windows-launcher.md#coming-from-an-earlier-version) reuses your disc copy, saves and settings. The [Picture](docs/picture.md) page still offers widescreen, higher resolutions and the optional lightsaber display.
 
-There are [seven native recordings](data/native-runs-us.json) and [eight Classic recordings](data/runs-us.json). They check the players separately, including frame hashes, audio and memory-card behavior. See [how we compare them](docs/port.md#compare-the-code).
+There are [eleven recorded runs for Native C](data/native-runs-us.json) and [eight for Classic](data/runs-us.json). They check the players separately, including frame hashes, audio and memory-card behavior. See [how we compare them](docs/port.md#compare-the-code).
 
 [Screenshots](docs/screenshots/README.md) · [The picture](docs/picture.md) · [Fighters from Jedi Knight](docs/roster.md) · [Online Multiplayer](docs/online.md) · [Disc notes](docs/disc-notes.md) · [First development run](docs/first-run.md) · [Device-free combat & CD-DA](docs/second-run.md) · [Developer handoff](docs/handoff.md) · [Making a release](docs/releasing.md) · [Rules for contributors](AGENTS.md)
 
@@ -113,7 +120,7 @@ If you own **Star Wars Jedi Knight: Dark Forces II** or **Mysteries of the Sith*
 
 ## Build from source
 
-The [Windows and Linux packages](#play-on-windows-or-linux) include the standalone player and handle Classic compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.6.0 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.6.0/OpenTerasKasi-v0.6.0-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
+The [Windows and Linux packages](#play-on-windows-or-linux) include the standalone player and handle Classic compilation for you. For development, asset extraction or lobby browsing, use the separate Python interface below. The [v0.6.0 source ZIP](https://github.com/CodaLilitari/OpenTerasKasi/releases/download/v0.7.0/OpenTerasKasi-v0.6.0-source.zip) includes the pinned toolkit. GitHub’s automatic source archives omit that submodule.
 
 The source GUI uses Python 3.10+ with Tk or a local browser. Building the windowed player from source also requires a C11 compiler and SDL3 development files. In the source GUI, choose a mode under **Players, Controls & Online Lobbies**. Rebuild after updating the toolkit.
 
@@ -131,7 +138,7 @@ The setup tool keeps separate extraction folders for different ZIP backups under
 
 ## Trying the C port from source
 
-Choose **Native C (no movies)** in the source GUI, or use `python -B tools/build_play.py --native` to build from source alone. For play, supply the US executable, CUE and `--run`. The [C port guide](docs/port.md) includes a complete command, [listening tests](docs/port.md#listen-to-an-import) and coverage checks. Developers can still use `--port` for a mixed comparison build.
+Choose **Native C** in the source GUI, or use `python -B tools/build_play.py --native` to build from source alone. For play, supply the US executable, CUE and `--run`. The [C port guide](docs/port.md) includes a complete command, [listening tests](docs/port.md#listen-to-an-import) and coverage checks. Developers can still use `--port` for a mixed comparison build.
 
 Development output defaults to a folder beside the checkout, separated by operating system. Set `OTK_WORK` before running the tools to choose another location. Keep the work folder and your game files outside Git.
 

@@ -189,6 +189,8 @@ def play(directory, manifest, args):
     cmd = player_command(directory, manifest, TARGETS[0]) + picture.player_options(args) + controls(args)
     if args.port:
         cmd[0] = directory / native_player()
+    if args.skip_movies and not (args.host or args.join or args.relay):     # online, both see the same
+        cmd += ["--option", "movies=off"]
     if args.roster:
         cmd += roster_options(directory)
     say("PLAYING")
@@ -197,7 +199,7 @@ def play(directory, manifest, args):
         raise RuntimeError(f"Player stopped with exit {result.returncode}.")
 
 
-def check_player(directory, manifest, reference=False, *, binary=None):
+def check_player(directory, manifest, reference=False, *, native=False, binary=None):
     """A short startup check, or the separate pinned movie case requested by the user."""
     import psxruns
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
@@ -208,11 +210,14 @@ def check_player(directory, manifest, reference=False, *, binary=None):
         opts = ["--renderer", "cpu", "--unthrottled", "--input", neutral]
         frames = 3
         if reference:
-            runs = json.loads((APP / "data/runs-us.json").read_text(encoding="utf-8"))
+            pins = "native-runs-us.json" if native else "runs-us.json"
+            runs = json.loads((APP / "data" / pins).read_text(encoding="utf-8"))
             cases = {case["name"]: case for case in runs["cases"]}
             case = cases[MOVIE]
             frames = case["frames"]
         cmd = player_command(directory, manifest, TARGETS[0])
+        if native:
+            cmd[0] = directory / native_player()
         if binary is not None:
             cmd[0] = binary
         report, frame = folder / "report.txt", folder / "frame.ppm"
@@ -333,11 +338,11 @@ def install(source, folder, manifest, version, *, native_only=False):
         shutil.copyfile(ENGINE / psxhost.SDL, game / psxhost.SDL)
         shutil.copy2(ENGINE / native_player(), game / native_player())
         say("Checking the native player...")
-        check_player(game, manifest, binary=game / native_player())
+        check_player(game, manifest, native=True)
         if not native_only:
             for target in TARGETS:
                 compile_target(target, disc, manifest)
-            say("Checking the movie and online player...")
+            say("Checking the classic player...")
             check_player(game, manifest)
         record = receipt(game, manifest, version, native_only)
         (game / "ready.json").write_text(json.dumps(record), encoding="utf-8")
@@ -346,7 +351,7 @@ def install(source, folder, manifest, version, *, native_only=False):
 
 
 def add_classic(directory, manifest, ready):
-    """Add the movie and online player on demand without copying any tracks."""
+    """Add the translated player on demand without copying any tracks."""
     check_space(directory.parent, BUILD, "The classic player needs")
     target = TARGETS[0]
     name = player(target)
@@ -393,7 +398,8 @@ def parse_args(argv):
     parser = argparse.ArgumentParser()
     parser.add_argument("--disc", type=Path, help="verify and build from your original US disc")
     parser.add_argument("--setup-only", action="store_true")
-    parser.add_argument("--port", "--native", action="store_true", help="standalone C player without movies")
+    parser.add_argument("--port", "--native", action="store_true", help="use Native C instead of Classic")
+    parser.add_argument("--skip-movies", action="store_true", help="start at the title and leave out the endings, except online")
     parser.add_argument("--smoke-test", action="store_true", help="check local startup and exit")
     parser.add_argument("--verify-reference", action="store_true", help="check the pinned movie and exit")
     parser.add_argument("--mode", choices=("solo", "two", "mixed"), default="solo")
@@ -449,15 +455,15 @@ def main(argv=None):
         return 0
     say("Checking the disc and local installation...")
     ready = installed_state(current, manifest, version) if args.disc is None else None
-    needs_classic = not args.port or args.verify_reference
+    needs_classic = not args.port
     if ready is None:
         install(args.disc or current / DISC, folder, manifest, version, native_only=not needs_classic)
     elif ready["native_only"] and needs_classic:
         add_classic(current, manifest, ready)
     elif args.smoke_test:
-        check_player(current, manifest, binary=(current / native_player()) if args.port else None)
+        check_player(current, manifest, native=args.port)
     if args.verify_reference:
-        check_player(current, manifest, reference=True)
+        check_player(current, manifest, reference=True, native=args.port)
     if args.build_roster:
         install_roster(args, folder)
         return 0

@@ -30,15 +30,14 @@ class WorkFolders(unittest.TestCase):
 
 
 class AudioCheck(unittest.TestCase):
-    def test_standalone_uses_its_own_build_keys_and_pins(self):
+    def test_standalone_uses_its_own_build_and_pins(self):
         args = ["--exe", "test.exe", "--disc", "test.cue", "--native", "--case", "fight-2200"]
         def inspect(path, manifest, runs, out, **kwargs):
             self.assertEqual(path.name, "native-runs-us.json")
             case, cmd = runs[0]
             self.assertEqual(case["input"], "runs/arcade-fight.txt")
             self.assertEqual(out, check_runs.build_headless.build_paths(False, True)[1] / "check-runs")
-            self.assertEqual(Path(cmd[cmd.index("--input") + 1]).read_text().splitlines()[:2],
-                             ["650 START 10", "800 START 10"])
+            self.assertEqual(Path(cmd[cmd.index("--input") + 1]), ROOT / case["input"])
             self.assertFalse(kwargs["update"])
             return 0
 
@@ -127,9 +126,19 @@ class Installed(unittest.TestCase):
         player.touch()
         with patch.object(check_runs.psxruns, "check_cases", return_value=0) as check:
             self.assertEqual(check_runs.main(["--installed", "--native"]), 0)
-        cases = check.call_args.args[2]
-        self.assertEqual(len(cases), 7)
-        self.assertTrue(all(Path(cmd[0]) == player for _case, cmd in cases))
+        runs = {case["name"]: cmd for case, cmd in check.call_args.args[2]}
+        recorded = json.loads(check_runs.NATIVE_MANIFEST.read_text(encoding="utf-8"))["cases"]
+        self.assertEqual(list(runs), [case["name"] for case in recorded])
+        self.assertTrue(all(Path(cmd[0]) == player for cmd in runs.values()))
+        self.assertTrue(all("--input" in cmd for cmd in runs.values()))     # never the keyboard or a gamepad
+        self.assertEqual([name for name, cmd in runs.items() if "movies=off" in cmd], ["no-movies-300"])
+
+    def test_the_players_have_the_same_cases(self):
+        """The one in C has some more."""
+        both = [{case["name"]: (case["frames"], case.get("input"), case.get("card"))
+                 for case in json.loads(path.read_text(encoding="utf-8"))["cases"]}
+                for path in (check_runs.MANIFEST, check_runs.NATIVE_MANIFEST)]
+        self.assertLessEqual(both[0].items(), both[1].items())
 
     def test_every_case_runs_in_the_installed_folder(self):
         (self.home / "game").mkdir()

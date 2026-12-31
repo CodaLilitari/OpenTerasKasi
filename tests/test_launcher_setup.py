@@ -155,6 +155,28 @@ class WindowsSetup(unittest.TestCase):
         with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
             setup.parse_args(["--mode", "mixed", "--host", "7845"])
 
+    def test_movies_are_left_out_only_offline(self):
+        self.install()
+        with mock.patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            for words, left_out in (([], False), (["--skip-movies"], True), (["--skip-movies", "--native"], True),
+                                    (["--skip-movies", "--host", "1999"], False), (["--skip-movies", "--join", "192.0.2.1"], False),
+                                    (["--skip-movies", "--relay", "example.invalid", "--room", "36"], False)):
+                with self.subTest(words):
+                    self.assertEqual(setup.main(words), 0)
+                    self.assertEqual("movies=off" in run.call_args.args[0], left_out)
+
+    def test_the_pinned_movie_on_native_c(self):
+        self.assertEqual(setup.main(["--disc", str(self.source), "--native", "--setup-only"]), 0)
+        expected = {"cycles": 999, "frame_sha256": hashlib.sha256(b"P6\n1 1\n255\nabc").hexdigest()}
+        pins = self.app / "data/native-runs-us.json"
+        pins.write_text(json.dumps({"cases": [{"name": setup.MOVIE, "frames": 8, "expected": expected}]}))
+        self.assertEqual(setup.main(["--native", "--verify-reference"]), 0)
+        self.assertEqual(self.built, [])
+        expected["cycles"] = 1
+        pins.write_text(json.dumps({"cases": [{"name": setup.MOVIE, "frames": 8, "expected": expected}]}))
+        with self.assertRaisesRegex(RuntimeError, "cycles was 999, expected 1"):
+            setup.main(["--native", "--verify-reference"])
+
     def test_picture_options(self):
         """Every choice has a player option of its own, and online play keeps them."""
         def chosen(*words):

@@ -1,4 +1,4 @@
-OpenTerasKasi   /   US   /   Linux x64   /   v0.6.0
+OpenTerasKasi   /   US   /   Linux x64   /   v0.7.0
 
 Keep this folder together, in a place you can write to. Open OpenTerasKasi
 from your file manager, or run ./OpenTerasKasi in a terminal.
@@ -8,9 +8,10 @@ Select your original US Masters of Teras Kasi CUE (SLUS-00562). Keep all
 the correct indexes. A data-only ISO leaves out the 16 audio tracks.
 Extract any compressed disc archive first.
 
-Choose Native C (no movies) to play from the title with no local compile.
-Leave it off for Classic with the original movies. Both share disc files,
-saves and fighters. You can switch later without inserting the disc again.
+Native C is the whole game, rewritten in C. It needs no compiling. Clear
+the box for Classic, which is translated from your disc. Both share disc
+files, saves and fighters. You can switch later without inserting the disc
+again. Start skips a movie. The picture page can leave them all out.
 For online Versus, match versions, Native C settings and screen ratios.
 The extra Jedi Knight fighters are for offline play.
 
@@ -39,10 +40,10 @@ beside this folder and reuses your local disc and saves.
 
 Optional checks from a terminal in this folder
   ./OpenTerasKasi --native --smoke-test
-  ./OpenTerasKasi --smoke-test
+  ./OpenTerasKasi --native --verify-reference
   ./OpenTerasKasi --verify-reference
 
-The last two checks add Classic if needed.
+The last one is for Classic and adds it if needed.
 
 Optional local MCP tools for a separate offline session after setup
   ./app/python/bin/python3 -I -B -X utf8 ./app/psxmcp.py --print-config
@@ -51,5 +52,5 @@ Use native-fight for Native C or native-roster after building the fighters.
 No MCP service or client registration is enabled by default.
 
 Guide and source
-https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.6.0/docs/linux-launcher.md
+https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.7.0/docs/linux-launcher.md
 Credits and licenses are under app/notices.

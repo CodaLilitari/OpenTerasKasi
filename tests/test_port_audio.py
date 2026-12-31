@@ -16,6 +16,7 @@ NAMES = """
 #define FUNCTION_InitPAD 0x8006c9f4u
 #define FUNCTION_PadInit 0x8006cb24u
 #define FUNCTION_star_field 0x80017f98u
+#define FUNCTION_movie_unpack 0x80010034u
 #define FUNCTION_StoreImage 0x8006ecb8u
 #define FUNCTION_TransferImage 0x8006ec54u
 #define FUNCTION_SpuSetCommonAttr 0x80067208u
@@ -69,6 +70,20 @@ int main(void) {
     assert(port_may_differ(0x80075f20));
     assert(port_may_differ(0x80075f2b));
     assert(!port_may_differ(0x80075f2c));
+    /* What the original leaves behind a movie's frame, the library's tables, and the ring of sectors */
+    const uint32_t left[] = {0x80010378u, 0x80010390u, 0x800ac250u, 0x800bed54u, 0x800c3190u, 0x800c4bacu};
+    for (unsigned i = 0; i < sizeof left / sizeof *left; ++i) {
+        entered = 0;
+        assert(!port_may_differ(left[i]));
+        entered = FUNCTION(movie_unpack);
+        assert(port_may_differ(left[i]));
+    }
+    assert(!port_may_differ(0x80010394u) && !port_may_differ(0x80010374u));
+    assert(port_never_changes(0x800d1800u) && port_never_changes(0x800ea7fcu) && !port_never_changes(0x800ea800u));
+    entered = 0;
+    assert(!port_never_changes(0x800d1800u));
+    assert(port_never_changes(0x80092508u) && port_never_changes(0x800a4504u));
+    assert(!port_never_changes(0x80092504u) && !port_never_changes(0x800a4508u));
     area->w = -1;
     assert(port_looks_at(FUNCTION(TransferImage), 1, ADDRESS(area), 2) == 2);
     struct spu_common common = {.fields = 3};

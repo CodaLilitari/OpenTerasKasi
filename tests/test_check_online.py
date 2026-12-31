@@ -21,11 +21,10 @@ class OnlineLauncherTest(unittest.TestCase):
                 self.assertEqual("--native" in command, use_port and action != "verify_disc")
                 self.assertEqual("--roster" in command, action == "play")
 
-    def test_native_online_uses_the_title_start_and_preserves_player_two(self):
+    def test_both_players_replay_the_same_inputs(self):
         def match(binary, exe, disc, stack, p1, p2, *rest, **kwargs):
             self.assertEqual(binary.parent, check_online.build_headless.build_paths(False, True)[1])
-            self.assertEqual(p1.read_text().splitlines()[0], "650 START 10")
-            self.assertEqual(p2.name, "online-p2.txt")
+            self.assertEqual((p1.name, p2.name), ("online-p1.txt", "online-p2.txt"))
             raise RuntimeError("arguments checked")
 
         with (patch.object(Path, "exists", return_value=True),

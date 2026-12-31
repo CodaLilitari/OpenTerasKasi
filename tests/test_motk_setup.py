@@ -74,13 +74,16 @@ class SetupMetadataTest(unittest.TestCase):
 
         self.assertNotIn("--p2", command())
         self.assertIn("Right Ctrl", gui.WEB_HTML)
-        self.assertNotIn("--native", command())
-        cfg.update(use_port=True, roster_dir="local-pack")
         self.assertIn("--native", command())
+        cfg.update(use_port=False, roster_dir="local-pack")
+        self.assertNotIn("--native", command())
         self.assertIn("--roster", command())
+        cfg["use_port"] = True
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(gui, "CONFIG_FILE", Path(tmp) / "config.json"):
+            self.assertTrue(gui.load_config()["use_port"])                  # what it begins with
             gui.save_config({"online_mode": "offline"})
             self.assertEqual(gui.load_config()["online_mode"], "offline")
+            self.assertFalse(gui.load_config()["use_port"])                 # and what came before there was a choice
             for mode in ("local_2p", "local_pad2"):
                 cfg["online_mode"] = mode
                 gui.save_config(cfg)

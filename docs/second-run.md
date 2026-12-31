@@ -2,7 +2,7 @@
 
 *17 December 2026 — `psyq-recomp` `c2c28c5`.*
 
-> The [table of pinned runs](#pinned-deterministic-runs-toolscheck_runspy) is kept current. The rest describes the work of 17 December. Since then the interrupt controller and the timers are off as well, which makes eight device models, and the glue has changed ([handoff](handoff.md#pick-up-here-29-december-2026)).
+> The [table of pinned runs](#pinned-deterministic-runs-toolscheck_runspy) is kept current. The rest describes the work of 17 December. Since then the interrupt controller and the timers are off as well, which makes eight device models, and the glue has changed ([handoff](handoff.md)).
 
 ## Fighter code overlays
 

@@ -1,24 +1,34 @@
 # The C port
 
-The v0.6.0 launcher has a **Native C (no movies)** checkbox. Switch it on for a standalone game that starts at the title. Switch it off for Classic with the original movies. Both players read the same game files, memory cards and optional [roster](roster.md). The launcher can add Classic from the local copy even if you set up Native C alone.
+**Native C** is the whole game, rewritten in C. A new installation begins with it. Clear the launcher's **Native C** box for **Classic**, which is translated from your disc. Both players read the same game files, memory cards and optional [roster](roster.md). The launcher can add Classic later from its local copy.
 
 ## What is native
 
 | Player | How it is built | What plays |
 | --- | --- | --- |
-| Native C (`--native`) | A C compiler, project sources, headers and [overlay metadata](../data/overlays-us.tsv). No game input at build time. | The title, menus, selection, fights, results, card saves, credits and optional roster. Movies are omitted. |
-| Classic (default) | Setup translates the US program and fighter overlays locally and links them to the native runtime. | The full original sequence, including movies, and the optional roster. |
+| Native C (`--native`) | A C compiler, project sources, headers and [overlay metadata](../data/overlays-us.tsv). No game input at build time. | Everything: movies, title, menus, selection, fights, results, card saves, credits and the optional roster. |
+| Classic | Setup translates the US program and fighter overlays locally and links them to the native runtime. | The same. |
 | Developer comparison (`--port` on source build tools) | The C code and translated functions in one binary, for comparing behavior. | Source tools only. The public launcher accepts `--port` as an alias for `--native`. |
 
-[build_headless.py](../tools/build_headless.py) uses [psxport.py](../psyq-recomp/recomp/psxport.py) for the standalone build. It produces dispatch metadata and C glue from declarations. The address table keeps the game's callback pointers usable. There is no translated game body to fall back to. [Game startup](../src/motk_game.c) and [loading](../port/load.c) use the US executable and the 18 overlays for their data at run time. A complete US disc is still required. [front.c](../port/front.c) and [menu.c](../port/menu.c) handle the differences in presentation.
+[build_headless.py](../tools/build_headless.py) uses [psxport.py](../psyq-recomp/recomp/psxport.py) for the standalone build. It produces dispatch metadata and C glue from declarations. The address table keeps the game's callback pointers usable. There is no translated game body to fall back to. [Game startup](../src/motk_game.c) and [loading](../port/load.c) use the US executable and the 18 overlays for their data at run time. A complete US disc is still required. [front.c](../port/front.c) leads from one screen to the next.
 
-The toolkit's `coverage` command counts **1,079 of 1,084** nonempty game functions in C, or **99.2%** of 111,035 original instructions. It counts 35 empty routines separately. The five remaining functions are outside the standalone player's route. The build lists **1,158 C functions** in total, including library and support entry points. These counts describe source coverage. They do not measure how many paths have been tested.
+The toolkit's `coverage` command counts **1,082 of 1,082** game functions in C, with 110,947 original instructions. Another 37 have nothing left to do: they were empty, or have become a part of others. The build lists **1,161 C functions** in total, including library and support entry points. These counts describe source coverage. They do not measure how many paths have been tested.
+
+### The movies
+
+`/MOVIE.STR` has eleven: the LucasArts logo, the intro and nine endings. [movie.c](../port/movie.c) plays them. LucasArts scrambled each frame with a key, which [the toolkit](https://github.com/CodaLilitari/psyq-recomp/blob/e24db12e3cce6edcecf0d478f9c2b15991420729/runtime/psyq_press.c) takes away while it unpacks the frame.
+
+- **Start** on either pad skips a movie, as on a console. In Native C, the logo and the intro also stop at the four buttons for the right thumb. An ending does not, so that the last blows of the fight cannot skip it.
+- **Without movies:** `--option movies=off`, or **Skip movies** on the launcher's **Picture** page. The game begins at the title and goes from the last fight to the credits. Online matches keep the movies, because both players have to see the same.
+- **A fighter from Jedi Knight** has no ending. After Arcade the credits follow at once. That goes for both players.
+
+The logo, the whole intro and all nine endings have been compared with the original on one clock. Every picture and every sample of the sound is the same. The endings were compared by playing them in the logo's place, from a private copy of the program.
 
 The [roster importer](../tools/jk_roster/) runs in Python when you build a pack. The [runtime](../src/) that uses the fighters, weapons, moves, sounds, projectiles, arenas and textures is C. Imported fighters still use data from retail fighter templates. Online play requires two copies of the same engine and uses only the stock roster.
 
 ## Build and play
 
-In `python -B tools/gui.py`, select **Native C (no movies)** and choose your disc. **Roster Pack Folder** is optional. Clear the checkbox to use Classic.
+In `python -B tools/gui.py`, keep **Native C** checked and choose your disc. **Roster Pack Folder** is optional. Clear the checkbox to use Classic.
 
 For the command line, initialize the submodule at the revision recorded here. The build uses Python 3.10+, a C11 compiler and SDL3 for the window. Keep the CUE beside its tracks. Track 01 alone has the game files but no CD music. Use a private directory on a local drive outside any Git checkout.
 
@@ -44,7 +54,7 @@ python3 -B tools/check_runs.py --installed
 
 ## Local control
 
-The [optional MCP adapter](windows-launcher.md#local-mcp-control) supports both players. With only Native C installed, choose `native` for frame 1, or `native-title`, `native-select`, `native-fight` and `native-practice` for checkpoints. After building the extra fighters, `native-roster` replays the [Practice selection](../runs/roster-select.txt) to frame 2408. A full JKDF2 pack gives Jerec and Bossk. The choices depend on who is installed. The CPU session uses the roster without HD texture replacements, never opens a memory card and never builds Classic. [agent.json](../launcher/agent.json) lists the names.
+The [optional MCP adapter](windows-launcher.md#local-mcp-control) supports both players. With only Native C installed, choose `native` for frame 1, or `native-intro`, `native-title`, `native-select`, `native-fight` and `native-practice` for checkpoints. After building the extra fighters, `native-roster` replays the [Practice selection](../runs/roster-select.txt) to frame 2408. A full JKDF2 pack gives Jerec and Bossk. The choices depend on who is installed. The CPU session uses the roster without HD texture replacements, never opens a memory card and never builds Classic. [agent.json](../launcher/agent.json) lists the names.
 
 ## Listen to an import
 
@@ -55,7 +65,7 @@ To record a match with just the port's additional sounds, choose a new directory
 ```sh
 python3 -B tools/build_headless.py --native --jobs 1
 python3 -B tools/check_roster_audio.py --roster "$PACK" \
-    --native --binary "$OTK_WORK/native/build/motk-headless" --exe "$EXE" --disc "$DISC" \
+    --binary "$OTK_WORK/native/build/motk-headless" --exe "$EXE" --disc "$DISC" \
     --replay jerec --replay bossk --solo --keep /path/to/private/listening
 ```
 
@@ -74,7 +84,7 @@ python3 -B tools/motk_port.py setup --us "$EXE" "$DISC"
 python3 -B tools/motk_port.py coverage --files
 python3 -B tools/motk_port.py capture --jobs 1
 python3 -B tools/motk_port.py check --jobs 1 effect_make effect_tick sound_update
-python3 -B tools/motk_port.py runs --jobs 1 --sound title-550 charselect-850 fight-2200 practice-dropkick-2162 save-prompts-1200 save-1300 records-1550
+python3 -B tools/motk_port.py runs --jobs 1 --sound fmv-220 title-550 charselect-850 fight-2200 practice-dropkick-2162 save-prompts-1200 save-1300 records-1550
 python3 -B tools/motk_port.py fights --jobs 1 --roster "$PACK" all
 python3 -B tools/motk_port.py picks --roster "$PACK"
 python3 -B tools/motk_port.py picks --roster "$PACK" --native
@@ -85,6 +95,7 @@ Setup checks the US executable against [disc-us.json](../data/disc-us.json) and 
 - **Coverage** counts functions and original instructions replaced, including fighter overlays. It tracks empty functions separately. The native device boundary is a different measure.
 - **Check** compares individual calls against the translated reference and tries additional inputs. Distinguish a recorded failure from one that requires altering a fixed table or violating a resource limit. For example, uploads stop at the 16-entry page table at `8001858c` even when an artificial input claims 235 pages.
 - **Runs** compares native calls, arguments, callbacks, display hashes and, with `--sound`, the sample count and SHA-256 of the recorded sound. Both sides use the same virtual clock. **Fights** repeats the comparison for a freshly loaded local mod pack. It also compares imported mixer events and verifies the frame count. Neither command updates release pins.
+- **A run of the whole intro** (`movies-6900`) takes ten minutes, because the original waits in tight loops.
 - **Picks** uses the real menus, undo and reselection, page changes and both controller ports. With the standard full pack, the Practice input reaches Jerec against Bossk. [Player one](../runs/roster-vs-p1.txt) and [player two](../runs/roster-vs-p2.txt) play Jerec against Maw, then return to selection. Use a complete roster in the standard order. The separate `--native` check runs the standalone headless binary built above.
 - **Pinned runs** use `tools/check_runs.py` at player timing. C and translated routines take different virtual time. Output at a fixed frame can drift even when equal-clock comparisons pass. Check these independently before changing defaults.
 

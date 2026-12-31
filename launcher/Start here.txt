@@ -1,4 +1,4 @@
-OpenTerasKasi   /   US   /   Windows x64   /   v0.6.0
+OpenTerasKasi   /   US   /   Windows x64   /   v0.7.0
 
 Extract this entire ZIP into a writable folder. Open OpenTerasKasi.exe.
 Select your original US Masters of Teras Kasi CUE (SLUS-00562). Keep all
@@ -6,9 +6,10 @@ Select your original US Masters of Teras Kasi CUE (SLUS-00562). Keep all
 the correct indexes. A data-only ISO leaves out the 16 audio tracks.
 Extract any compressed disc archive first.
 
-Choose Native C (no movies) to play from the title with no local compile.
-Leave it off for Classic with the original movies. Both share disc files,
-saves and fighters. You can switch later without inserting the disc again.
+Native C is the whole game, rewritten in C. It needs no compiling. Clear
+the box for Classic, which is translated from your disc. Both share disc
+files, saves and fighters. You can switch later without inserting the disc
+again. Start skips a movie. The picture page can leave them all out.
 For online Versus, match versions, Native C settings and screen ratios.
 The extra Jedi Knight fighters are for offline play.
 
@@ -33,10 +34,10 @@ beside this folder and reuses your local disc and saves.
 
 Optional checks from PowerShell in this folder
   .\OpenTerasKasi.exe --native --smoke-test
-  .\OpenTerasKasi.exe --smoke-test
+  .\OpenTerasKasi.exe --native --verify-reference
   .\OpenTerasKasi.exe --verify-reference
 
-The last two checks add Classic if needed.
+The last one is for Classic and adds it if needed.
 
 Optional local MCP tools for a separate offline session after setup
   .\app\python\python.exe -I -B -X utf8 .\app\psxmcp.py --print-config
@@ -45,5 +46,5 @@ Use native-fight for Native C or native-roster after building the fighters.
 No MCP service or client registration is enabled by default.
 
 Guide and source
-https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.6.0/docs/windows-launcher.md
+https://github.com/CodaLilitari/OpenTerasKasi/blob/v0.7.0/docs/windows-launcher.md
 Credits and licenses are under app\notices.

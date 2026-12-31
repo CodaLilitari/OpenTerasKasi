@@ -1,15 +1,21 @@
 /* What the Linux launcher (psyq-recomp/tools/linux/launcher.c) shows for this game. The same texts and colours as
  * Launcher.cs. banner.png and icon.png are drawn by Launcher.cs and MakeIcon.cs, without disc data: see Artwork.cs. */
 #define GAME_NAME "OpenTerasKasi"
-#define GAME_NATIVE "Native C (no movies)"
+/* The player in C beside the translated one, and a sentence about each */
+#define GAME_NATIVE "Native C"
+#define GAME_NATIVE_TEXT "Native C is the whole game, rewritten in C. For online matches, both players must choose it."
+#define GAME_CLASSIC_TEXT "Classic is translated from your disc. For online matches, both players must choose it."
 #define GAME_SERIAL "SLUS-00562"
-#define GAME_NEED "Choose the US CUE with all 17 tracks. Native C starts at the title. Classic includes movies."
+#define GAME_NEED "Choose the US CUE with all 17 tracks. Setup checks and copies them once."
 #define GAME_DROP "Drop your CUE sheet here, or paste its path"
 #define GAME_FILTER_NAME "US disc CUE sheet"
 #define GAME_FILTER "cue"
 #define GAME_JOIN "P1 chooses VS MODE on the main menu for two players."
 /* A page for the picture. This line explains its first check box. */
 #define GAME_PICTURE "Steady 3D keeps fighters from trembling and floor lines straight. Widescreen shows more of the arena."
+/* A box on it to leave the movies out */
+#define GAME_SKIP_MOVIES "Skip movies"
+#define GAME_SKIP_MOVIES_HELP "  --skip-movies                Start at the title and leave out the endings, except online"
 /* And a row on it for the new display: its title, the words for --display and what the page calls them. */
 #define GAME_DISPLAY "LIFE BARS AND NAMES"
 #define GAME_DISPLAY_OPTIONS "new", "aurebesh", "basic", "original"
