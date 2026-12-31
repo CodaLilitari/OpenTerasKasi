@@ -329,3 +329,18 @@ WEAPONS: dict[str, Weapon] = {w.id: w for w in (
                                     "second": replace(_TROOPER, damage=11, image="bolt:bry1", length=0x380, glow=GREEN, fire="trprsht1", count=2,
                                                       every=6, fan=20)}, draw="df_bry_ready"),
 )}
+
+# ---- Shadows of the Empire's -----------------------------------------------------------------------
+# The guns as its characters hold them (figures.Loaded.gun), so the palm is where they begin.
+_PALM_OF: Vec3 = (0.0, 0.0, 0.0)
+_RED_BOLT = Shot(speed=0x2C0, damage=15, image="streak:ff2a18-ffb0a0", length=0x480, width=0x60, burst="sote:1026-1033+", burst_size=0x280,
+                 glow=RED, glow_size=0xA0, fire="trbolasr", hit="ex-tiny1")
+WEAPONS.update({w.id: w for w in (
+    Weapon("sote_e11", "Blaster rifle", (("sote", "stormtrooper"),), _PALM_OF, second="three shots in a row", shots={
+        "fire": _RED_BOLT, "second": replace(_RED_BOLT, damage=9, count=3, every=4, fan=40)}, draw="", away=""),
+    Weapon("outrider", "Dash's blaster", (("sote", "dash"),), _PALM_OF, "pistol", second="two quick shots", shots={
+        "fire": replace(_RED_BOLT, damage=17, fire="pistol3"), "second": replace(_RED_BOLT, damage=12, count=2, every=5, fan=20, fire="pistol3")},
+           draw="", away=""),
+    Weapon("ig88", "Pulse cannon", (("sote", "ig88"),), _PALM_OF, second="three shots in a row", shots={
+        "fire": _RED_BOLT, "second": replace(_RED_BOLT, damage=9, count=3, every=4, fan=40)}, draw="", away=""),
+)})

@@ -1552,6 +1552,8 @@ def build_fighter_bmds(
             attachments[bone_id] = kept
         for bone_id, atts in nodes.items():
             attachments[bone_id] = [*atts, *attachments.get(bone_id, [])]
+    elif spec.unarmed:                                      # the joints stay, for the program may look for them
+        attachments = {bone_id: [_strip_node_mesh(att) for att in atts] for bone_id, atts in rig.attachments.items()}
 
     # 4. Assemble main .bmd node tree and shadow *S.bmd node tree
     def build_main_node(bone_id: int) -> ParsedBmdNode:

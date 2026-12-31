@@ -15,7 +15,7 @@ BMD_MAX_SIZE = 0x16800          #  92,160 bytes (+0x1A000)
 SHADOW_MAX_SIZE = 0x4000        #  16,384 bytes (+0x30800)
 BMD_MAX_VERTS_PER_NODE = 66     # Hard scratchpad cap in f_80045428 (must be % 3 == 0)
 BMD_MAX_NODES_SAFE = 96         # Safe budget inside 126 KB per-fighter PSX RAM pool
-BMD_MAX_POLYS_SAFE = 700        # 420 take about 68 of the 126 KB that a fighter's parts and their GPU packets get
+BMD_MAX_POLYS_SAFE = 860        # Hoar, the finest of the game's own nine, has 864, and 378 of those have four corners
 
 # Canonical Teras Kasi core bone IDs (0x1000..0x1014)
 TK_BONE_NAMES: dict[int, str] = {
@@ -149,3 +149,4 @@ class FighterSpec:
     own_body: bool = False          # keeps his own proportions: a character of the campaign, not a player skin
     skin: str = ""                  # his player skin, for those who have only Mysteries of the Sith
     voice_takes: dict[int, tuple[VoiceTake, ...]] = field(default_factory=dict)
+    unarmed: bool = False           # the template's weapon goes, and none comes in its place

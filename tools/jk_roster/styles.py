@@ -213,9 +213,10 @@ class Style:
         return self._place(slot, names.split("|")[0], movement, like, "", {**given, **values})
 
     # -- the stance ---------------------------------------------------------------------------------
-    def stand(self, names: str, block: str = "", armed: bool = True, longest: int = 90, legs: str = "") -> None:
+    def stand(self, names: str, block: str = "", armed: bool = True, longest: int = 90, legs: str = "", start: float = 0.0,
+              end: float | None = None) -> None:
         """His own stance, and the game's steps, hops and crouch with his arms held that way."""
-        act = self.read(names, legs=legs)
+        act = self.read(names, 1.0, start, end, legs)
         frames = act.frames if len(act.frames) <= longest else anim.resample(act.frames, longest)
         if len(frames) < 12:
             frames = anim.still(frames, 0, 30)
@@ -414,9 +415,9 @@ class Style:
 
 def build_style(spec: FighterSpec, assets: SithAssets, fighters: Callable[[str], Fighter], weapon: Weapon | None,
                 model: bytes, rig: TemplateRig, voices: bool = True) -> Built | None:
-    from .fighters import STYLES
+    from . import fighters as jedi_knight, sote
 
-    make = STYLES.get(spec.id)
+    make = (sote if spec.source_game == "sote" else jedi_knight).STYLES.get(spec.id)
     if make is None:
         return None
     style = Style(spec, assets, fighters, weapon, model, rig)

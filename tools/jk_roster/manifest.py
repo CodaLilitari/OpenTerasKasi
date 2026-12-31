@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from .sote import SPECS as SOTE_SPECS
 from .types import FighterSpec, VoiceTake
 
 # Roster entry flag bits matching OTK-ROSTER v1 (`src/roster.c`).
@@ -1005,6 +1006,7 @@ def select_roster(
     has_jkdf2: bool,
     has_mots: bool,
     slugs: list[str] | None = None,
+    has_sote: bool = False,
 ) -> list[FighterSpec]:
     """Return the available roster specs for the supplied game install(s).
 
@@ -1021,6 +1023,8 @@ def select_roster(
         available = [spec for spec in ROSTER_SPECS if spec.source_game == "jkdf2"]
     else:
         available = []
+    if has_sote:
+        available += SOTE_SPECS
 
     if slugs is None:
         return available
@@ -1028,6 +1032,7 @@ def select_roster(
     wanted = [s.strip().lower() for s in slugs if s.strip()]
     by_id = {spec.id: spec for spec in available}
     all_ids = {spec.id for spec in ROSTER_SPECS}
+    sote_ids = {spec.id for spec in SOTE_SPECS}
     selected: list[FighterSpec] = []
     for slug in wanted:
         if slug in by_id:
@@ -1035,6 +1040,8 @@ def select_roster(
         elif slug in all_ids:
             game = "Mysteries of the Sith (--mots)" if not has_mots else "Jedi Knight: Dark Forces II (--jkdf2)"
             raise ValueError(f"Fighter {slug!r} requires {game}")
+        elif slug in sote_ids:
+            raise ValueError(f"Fighter {slug!r} requires Shadows of the Empire (--sote)")
         else:
             raise ValueError(f"Unknown fighter slug: {slug!r}")
     return selected

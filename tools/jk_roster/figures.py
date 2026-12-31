@@ -22,6 +22,7 @@ from .types import MatTexture
 # From Jedi Knight's axes (y ahead, z up) to Teras Kasi's, for rows.
 TO_TK = np.array([jk_to_tk(1, 0, 0), jk_to_tk(0, 1, 0), jk_to_tk(0, 0, 1)], float)
 _INDEX = {name: i for i, (name, _, _) in enumerate(_PLAYER_NODES) if name.startswith("k_")}
+_EDGE = 0.9                         # how many texels a triangle may reach over a texture's edge without being cut
 FIRST = 2                           # the parts before this one put a character in his place in the level
 _BELOW = {"k_rshouldr": "k_rforearm", "k_rforearm": "k_rhand", "k_lshouldr": "k_lforearm", "k_lforearm": "k_lhand",
           "k_rthigh": "k_rcalf", "k_rcalf": "k_rfoot", "k_lthigh": "k_lcalf", "k_lcalf": "k_lfoot"}
@@ -57,7 +58,7 @@ _WAMPA = _parts(f"- - - hip torso {_LIMBS_R} {_LIMBS_L} head rthigh rcalf lthigh
 _STANDS = dict(stand="trSt")
 
 FIGURES: dict[str, Figure] = {
-    "dash": Figure((8, 4, 10), frozenset((101, 102, 116, 214, 1167)), gun=(102,), stand="trtg", parts=_parts(
+    "dash": Figure((8, 4, 10), frozenset((101, 102, 116, 214, 1167)), gun=(102,), stand="shoo", parts=_parts(
         f"- - - hip {_LEG_L} {_LEG_R} +torso torso {_LIMBS_R} {_LIMBS_L} neck head -")),
     "snowtrooper": Figure((4, 5), frozenset((999, 1000, 1010)), _SOLDIER + " +k_hip", gun=(1059,), **_STANDS),
     "stormtrooper": Figure((14, 15), frozenset((1052, 1053, 1064)), _SOLDIER, gun=(1059,), **_STANDS),
@@ -69,8 +70,8 @@ FIGURES: dict[str, Figure] = {
         f"- - - hip +torso torso head {_LIMBS_R} {_LIMBS_L} {_LEG_R} {_LEG_L}")),
     "ig88": Figure((10,), frozenset((603, 604, 607)), stand="ISTD", height=1.98, front=1, gun=(79, 809, 902, 903, 1059), parts=_parts(
         f"- - - hip +torso torso neck head rshouldr rforearm +rforearm rhand lshouldr lforearm {_LEG_R} {_LEG_L}")),
-    "wampa": Figure((4, 5), frozenset((1055, 1177, 1178, 1179)), _WAMPA, stand="waSt", height=2.45),
-    "brown_wampa": Figure((14,), frozenset((1055, 1177, 1178, 1179)), _WAMPA, stand="waSt", height=2.45, tint=(1.0, 0.74, 0.61)),
+    "wampa": Figure((4, 5), frozenset((1055, 1177, 1178, 1179)), _WAMPA, stand="waSt", height=3.0),
+    "brown_wampa": Figure((14,), frozenset((1055, 1177, 1178, 1179)), _WAMPA, stand="waSt", height=3.0, tint=(1.0, 0.74, 0.61)),
     "gladiator": Figure((27,), frozenset((628, 852, 1173)), stand="GWLK", height=2.6, front=1, parts=_parts(
         f"- - - hip {_LEG_L} {_LEG_R} torso rshouldr rforearm lshouldr lforearm neck head")),
     "loader": Figure((22,), frozenset((142, 637, 647)), height=2.2, parts=_parts(
@@ -115,6 +116,7 @@ class Loaded:
 
     def __init__(self, shadows: Shadows, name: str) -> None:
         self.shadows, self.name, self.figure = shadows, name, FIGURES[name]
+        self._first: dict[int, tuple[tuple[int, int], tuple[int, int]]] = {}
         names = self.figure.parts.split()
         for number in self.figure.levels:
             level = shadows.level(number)
@@ -212,13 +214,37 @@ class Loaded:
     @cached_property
     def materials(self) -> dict[str, MatTexture]:
         used = {self.level.texture_of(at) for joint in self.joints for at in joint.meshes}
-        return {_name(number): self._tinted(self.shadows.texture(number)) for number in sorted(n for n in used if n is not None)}
+        return {_name(number): self._painted(number) for number in sorted(n for n in used if n is not None)}
 
-    def _tinted(self, texture: MatTexture) -> MatTexture:
-        if self.figure.tint == (1.0, 1.0, 1.0):
-            return texture
-        rgba = np.frombuffer(texture.rgba, np.uint8).reshape(-1, 4).astype(float) * (*self.figure.tint, 1.0)
-        return replace(texture, rgba=rgba.round().astype(np.uint8).tobytes())
+    def _laid(self, number: int, texture: MatTexture) -> tuple[tuple[int, int], tuple[int, int]]:
+        """The column and row to begin a texture with, and how often to repeat it, for few triangles to lie across its edge.
+
+        The textures repeat, and a body's go round it: a triangle that crosses the edge has to be cut, for a page of the
+        console's memory does not repeat. The picture is as good from any column on.
+        """
+        if number not in self._first:
+            corners = [mesh.uvs[np.array(mesh.triangles)] for joint in self.joints for at in joint.meshes
+                       if self.level.texture_of(at) == number and (mesh := self.level.mesh(at)).triangles]
+            uv = np.concatenate(corners) * (texture.width, texture.height)
+            begin, repeat = [0, 0], [1, 1]
+            for axis, size in enumerate((texture.width, texture.height)):
+                low, high = uv[:, :, axis].min(1), uv[:, :, axis].max(1)
+                offsets = np.arange(size)[:, None]
+                inside = (low - offsets + _EDGE) % size - _EDGE     # where each begins if moved by whole textures
+                pieces = [np.ceil((inside + high - low - _EDGE) / (size * times)).clip(1).sum(1) for times in range(1, 5)]
+                fewest = [float(p.min()) for p in pieces]
+                times = next(i for i, count in enumerate(fewest) if count - fewest[-1] <= max(8.0, 0.06 * len(low)))
+                begin[axis], repeat[axis] = int(np.argmin(pieces[times])), times + 1
+            self._first[number] = (begin[0], begin[1]), (repeat[0], repeat[1])
+        return self._first[number]
+
+    def _painted(self, number: int) -> MatTexture:
+        """A texture as this character wears it, laid out as `_laid` says."""
+        texture = self.shadows.texture(number)
+        (column, row), (across, down) = self._laid(number, texture)
+        rgba = np.frombuffer(texture.rgba, np.uint8).reshape(texture.height, texture.width, 4)
+        rgba = np.tile(np.roll(rgba, (-row, -column), (0, 1)), (down, across, 1)) * np.array((*self.figure.tint, 1.0))
+        return replace(texture, width=texture.width * across, height=texture.height * down, rgba=rgba.round().astype(np.uint8).tobytes())
 
     def _mesh(self, name: str, joints: list[int], turn: np.ndarray, origin: np.ndarray, numbers: dict[str, int], what: str) -> _Raw3doMesh:
         out = _Raw3doMesh(0, name, [], [], [])
@@ -230,10 +256,19 @@ class Loaded:
                 texture, first = self.materials[_name(mesh.texture)], len(out.verts)
                 there = (mesh.places * self.size[i] @ turn + self.places[i] - origin) * self.scale
                 out.verts += [tuple(map(float, v)) for v in there]  # type: ignore[misc]
-                out.uvs += [(float(u) * texture.width, (float(v) - 1.0) * texture.height) for u, v in mesh.uvs]
-                for a, b, c in mesh.triangles:
-                    corners = [first + a, first + b, first + c]
-                    out.faces.append(_Raw3doFace(numbers[_name(mesh.texture)], 0, 4, 0, 0, corners, list(corners)))
+                begin, repeat = self._first[mesh.texture]
+                whole = np.array([texture.width, texture.height], float)
+                once = whole / repeat
+                pixels = mesh.uvs * once - begin
+                for corners in mesh.triangles:
+                    uv = pixels[list(corners)]
+                    uv = uv - np.floor((uv.min(0) + _EDGE) / once) * once
+                    if (uv.max(0) <= whole + _EDGE).all():              # a hair over the edge is still on this side of it
+                        uv = np.clip(uv, 0.0, whole)
+                    at_uv = len(out.uvs)
+                    out.uvs += [(float(u), float(v) - texture.height) for u, v in uv]
+                    out.faces.append(_Raw3doFace(numbers[_name(mesh.texture)], 0, 4, 0, 0, [first + k for k in corners],
+                                                 [at_uv, at_uv + 1, at_uv + 2]))
         return out
 
     def _place(self, part: str) -> np.ndarray:

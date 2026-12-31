@@ -137,9 +137,11 @@ class Pictures:
 
     "glow"          light, always the first
     "bolt:NAME"     a streak in the colors of the projectile NAME.3do
+    "streak:C-D"    a streak with C along its middle and D around it, RRGGBB each
     "turn:NAME"     the model NAME.3do, tumbling
     "spark:NAME"    lightning along a strip, with the flicker of the texture NAME.mat
     "NAME"          the texture NAME.mat, all its pictures; "NAME+" adds its light to what is behind
+    "sote:A-B"      the textures A to B of Shadows of the Empire; "sote:A-B+" as light
     "a/b"           b if the archives have no a
     """
 
@@ -175,6 +177,12 @@ class Pictures:
         if name.startswith("bolt:"):
             side, top = self._bolt_colors(name[5:])
             return [bolt_picture(side, top)], 1, 2
+        if name.startswith("streak:"):
+            side, top = (tuple(bytes.fromhex(color)) for color in name[7:].split("-"))
+            return [bolt_picture(side, top)], 1, 2          # type: ignore[arg-type]
+        if name.startswith("sote:"):                        # pictures of Shadows of the Empire, by their numbers
+            first, _, last = name[5:].rstrip("+").partition("-")
+            return self._shadows(range(int(first), int(last or first) + 1)), 2, 2 if name.endswith("+") else 0
         if name.startswith("turn:"):
             return self._turning(name[5:]), 2, 0
         if name.startswith("spark:"):
@@ -182,6 +190,11 @@ class Pictures:
         adds = name.endswith("+")
         cels = [_rgba(m) for m in _cels(self.assets.read_mat(name.rstrip("+") + ".mat"), self.assets.cmp_rgb, name)]
         return cels, 2, 2 if adds else 0
+
+    def _shadows(self, numbers: range) -> list[np.ndarray]:
+        if self.assets.shadows is None:
+            raise KeyError("Shadows of the Empire is not here")
+        return [_rgba(self.assets.shadows.texture(number)) for number in numbers]
 
     def _bolt_colors(self, name: str) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
         from .sith import parse_3do

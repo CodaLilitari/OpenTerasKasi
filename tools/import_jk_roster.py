@@ -109,6 +109,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to Mysteries of the Sith install / Resource directory (JKMRES.GOO, JKMSNDLO.GOO)",
     )
     parser.add_argument(
+        "--sote",
+        type=Path,
+        default=None,
+        help="Path to Shadows of the Empire for the PC: a folder with SDATA in it, the CD's drive, or an image of the CD",
+    )
+    parser.add_argument(
         "--out",
         type=Path,
         default=None,
@@ -151,8 +157,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run_import(args: argparse.Namespace, report=print, progress=lambda name, number, total: None) -> int:
     """`report` gets a line about everything that is finished, `progress` the name of what is about to be made."""
-    if args.jkdf2 is None and args.mots is None:
-        print("error: supply at least one of --jkdf2 or --mots", file=sys.stderr)
+    if args.jkdf2 is None and args.mots is None and args.sote is None:
+        print("error: supply at least one of --jkdf2, --mots or --sote", file=sys.stderr)
         return 2
     if not args.dry_run and args.out is None:
         print("error: --out is required unless --dry-run is specified", file=sys.stderr)
@@ -166,6 +172,7 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
     from jk_roster.movelist import as_page, as_text
     from jk_roster.portraits import render_fighter_tims
     from jk_roster.moves import Fighter
+    from jk_roster.shadows import Shadows
     from jk_roster.sith import SithAssets, load_jk_model, load_jk_model_world_pose
     from jk_roster.sabers import load_saber
     from jk_roster.styles import build_style
@@ -176,12 +183,13 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
         has_jkdf2=(args.jkdf2 is not None),
         has_mots=(args.mots is not None),
         slugs=slugs,
+        has_sote=(args.sote is not None),
     )
     if not specs:
         print("error: no fighters matched the requested source/filter options", file=sys.stderr)
         return 1
 
-    assets = SithAssets(args.jkdf2, args.mots)
+    assets = SithAssets(args.jkdf2, args.mots, Shadows(args.sote) if args.sote is not None else None)
     needed_templates = sorted({s.template for s in specs})
     places = [] if args.no_arenas else arenas.available(args.jkdf2 is not None, args.mots is not None)
     total = len(specs) + len(places)
@@ -330,7 +338,7 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
         manifest_doc = {
             "format": "OTK-ROSTER v1",
             "version": VERSION,
-            "games": {key: str(folder.resolve()) for key, folder in (("jkdf2", args.jkdf2), ("mots", args.mots)) if folder},
+            "games": {key: str(folder.resolve()) for key, folder in (("jkdf2", args.jkdf2), ("mots", args.mots), ("sote", args.sote)) if folder},
             "fighter_count": len(tsv_rows),
             "texture_pack_pngs": total_pngs,
             "texture_pack_aliases": len(aliases.keys) if aliases is not None else 0,

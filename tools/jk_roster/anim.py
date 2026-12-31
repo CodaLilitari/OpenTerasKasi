@@ -238,10 +238,11 @@ def encode_movement(movement: Movement, joints: int) -> bytes:
     for joint in range(joints):
         value = mark(first, joint)
         out += pack_angles(turn(first, joint), 0 if value == STAY else value)
+    root = first.root
     for last, frame in zip(movement, movement[1:]):
-        step = tuple(frame.root[i] - last.root[i] for i in range(3))
-        if any(not -2048 <= v < 2048 for v in step):
-            raise ValueError("the root moves farther in one frame than a difference can say")
+        # A difference says 2047 at most. Someone very tall may need more, and catches up in the next frame.
+        step = tuple(max(-2048, min(2047, frame.root[i] - root[i])) for i in range(3))
+        root = tuple(root[i] + step[i] for i in range(3))
         out += pack_angles(step, frame.root_marks, root=True)  # type: ignore[arg-type]
         for joint in range(joints):
             now, before = turn(frame, joint), turn(last, joint)
