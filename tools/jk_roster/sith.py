@@ -11,8 +11,13 @@ import re
 import struct
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .types import FighterSpec, LoadedJkModel, MatTexture, MeshPart, TriFace
+
+if TYPE_CHECKING:
+    from .figures import Loaded
+    from .shadows import Shadows
 
 # 1 Jedi Knight Unit (JKU) == 10 meters in Sith world space.
 JKU_TO_METERS = 10.0
@@ -350,9 +355,13 @@ class SithAssets:
         self,
         jkdf2_dir: str | Path | None = None,
         mots_dir: str | Path | None = None,
+        shadows: "Shadows | None" = None,
     ) -> None:
         self.jkdf2_dir = Path(jkdf2_dir) if jkdf2_dir is not None else None
         self.mots_dir = Path(mots_dir) if mots_dir is not None else None
+        self.shadows = shadows                  # Shadows of the Empire, for the characters of figures.py
+        self._figures: dict[str, Loaded] = {}
+        self.cmp_rgb: bytes = bytes(range(256)) * 3
 
         self.jk_res2: GobArchive | None = None
         self.jk_res1: GobArchive | None = None
@@ -376,6 +385,8 @@ class SithAssets:
                 self.mots_snd = GobArchive(ps)
 
         if self.jk_res2 is None and self.mots_res is None:
+            if shadows is not None and self.jkdf2_dir is None and self.mots_dir is None:
+                return
             raise FileNotFoundError(
                 "No retail JKDF2 (Res2.gob) or MotS (JKMRES.GOO) archives found in the provided paths"
             )
@@ -394,7 +405,17 @@ class SithAssets:
                 break
         if cmp_bytes is None:
             raise FileNotFoundError("Could not locate misc/cmp/uicolormap.cmp or dflt.cmp")
-        self.cmp_rgb: bytes = parse_cmp(cmp_bytes)
+        self.cmp_rgb = parse_cmp(cmp_bytes)
+
+    def figure(self, name: str) -> "Loaded":
+        """A character of Shadows of the Empire."""
+        from .figures import Loaded
+
+        if self.shadows is None:
+            raise KeyError(f"{name} is in Shadows of the Empire, which is not here")
+        if name not in self._figures:
+            self._figures[name] = Loaded(self.shadows, name)
+        return self._figures[name]
 
     @property
     def has_jkdf2(self) -> bool:
@@ -454,6 +475,8 @@ class SithAssets:
 
     def read_wav(self, member_or_name: str, prefer: str = "jkdf2") -> bytes | None:
         norm = member_or_name.replace("\\", "/").lstrip("/")
+        if prefer == "sote" and self.shadows is not None and (found := self.shadows.sound(norm)) is not None:
+            return found
         candidates = [norm] if "/" in norm else [f"voice/{norm}", f"sound/{norm}"]
         for arch in self._ordered_wav_archives(prefer):
             for cand in candidates:
@@ -1174,11 +1197,18 @@ def _compute_tpose_world_joints_tk(upright_tk: dict[int, Vec3], feet_y_m: float)
     return grounded
 
 
+def _read_body(assets: SithAssets, spec: FighterSpec) -> tuple[_Raw3doModel, dict[str, MatTexture]]:
+    """A fighter on the player's eighteen nodes, and his textures."""
+    if spec.source_game == "sote":
+        figure = assets.figure(spec.model_3do)
+        return figure.model, figure.materials
+    raw_model = as_player(parse_3do(assets.read_3do(spec.model_3do, prefer=spec.source_game)))
+    return raw_model, _decode_used_materials(assets, raw_model, prefer=spec.source_game, palette=spec.palette)
+
+
 def load_jk_model(assets: SithAssets, spec: FighterSpec) -> LoadedJkModel:
     """Load a stock JKDF2 / MotS MP fighter into TK-axis T-posed `LoadedJkModel`."""
-    raw_bytes = assets.read_3do(spec.model_3do, prefer=spec.source_game)
-    raw_model = as_player(parse_3do(raw_bytes))
-    materials = _decode_used_materials(assets, raw_model, prefer=spec.source_game, palette=spec.palette)
+    raw_model, materials = _read_body(assets, spec)
 
     upright_tk = _compute_upright_world_joints_tk(raw_model)
     feet_y_m, crown_y_m = _measure_feet_and_crown_y(raw_model, upright_tk)
@@ -1237,9 +1267,7 @@ def load_jk_model_world_pose(assets: SithAssets, spec: FighterSpec) -> LoadedJkM
     lowered and slightly bent forward in a ready stance (NOT T-pose) for portrait and
     turntable hologram rendering.
     """
-    raw_bytes = assets.read_3do(spec.model_3do, prefer=spec.source_game)
-    raw_model = as_player(parse_3do(raw_bytes))
-    materials = _decode_used_materials(assets, raw_model, prefer=spec.source_game, palette=spec.palette)
+    raw_model, materials = _read_body(assets, spec)
 
     upright_tk = _compute_upright_world_joints_tk(raw_model)
     feet_y_m, crown_y_m = _measure_feet_and_crown_y(raw_model, upright_tk)

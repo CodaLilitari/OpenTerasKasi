@@ -73,6 +73,7 @@ class Style:
         self.barrel = HOLDS[spec.template][0] if weapon else None
         self.pictures = Pictures(assets)
         self.sounds = Sounds(assets, spec.snd_game)
+        self.figure = assets.figure(spec.model_3do) if spec.source_game == "sote" else None
         self.shots: dict[str, Shot] = {}
         self.list: list[tuple[str, str, bool]] = []
         self.guard: anim.Movement | None = None         # his stance, one picture
@@ -108,13 +109,13 @@ class Style:
 
     # -- Jedi Knight's animations -------------------------------------------------------------------
     def read(self, names: str, pace: float = 1.0, start: float = 0.0, end: float | None = None, legs: str = "") -> Act:
-        """A .key on this skeleton, its feet on the ground; `a|b` takes the first that the archives have, whole if not a.
+        """An animation on this skeleton, its feet on the ground; `a|b` takes the first that the archives have, whole if not a.
 
         `legs` takes the hips and legs from a move of the game's, for the bosses whose animations have none.
         """
         for choice, name in enumerate(names.split("|")):
             try:
-                key = anim.parse_key(self.assets.read_key(name, self.spec.snd_game))
+                key = self._key(name)
                 break
             except (FileNotFoundError, KeyError):
                 continue
@@ -146,6 +147,12 @@ class Style:
             elif kind == 3 and now is None:
                 now = at(frame)
         return Act(frames, cuts, now, halves, choice == 0)
+
+    def _key(self, name: str):
+        """One of his own animations, or one of Jedi Knight's."""
+        if self.figure is not None and name in self.figure.animations:
+            return self.figure.key(name)
+        return anim.parse_key(self.assets.read_key(name, self.spec.snd_game))
 
     def _place(self, slot: int | str | None, name: str, movement: anim.Movement, like: str, shot: str,
                values: dict[str, int]) -> int:

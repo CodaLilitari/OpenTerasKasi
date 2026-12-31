@@ -95,6 +95,11 @@ def _read_mesh(assets: SithAssets, models: tuple[tuple[str, str], ...]
     """All parts of the first of these models that the archives have."""
     data = game = None
     for game, name in models:
+        if game == "sote":
+            gun = assets.figure(name).gun() if assets.shadows is not None else None
+            if gun is None:
+                continue
+            return gun.verts, gun.normals, gun.tris, assets.figure(name).materials
         try:
             data = assets.read_3do(name, prefer=game)
             break

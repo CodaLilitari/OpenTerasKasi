@@ -419,6 +419,8 @@ REST_HIP: Vec3 = (0.0, 0.0013, -0.0178)              # k_hip in all of the stock
 
 
 def key_pose(key: Key, frame: float, rest_hip: Vec3 = REST_HIP) -> Pose:
+    if not isinstance(key, Key):                                # Shadows of the Empire's say it themselves (figures.py)
+        return key.pose(frame)
     turns: dict[str, Mat3] = {}
     places: dict[str, Vec3] = {}
     for node, parent in _JK_PARENT.items():
