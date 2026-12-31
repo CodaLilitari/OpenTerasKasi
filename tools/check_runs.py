@@ -9,8 +9,8 @@ where the case asks for it) hashes and the report counters all match data/runs-u
 are deterministic, so the same references hold on Windows and Linux; the frames and sound
 themselves are game material and stay under build/, only their hashes are committed.
 
---native checks the independent standalone C pins in data/native-runs-us.json. The opening
-movies do not run in this player. Input times from the title onward stay fixed.
+--native does the same with the player in C and data/native-runs-us.json. The inputs are the same. Most of the frames
+and sounds are too, but C takes no virtual time, so that some pictures come a step earlier.
 
 --installed runs the cases on the player that the launcher built on this computer instead, for trying a
 release's package. It needs no other option, and leaves out the sound, which goes to a silent device.
@@ -26,37 +26,34 @@ import json
 import os
 import platform
 import subprocess
-import tempfile
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MANIFEST = ROOT / "data" / "runs-us.json"
+MANIFEST, NATIVE_MANIFEST = ROOT / "data" / "runs-us.json", ROOT / "data" / "native-runs-us.json"
 sys.path.insert(0, str(ROOT / "tools"))
 import build_headless  # noqa: E402
-import native_input  # noqa: E402
 
 psxruns = build_headless.runner_tools()
 parse_report = psxruns.parse_report
 
 
-def replay_file(case: dict, native_keys: Path | None) -> str:
-    if not case.get("input"):
-        return os.devnull
-    path = ROOT / case["input"]
-    return str(native_input.without_logos(path, native_keys) if native_keys is not None else path)
+def played(case: dict) -> list[str]:
+    """What a case has besides its frames: buttons, and options of the game such as movies=off."""
+    buttons = ["--input", str(ROOT / case["input"])] if case.get("input") else []
+    return buttons + [part for option in case.get("options", []) for part in ("--option", option)]
 
 
-def installed_runs(cases: list[dict], disc: dict, native_keys: Path | None = None) -> list[tuple[dict, list[str]]]:
+def installed_runs(cases: list[dict], disc: dict, native: bool) -> list[tuple[dict, list[str]]]:
     """The cases for the player in the launcher's `game` folder, which becomes the current folder."""
     sys.path.insert(0, str(ROOT / "launcher"))
     import setup_game
     game = setup_game.home() / "game"
     if not (game / "ready.json").is_file():
         raise SystemExit(f"no installed game in {game}: set it up with the launcher first")
-    if native_keys is None and not (game / setup_game.player(setup_game.TARGETS[0])).is_file():
+    if not native and not (game / setup_game.player(setup_game.TARGETS[0])).is_file():
         raise SystemExit("Classic is missing. Use --installed --native, or launch Classic once to build it.")
-    if native_keys is not None and not (game / setup_game.native_player()).is_file():
+    if native and not (game / setup_game.native_player()).is_file():
         raise SystemExit("Native C is missing. Set up the game with a launcher that includes it.")
     print(f"checking the player in {game}", flush=True)
     os.chdir(game)
@@ -64,9 +61,9 @@ def installed_runs(cases: list[dict], disc: dict, native_keys: Path | None = Non
     runs = []
     for case in cases:
         command = setup_game.player_command(game, disc, setup_game.TARGETS[0]) + ["--renderer", "cpu", "--unthrottled"]
-        if native_keys is not None:
+        if native:
             command[0] = game / setup_game.native_player()
-        command += ["--input", replay_file(case, native_keys)]
+        command += played(case) if case.get("input") else ["--input", os.devnull, *played(case)]
         expected = {key: value for key, value in case["expected"].items() if key != "sound_sha256"}
         runs.append((dict(case, sound=False, expected=expected), [str(part) for part in command]))
     return runs
@@ -91,13 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.installed and not (args.exe and args.disc):
         parser.error("give --exe and --disc, or --installed")
 
-    if args.native:
-        with tempfile.TemporaryDirectory(prefix="otk-inputs-") as directory:
-            return run(args, ROOT / "data/native-runs-us.json", Path(directory).resolve())
-    return run(args, MANIFEST, None)
-
-
-def run(args: argparse.Namespace, manifest_path: Path, keys: Path | None) -> int:
+    manifest_path = NATIVE_MANIFEST if args.native else MANIFEST
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     cases = manifest["cases"]
     if args.case:
@@ -109,7 +100,7 @@ def run(args: argparse.Namespace, manifest_path: Path, keys: Path | None) -> int
     disc = json.loads((ROOT / "data" / "disc-us.json").read_text(encoding="utf-8"))
     if args.installed:
         out = build_headless.build_paths(False, args.native)[1] / "check-installed"
-        return psxruns.check_cases(manifest_path, manifest, installed_runs(cases, disc, keys), out,
+        return psxruns.check_cases(manifest_path, manifest, installed_runs(cases, disc, args.native), out,
                                    update=False, cdda=True)
 
     _, directory = build_headless.build_paths(args.port, args.native)
@@ -124,9 +115,7 @@ def run(args: argparse.Namespace, manifest_path: Path, keys: Path | None) -> int
 
     runs = []
     for case in cases:
-        command = [str(binary), args.exe, "--stack", stack, "--disc", args.disc]
-        if case.get("input"):
-            command += ["--input", replay_file(case, keys)]
+        command = [str(binary), args.exe, "--stack", stack, "--disc", args.disc, *played(case)]
         disabled = args.disable_device if args.disable_device is not None else manifest.get("disable_devices")
         if disabled:
             command += ["--disable-device", ",".join(disabled) if isinstance(disabled, list) else disabled]

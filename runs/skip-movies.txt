@@ -1,0 +1,4 @@
+# The player in C also skips the logo and the intro with the buttons for the right thumb. On the title screen,
+# START is still to come.
+160 CROSS 8
+420 TRIANGLE 8

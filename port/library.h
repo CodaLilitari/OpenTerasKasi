@@ -71,6 +71,13 @@ static inline int32_t LoadImage(ref area, ref pixels) {
 
 /* 800683a8 */ int32_t CdControl(int32_t command, ref parameter, uint8_t result[8]);
 /* 80068750 */ int32_t CdMix(const uint8_t gain[4]);
+/* 80067e6c */ void StSetRing(ref ring, uint32_t sectors);
+/* 8006a618 */ int32_t CdRead2(int32_t mode);
+/* 8006a6cc */ void StClearRing(void);
+/* 8006a72c */ void StUnSetRing(void);
+/* 8006a874 */ void StSetStream(uint32_t mode, int32_t first, int32_t last, ref started, ref ended);
+/* 8006a8fc */ int32_t StFreeRing(ref frame);
+/* 8006a9f8 */ int32_t StGetNext(ref *frame, ref *head);
 /* 8006aabc */ void StSetMask(int32_t mask, int32_t first, int32_t last);
 /* 8006aadc */ void StCdInterrupt(void);
 /* 8006b63c */ void DecDCTReset(int32_t mode);
@@ -79,6 +86,8 @@ static inline int32_t LoadImage(ref area, ref pixels) {
 /* 8006b848 */ ref DecDCTinCallback(ref callback);
 /* 8006b86c */ ref DecDCToutCallback(ref callback);
 /* 8006b7e8 */ int32_t DecDCTout(ref strip, int32_t words);
+/* 8006ce68 */ ref VSyncCallback(ref callback);
+/* 8006e898 */ ref DrawSyncCallback(ref callback);
 /* 8006e8f4 */ void SetDispMask(int32_t on);
 /* 8006f1dc */ ref PutDispEnv(ref display);
 

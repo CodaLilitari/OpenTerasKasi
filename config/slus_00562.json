@@ -123,6 +123,7 @@
     "0x8004f484": "motk_moves_computer",
     "0x8004fd14": "motk_print",
     "0x80050f80": "motk_new_screen",
+    "0x800516f8": "motk_movie",
     "0x80051fd4": "motk_roster_upload_wsf",
     "0x80052258": "motk_roster_play_sfx",
     "0x80053140": "motk_roster_load_front_spr",

@@ -42,6 +42,10 @@ void motk_picture_print(uint32_t light, uint32_t color, uint32_t flags, int32_t 
 uint32_t motk_ribbon_begin(uint32_t it);
 void motk_ribbon_end(uint32_t it, uint32_t size);
 
+/* 0 for one that is left out: all movies with --option movies=off, and the
+ * ending of the fighter whose place somebody from Jedi Knight takes */
+int motk_movie_wanted(uint32_t movie);
+
 void motk_picture_copy(void);
 void motk_screen_change(int begins);
 void motk_grid_change(int begins);

@@ -155,8 +155,6 @@ def fights(argv: list[str]) -> int:
 
 def native_picks(cases: list[tuple[str, list[str]]]) -> Path:
     """Run the two menu scripts on a build with no translation or forced IDs."""
-    import native_input
-
     logs = WORK / "us/native-picks"
     logs.mkdir(parents=True, exist_ok=True)
     binary = headless.build_paths(False, True)[1] / ("motk-headless.exe" if os.name == "nt" else "motk-headless")
@@ -166,8 +164,6 @@ def native_picks(cases: list[tuple[str, list[str]]]) -> Path:
         report = logs / (case + ".report")
         report.unlink(missing_ok=True)
         command = [str(binary), *options, "--report", str(report)]
-        first = command.index("--input") + 1
-        command[first] = str(native_input.without_logos(Path(command[first]), logs))
         if "--disable-device" not in command:
             command += ["--disable-device", "sio0,cdrom,gpu,mdec,spu,dma,irq,timers"]
         with (logs / (case + ".log")).open("wb") as log:

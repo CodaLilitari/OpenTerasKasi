@@ -159,9 +159,7 @@ void arcade_ending(void) {
     if (!g_match_mode && g_cpu_level) {
         unsigned who = code & 15;
         if (who >= 11) extra_ending(code);
-#ifndef PSYQ_PORT_ONLY
-        else CALL(0x800516f8u, 0x8008ba84u + 16u * g_ending[who]);
-#endif
+        else movie_play(&g_movies[g_ending[who]]);
     }
     if (!g_match_mode) credits_roll();
     g_winning_side = 0;

@@ -1,5 +1,5 @@
 {
-  "comment": "Standalone US C player. No movie playback. The three early Start presses are omitted by tools/native_input.py.",
+  "comment": "Reference runs of the player in C (US SLUS-00562), with the inputs of runs-us.json. Hashes only; frames and sound stay under build/.",
   "disable_devices": [
     "sio0",
     "cdrom",
@@ -12,21 +12,98 @@
   ],
   "cases": [
     {
-      "name": "title-550",
-      "description": "Title before the first Start press",
-      "frames": 550,
+      "name": "fmv-220",
+      "description": "The LucasArts logo with its sound",
+      "frames": 220,
       "sound": true,
       "expected": {
         "stop": "budget used up",
-        "cycles": 311381931,
+        "cycles": 124523196,
+        "sectors_read": 546,
+        "xa_played": 42,
+        "cdda_played": 0,
+        "macroblocks": 16616,
+        "samples_mixed": 162112,
+        "voices_keyed": 0,
+        "frame_sha256": "5a46ab80b152fe8f260ae6276f0c63abba12016a9cbccea6ad22e2850c59457a",
+        "sound_sha256": "ec9bb0ef0ef5e0d53d55fc51e03d2938a6f56433617bf7f3280c3b31ff7642ad"
+      }
+    },
+    {
+      "name": "movies-6900",
+      "description": "The logo and the whole intro, each ending by itself, then the title screen",
+      "frames": 6900,
+      "sound": true,
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 3906999581,
+        "sectors_read": 16380,
+        "xa_played": 1979,
+        "cdda_played": 341,
+        "macroblocks": 786520,
+        "samples_mixed": 5087232,
+        "voices_keyed": 0,
+        "frame_sha256": "3c2fd64c98c02afdab6a9719be2593eb19b27cbb3956ec16bca8273aefb77036",
+        "sound_sha256": "d20dba95f1764bb69cf7aa37cd26b9d02e9427ad13aa16051dcc8a493de5e006"
+      }
+    },
+    {
+      "name": "skipped-560",
+      "description": "The logo and the intro skipped with CROSS and TRIANGLE, then the title screen",
+      "frames": 560,
+      "sound": true,
+      "input": "runs/skip-movies.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 317044321,
+        "sectors_read": 945,
+        "xa_played": 56,
+        "cdda_played": 154,
+        "macroblocks": 22928,
+        "samples_mixed": 412800,
+        "voices_keyed": 0,
+        "frame_sha256": "2037105dd54917572bb010132fa875f914a11058f87bd4d82efd39fc8028a66a",
+        "sound_sha256": "24633bc6c090a52393371bfaf5e553860e6e5dd2ccbf6b970ce4c246e14648c9"
+      }
+    },
+    {
+      "name": "no-movies-300",
+      "description": "The title screen first, with movies=off",
+      "frames": 300,
+      "sound": true,
+      "options": [
+        "movies=off"
+      ],
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 169822181,
         "sectors_read": 490,
         "xa_played": 0,
-        "cdda_played": 374,
+        "cdda_played": 61,
         "macroblocks": 360,
+        "samples_mixed": 221120,
+        "voices_keyed": 0,
+        "frame_sha256": "a28c3c3232d822af0e5ff54a728662100fac1c5e294aa82471f5ff5c53866d45",
+        "sound_sha256": "ce37a0ec2e513cb9ae6323501e29a7909e3da15c6d599c04e29924d94d73495f"
+      }
+    },
+    {
+      "name": "title-550",
+      "description": "The title screen after skipping the movies with START",
+      "frames": 550,
+      "sound": true,
+      "input": "runs/arcade-fight.txt",
+      "expected": {
+        "stop": "budget used up",
+        "cycles": 311381931,
+        "sectors_read": 1147,
+        "xa_played": 81,
+        "cdda_played": 41,
+        "macroblocks": 32848,
         "samples_mixed": 405440,
         "voices_keyed": 0,
-        "frame_sha256": "2612cd738145479c8c4e40e2643f73d43d6a45b481cece3911003667cdb7ddc8",
-        "sound_sha256": "d4543cf4d5e48a6ab2f85e35576fb34e554c03a39194fa04c9ab3b8080d54142"
+        "frame_sha256": "8cb4cdbce9b669bd641bbdec5b51db52a8a44ab795974d73808361bb8c28382a",
+        "sound_sha256": "bc06bc6bafca645ca0e63b0fe5dba124e3ccfa04fb9a1ea29d140b556bb67a05"
       }
     },
     {
@@ -38,14 +115,14 @@
       "expected": {
         "stop": "budget used up",
         "cycles": 481253631,
-        "sectors_read": 490,
-        "xa_played": 0,
-        "cdda_played": 750,
-        "macroblocks": 360,
+        "sectors_read": 1147,
+        "xa_played": 81,
+        "cdda_played": 416,
+        "macroblocks": 32848,
         "samples_mixed": 626624,
         "voices_keyed": 2,
-        "frame_sha256": "978344116de1df1f6e5b213d9c4aa3a152a20b1dd8c58977e276e322fae3e169",
-        "sound_sha256": "8f41899054e3c7da85f69a64d70413917a014d9176b1126cd4852f6c879e3fad"
+        "frame_sha256": "dca77f7c42b6e3dea76fcd035dd0167da6c197897ef1e77a86cbf7ed6840e0e4",
+        "sound_sha256": "7d7d45363a548936b40dd51594e2a4fa03ecbf96ecc21d96615b4c355017caa9"
       }
     },
     {
@@ -57,14 +134,14 @@
       "expected": {
         "stop": "budget used up",
         "cycles": 1245676281,
-        "sectors_read": 1161,
-        "xa_played": 0,
-        "cdda_played": 1892,
-        "macroblocks": 360,
+        "sectors_read": 1818,
+        "xa_played": 81,
+        "cdda_played": 1558,
+        "macroblocks": 32848,
         "samples_mixed": 1621952,
-        "voices_keyed": 57,
-        "frame_sha256": "1a59dcda9131239b89847b3ecd1f64473ef2e4d9804d642c513f8dff42a85626",
-        "sound_sha256": "33a12b6a7fcad60fc5472f42935ff926cf5a4a247c31fe80f0b4526910983cac"
+        "voices_keyed": 87,
+        "frame_sha256": "e28269aadeee78d001abd2122d0ee80c948105f59399410373ae955481e2ca4f",
+        "sound_sha256": "e6cb2e939f36260a26528e8f3fb725d860edf6ee2eb64119e8188e6d093e8cd8"
       }
     },
     {
@@ -76,14 +153,14 @@
       "expected": {
         "stop": "budget used up",
         "cycles": 1224159199,
-        "sectors_read": 1161,
-        "xa_played": 0,
-        "cdda_played": 1845,
-        "macroblocks": 360,
+        "sectors_read": 1818,
+        "xa_played": 81,
+        "cdda_played": 1511,
+        "macroblocks": 32848,
         "samples_mixed": 1593952,
-        "voices_keyed": 20,
-        "frame_sha256": "8fa97338d1e56921c359dc83b27453d9bed6b4673403a356e94c84766448ea4d",
-        "sound_sha256": "cd61c56e5d32293590017d0d0478d619ffc8d59d911b303deedff7fcc06f863b"
+        "voices_keyed": 22,
+        "frame_sha256": "a63bc9d8ee2f09ac02a5d8ccabc6a9ce8e5104f596e1513478bd926ffe9ba0a8",
+        "sound_sha256": "b3e1835054f6664a43f24247ec855c97865cde058e3e1e8998de00148130630c"
       }
     },
     {
@@ -95,14 +172,14 @@
       "expected": {
         "stop": "budget used up",
         "cycles": 679437281,
-        "sectors_read": 490,
-        "xa_played": 0,
-        "cdda_played": 1189,
-        "macroblocks": 360,
+        "sectors_read": 1147,
+        "xa_played": 81,
+        "cdda_played": 855,
+        "macroblocks": 32848,
         "samples_mixed": 884672,
         "voices_keyed": 17,
-        "frame_sha256": "1a6249955f23f811502c51d65a92c4fdd37e0de63f45fd2ba6509d66af92793f",
-        "sound_sha256": "faa0e99bc24c911b1ded522b7b631404a60aa9258fcf7dde37aa67505d43a58b"
+        "frame_sha256": "8ed88db7de6d603262365dab8806f2c3012acfc8d28a6619487e5dae3815454e",
+        "sound_sha256": "68b53dd4349cd558ff1c752ebca19cec733c754c9e23aa6f4e2aa7d71e6fb2cd"
       }
     },
     {
@@ -115,14 +192,14 @@
       "expected": {
         "stop": "budget used up",
         "cycles": 736061181,
-        "sectors_read": 490,
-        "xa_played": 0,
-        "cdda_played": 1316,
-        "macroblocks": 360,
+        "sectors_read": 1152,
+        "xa_played": 82,
+        "cdda_played": 980,
+        "macroblocks": 33096,
         "samples_mixed": 958400,
         "voices_keyed": 17,
-        "frame_sha256": "e50acabdd26c19a69b691d303c0e2e5cff9df81a627aafecf7f0fcc092d9e658",
-        "sound_sha256": "c21af2f482442ab1eb60c7204d38036d266f3f2a0c05a9c7c5a81f6ae2ce8aef",
+        "frame_sha256": "a298520239d398898d91b491da2a2057b72ae117856e3b8dbe81e04e4f10390b",
+        "sound_sha256": "613677066184a999eba6b23cd2e151c9ea7438fd31866ba0b68653e1fc4d36b8",
         "card_sha256": "0b8e2bc30782d3605f4177d9c049be71a1d08ccd06290b8fb6e736c440dc07af"
       }
     },
@@ -135,14 +212,14 @@
       "expected": {
         "stop": "budget used up",
         "cycles": 877620931,
-        "sectors_read": 490,
-        "xa_played": 0,
-        "cdda_played": 1628,
-        "macroblocks": 360,
+        "sectors_read": 1147,
+        "xa_played": 81,
+        "cdda_played": 1294,
+        "macroblocks": 32848,
         "samples_mixed": 1142720,
         "voices_keyed": 7,
-        "frame_sha256": "eee4df09029017fc518f3a9721627fef55d16b90e1da9281094b2b6babd1c507",
-        "sound_sha256": "ff225e2b5d85991d989ea82bac17119ecaa4fb8290332a2926b1ef701997c994"
+        "frame_sha256": "1abc15b2d7c944617d9341adf10da030540fda265e3eac797c53cc111c60593a",
+        "sound_sha256": "a2650393da0be194342ddbf0eaa9016ed7eedcc24f0d257dd12b75cd7bd56c9a"
       }
     }
   ]

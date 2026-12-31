@@ -89,11 +89,7 @@ static void results(uint32_t route) {
 }
 
 static int title(uint32_t route) {
-#ifdef PSYQ_PORT_ONLY
-    (void)route;
-#else
-    if (!(route & SEEN_TITLE)) CALL(0x800516f8u, 0x8008ba94u);
-#endif
+    if (!(route & SEEN_TITLE)) movie_play(&g_movies[MOVIE_INTRO]);
     new_screen(1, 480, 96, 0x80010704u);
     frame_setup(512, 240, 512, 1);
     if (g_no_space) {
@@ -187,8 +183,6 @@ void front_end(uint32_t route) {
     }
 }
 
-/* The mixed comparison build has the disc movie player. Standalone
- * play begins at the title and keeps the results and credit roll. */
 void game_main(void) {
     runtime_start();
     g_track_offset = 1;
@@ -220,9 +214,7 @@ void game_main(void) {
     pool_open(0x800d1800u, 122, 2);
     pool_open(0x80113800u, 120, 3);
     front_load();
-#ifndef PSYQ_PORT_ONLY
-    CALL(0x800516f8u, 0x8008ba84u);
-#endif
+    movie_play(&g_movies[MOVIE_LOGO]);
     uint32_t route = FIRST_START;
     for (;;) {
         front_end(route);

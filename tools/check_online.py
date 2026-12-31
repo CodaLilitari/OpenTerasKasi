@@ -21,7 +21,6 @@ import argparse
 import json
 import platform
 import sys
-import tempfile
 from functools import partial
 from pathlib import Path
 
@@ -29,7 +28,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import build_headless  # noqa: E402
 import lobby_server  # noqa: E402
-import native_input  # noqa: E402
 
 build_headless.runner_tools()  # use the same toolkit as check_runs
 import psxonline  # noqa: E402
@@ -60,16 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     if not binary.exists():
         raise SystemExit(f"missing {binary}: run tools/build_headless.py first")
 
-    if args.native:
-        with tempfile.TemporaryDirectory(prefix="tk-online-") as keys:
-            return matches(args, binary, stack, Path(keys))
-    return matches(args, binary, stack)
-
-
-def matches(args: argparse.Namespace, binary: Path, stack: str, keys: Path | None = None) -> int:
     p1 = ROOT / "runs" / "online-p1.txt"
-    if keys is not None:
-        p1 = native_input.without_logos(p1, keys)
     p2 = ROOT / "runs" / "online-p2.txt"
     save_ppm = Path(args.save_frame) if args.save_frame else None
 

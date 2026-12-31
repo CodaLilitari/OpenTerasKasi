@@ -986,6 +986,10 @@ int motk_roster_active(void) {
     return roster != NULL;
 }
 
+int motk_roster_fights(unsigned side) {
+    return roster && side < 2u && roster->active_custom[side] >= 0;
+}
+
 void motk_roster_init(psx_cpu *c) {
     (void)c;
     const char *trace = psx_game_option("roster_audio_trace");

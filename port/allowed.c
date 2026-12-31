@@ -6,6 +6,7 @@
 #include "display.h"
 #include "geometry.h"
 #include "library.h"
+#include "movie.h"
 #include "port_names.h"
 #include <string.h>
 
@@ -54,12 +55,25 @@ uint32_t port_looks_at(uint32_t function, unsigned argument, uint32_t first, uin
 }
 
 #ifdef SPY_REPLAY
+int port_never_changes(uint32_t address) {
+    /* The library's tables of the codes in a movie. psyq-recomp has its own. */
+    if (address >= 0x80092508 && address < 0x800a4508) return 1;
+    /* A frame in the ring of 50 sectors. Other bits are not a frame. */
+    return address >= 0x800d1800 && address < 0x800d1800 + 50 * 2048 && port_visited(FUNCTION(movie_unpack));
+}
+
 int port_may_differ(uint32_t address) {
     /* Only the original moves a handler into the firmware. The host BIOS
      * already owns that handler. Its cursor and three vacated words are
      * not card data. Keep the event buffers and every BIOS call checked. */
     if (address == 0x800ab6e4 || (address >= 0x80075f20 && address < 0x80075f2c))
         return port_visited(FUNCTION(card_init));
+    /* The original can unpack a movie's frame in parts, though the game never
+     * asks for that. For the next part it writes down the version, its place
+     * and the last three levels. Each frame starts by setting them again. */
+    if ((address >= 0x80010378 && address < 0x80010394) || address == 0x800ac250 || address == 0x800bed54 ||
+        address == 0x800c3190 || address == 0x800c4bac)
+        return port_visited(FUNCTION(movie_unpack));
     return 0;
 }
 

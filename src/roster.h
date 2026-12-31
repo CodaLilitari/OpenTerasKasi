@@ -13,6 +13,7 @@
 
 void motk_roster_init(psx_cpu *c);
 int  motk_roster_active(void);
+int  motk_roster_fights(unsigned side);      /* does somebody of the roster stand there in this match, or did in the last one? */
 uint32_t motk_roster_blade(unsigned side);   /* the color of a fighter's lightsaber, 0xBBGGRR */
 int      motk_roster_is_name(uint32_t text); /* is this one of the game's texts with a fighter's name? */
 

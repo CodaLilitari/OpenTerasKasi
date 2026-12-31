@@ -162,14 +162,6 @@ def roster_options(directory, *, textures=True):
     return options
 
 
-def agent_input(entry, script):
-    """The C player reaches the title without pressing Start through the logos."""
-    if entry["target"] not in FINISHED:
-        return script
-    from native_input import title_input
-    return title_input(script, entry.get("case", entry.get("input", "recording")))
-
-
 def agent_command(folder, entry, version, cwd):
     """Start only an installed, verified engine. Never add Classic or attach saves from MCP."""
     target = entry["target"]

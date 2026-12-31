@@ -5,6 +5,7 @@
   "select": {"target": "slus_00562", "case": "charselect-850"},
   "fight": {"target": "slus_00562", "case": "fight-2200"},
   "native": {"target": "motk-native"},
+  "native-intro": {"target": "motk-native", "case": "fmv-220"},
   "native-title": {"target": "motk-native", "case": "title-550"},
   "native-select": {"target": "motk-native", "case": "charselect-850"},
   "native-fight": {"target": "motk-native", "case": "fight-2200"},
