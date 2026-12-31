@@ -336,7 +336,7 @@ def install(source, folder, manifest, version, *, native_only=False):
         game.mkdir()
         disc = stage_disc(source, game, manifest, say)
         shutil.copyfile(ENGINE / psxhost.SDL, game / psxhost.SDL)
-        shutil.copy2(ENGINE / native_player(), game / native_player())
+        shutil.copy(ENGINE / native_player(), game / native_player())      # not copy2, which hangs under Wine
         say("Checking the native player...")
         check_player(game, manifest, native=True)
         if not native_only:
