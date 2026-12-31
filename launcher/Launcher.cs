@@ -822,8 +822,12 @@ namespace DiscLauncher {
                 panel.Visible=false;
                 Place(this,panel,0,Art.Banner,Art.W,Art.H-Art.Banner);
             }
-            if (preview) installed=o.State!="setup" && o.State!="working";
-            else {
+            if (preview) {
+                installed=o.State!="setup" && o.State!="working";
+#if TERAS
+                o.Port=true;                                    // as a new installation shows it
+#endif
+            } else {
                 string home=Game.DataFolder();
                 installed=File.Exists(Path.Combine(home,"game","ready.json"));
                 built=Game.Sources.Length>0 && File.Exists(Path.Combine(home,Game.AddonFile));
