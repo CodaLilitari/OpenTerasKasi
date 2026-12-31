@@ -17,13 +17,14 @@ import numpy as np
 
 from .portraits import _render_scene_rgba
 from .sith import SithAssets, decode_mat
-from .types import MatTexture
+from .types import MatTexture, TriFace
 
 MAGIC, VERSION = b"OARM", 1
 SHEET, PAGE = 512, 256
 WAYS = {"straight": 0, "lob": 1, "seek": 2, "blast": 3, "arc": 4, "mine": 5}
-AGAIN, NO_FLASH, BOTH_HANDS, PULLS, BURNS = 1, 2, 4, 8, 16
+AGAIN, NO_FLASH, BOTH_HANDS, PULLS, BURNS, IN_TURN = 1, 2, 4, 8, 16, 32
 HAND, OTHER_HAND, GRIP, MUZZLE, BARREL = 0x0D, 0x10, 0x11, 0x13, 0x3001
+ARM, OTHER_ARM = 0x0C, 0x0F          # the forearms: a barrel from there to the hand
 UNITS_PER_JKU = 16830.0             # a fighter of 0.18 stands 3030 tall
 
 
@@ -132,6 +133,91 @@ def spark_picture(noise: np.ndarray, rim: tuple[int, int, int], count: int = 4, 
     return out
 
 
+def _tumbling(verts: np.ndarray, normals: np.ndarray, tris: list[TriFace], materials: dict[str, MatTexture],
+              count: int = 12, size: int = 40) -> list[np.ndarray]:
+    """A model as it is thrown: once head over heels."""
+    verts = verts - (verts.min(0) + verts.max(0)) / 2
+    reach = float(np.sqrt((verts ** 2).sum(1)).max())
+    out = []
+    for i in range(count):
+        a = 2 * math.pi * i / count
+        tumble = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+        tilt = np.array([[0.89, 0.45, 0], [-0.45, 0.89, 0], [0, 0, 1]])
+        turn = tilt @ tumble
+        part = SimpleNamespace(verts=(verts @ turn.T / reach).tolist(), normals=(normals @ turn.T).tolist(), tris=tris)
+        model = SimpleNamespace(parts={0: part}, materials=materials)
+        rgb, alpha = _render_scene_rgba(model, size, size, yaw_deg=0, cam_dist=8.0, cam_y=0, target_y=0, fov_y_deg=14.6)
+        out.append(np.dstack([rgb, np.where(alpha > 100, 255, 0).astype(np.uint8)]))
+    return out
+
+
+def _box() -> tuple[np.ndarray, np.ndarray, list[TriFace]]:
+    """A crate, a little longer than wide."""
+    verts, normals, tris = [], [], []
+    for axis in range(3):
+        for side in (-1.0, 1.0):
+            out = np.eye(3)[axis] * side
+            right, up = np.eye(3)[(axis + 1) % 3] * side, np.eye(3)[(axis + 2) % 3]
+            first = len(verts)
+            for u, v in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                verts.append((out + right * (2 * u - 1) + up * (2 * v - 1)) * (1.0, 0.8, 1.25))
+                normals.append(out)
+            for corners in ((0, 1, 2), (0, 2, 3)):
+                uvs = tuple((((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))[k]) for k in corners)
+                tris.append(TriFace(tuple(first + k for k in corners), uvs, "skin", True))      # type: ignore[arg-type]
+    return np.array(verts), np.array(normals), tris
+
+
+def _lump(seed: int = 7) -> tuple[np.ndarray, np.ndarray, list[TriFace]]:
+    """A chunk with uneven sides: a ball of twelve corners, cut once, each corner pushed in or out."""
+    g = (1 + math.sqrt(5)) / 2
+    points = [np.array(p, float) for p in ((-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g),
+                                           (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1))]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+             (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    middle: dict[tuple[int, int], int] = {}
+
+    def between(a: int, b: int) -> int:
+        key = (min(a, b), max(a, b))
+        if key not in middle:
+            middle[key] = len(points)
+            points.append(points[a] + points[b])
+        return middle[key]
+
+    fine = []
+    for a, b, c in faces:
+        ab, bc, ca = between(a, b), between(b, c), between(c, a)
+        fine += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+    push = np.random.default_rng(seed).uniform(0.72, 1.12, len(points))
+    verts = np.array([p / np.linalg.norm(p) * k for p, k in zip(points, push)]) * (1.0, 0.8, 1.1)
+    normals = np.array([v / np.linalg.norm(v) for v in verts])
+    tris = [TriFace(f, tuple((float(np.clip(verts[i][0] * 0.45 + 0.5, 0, 1)), float(np.clip(verts[i][1] * 0.45 + 0.5, 0, 1))) for i in f),
+                    "skin", True) for f in fine]            # type: ignore[arg-type]
+    return verts, normals, tris
+
+
+def _balls(body: tuple[int, int, int], lamp: tuple[int, int, int], count: int = 8, size: int = 32) -> list[np.ndarray]:
+    """A round charge: a seam around it and a lamp that comes by as it turns."""
+    d = (np.arange(size) + 0.5) / size * 2 - 1
+    x, y = np.meshgrid(d, -d)
+    inside = x * x + y * y < 0.94
+    z = np.sqrt(np.clip(1 - x * x - y * y, 0, 1))
+    shade = np.clip(0.25 + 0.75 * (0.45 * -x + 0.55 * y + 0.7 * z), 0.12, 1.0)
+    shine = np.clip((0.35 * -x + 0.55 * y + 0.76 * z - 0.93) / 0.07, 0, 1)
+    out = []
+    for i in range(count):
+        a = 2 * math.pi * i / count
+        up, ahead = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
+        px = np.zeros((size, size, 4), np.float32)
+        seam, lit = np.abs(up) < 0.1, (ahead > 0.9)
+        for c in range(3):
+            px[:, :, c] = np.clip(body[c] * shade * np.where(seam, 0.4, 1.0) + 220 * shine, 0, 255)
+            px[:, :, c] = np.where(lit, lamp[c], px[:, :, c])
+        px[:, :, 3] = np.where(inside, 255, 0)
+        out.append(px.astype(np.uint8))
+    return out
+
+
 class Pictures:
     """The square of video memory that a side has for its effects, 512 x 512 in full color.
 
@@ -142,6 +228,8 @@ class Pictures:
     "spark:NAME"    lightning along a strip, with the flicker of the texture NAME.mat
     "NAME"          the texture NAME.mat, all its pictures; "NAME+" adds its light to what is behind
     "sote:A-B"      the textures A to B of Shadows of the Empire; "sote:A-B+" as light
+    "box:N"         a crate with its texture N on every side, tumbling; "lump:N" a rock or a chunk of ice
+    "ball:C-D"      a round charge of the color C with a light of the color D on it, turning
     "a/b"           b if the archives have no a
     """
 
@@ -183,6 +271,15 @@ class Pictures:
         if name.startswith("sote:"):                        # pictures of Shadows of the Empire, by their numbers
             first, _, last = name[5:].rstrip("+").partition("-")
             return self._shadows(range(int(first), int(last or first) + 1)), 2, 2 if name.endswith("+") else 0
+        if name.startswith(("box:", "lump:")):
+            kind, _, number = name.partition(":")
+            if self.assets.shadows is None:
+                raise KeyError("Shadows of the Empire is not here")
+            skin = self.assets.shadows.texture(int(number))
+            return _tumbling(*(_box if kind == "box" else _lump)(), {"skin": skin}), 2, 0
+        if name.startswith("ball:"):
+            body, lamp = (tuple(bytes.fromhex(color)) for color in name[5:].split("-"))
+            return _balls(body, lamp), 2, 0                 # type: ignore[arg-type]
         if name.startswith("turn:"):
             return self._turning(name[5:]), 2, 0
         if name.startswith("spark:"):
@@ -206,24 +303,10 @@ class Pictures:
         top = next((c for n, c in colors if "top" in n), colors[-1][1])
         return side, top                                    # type: ignore[return-value]
 
-    def _turning(self, name: str, count: int = 12, size: int = 40) -> list[np.ndarray]:
+    def _turning(self, name: str) -> list[np.ndarray]:
         from .weapons import load_model
         mesh = load_model(self.assets, name + ".3do")
-        verts = np.array(mesh.part.verts)
-        verts -= (verts.min(0) + verts.max(0)) / 2
-        reach = float(np.sqrt((verts ** 2).sum(1)).max())
-        out = []
-        for i in range(count):
-            a = 2 * math.pi * i / count
-            tumble = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
-            tilt = np.array([[0.89, 0.45, 0], [-0.45, 0.89, 0], [0, 0, 1]])
-            turn = tilt @ tumble
-            part = SimpleNamespace(verts=(verts @ turn.T / reach).tolist(), normals=(np.array(mesh.part.normals) @ turn.T).tolist(),
-                                   tris=mesh.part.tris)
-            model = SimpleNamespace(parts={0: part}, materials=mesh.materials)
-            rgb, alpha = _render_scene_rgba(model, size, size, yaw_deg=0, cam_dist=8.0, cam_y=0, target_y=0, fov_y_deg=14.6)
-            out.append(np.dstack([rgb, np.where(alpha > 100, 255, 0).astype(np.uint8)]))
-        return out
+        return _tumbling(np.array(mesh.part.verts), np.array(mesh.part.normals), mesh.part.tris, mesh.materials)
 
     def _add(self, name: str, frames: list[np.ndarray], ticks: int, blend: int) -> None:
         for page, shelves in enumerate(self._shelves):

@@ -74,7 +74,7 @@ enum {
     BURST, BURST_SIZE, GLOW, GLOW_SIZE, SOUND_FIRE, SOUND_HIT, SOUND_EMPTY, SOUND_FLY, STICK, FLAGS, FIELDS
 };
 enum { WAY_STRAIGHT, WAY_LOB, WAY_SEEK, WAY_BLAST, WAY_ARC, WAY_MINE };
-enum { SHOT_AGAIN = 1, SHOT_NO_FLASH = 2, SHOT_BOTH_HANDS = 4, SHOT_PULLS = 8, SHOT_BURNS = 16 };
+enum { SHOT_AGAIN = 1, SHOT_NO_FLASH = 2, SHOT_BOTH_HANDS = 4, SHOT_PULLS = 8, SHOT_BURNS = 16, SHOT_IN_TURN = 32 };
 
 /* What is kept in the game's memory, so that a saved state has it: MOVES_SHOTS, 0x8000 bytes a side. */
 enum {
@@ -643,6 +643,13 @@ static vec turned(vec way, double angle) {
 
 static void launch(psx_cpu *c, unsigned side, unsigned kind, uint32_t player, int32_t number) {
     const int32_t *k = arms[side].shot[kind];
+    int32_t other[FIELDS];
+    if (k[FLAGS] & SHOT_IN_TURN && number & 1) {        /* one arm after the other */
+        memcpy(other, k, sizeof other);
+        other[JOINT] = k[JOINT] == 0x0D ? 0x10 : 0x0D;
+        other[FROM] = k[FROM] == 0x0C ? 0x0F : k[FROM] == 0x0F ? 0x0C : k[FROM];
+        k = other;
+    }
     vec at, way, still = {0, 0, 0};
     if (!muzzle(c, side, k, player, &at, &way)) return;
     make_entries(side, kind, player);
