@@ -117,6 +117,17 @@ python3 -B tools/check_online.py \
 
 ## Windows against Linux
 
+### Release v0.7.0
+
+The [two packages](handoff.md#release-v070-for-windows-and-linux) played the same recorded match, the Windows one under Wine 9 and the Linux one on Ubuntu 24.04, both on one PC. Each was the host once, directly and through the relay, with `PSX_NET_LAG=25:5` and four frames of input delay. Both players skip the logo and the intro there with **Start**.
+
+| Player on both sides | Direct, each as host | Relay, each as host | Final frame SHA-256 prefix |
+| --- | ---: | ---: | --- |
+| Native C | 59/59, 59/59 | 59/59, 59/59 | `04cf71991552d210` |
+| Classic | 59/59, 59/59 | 59/59, 59/59 | `7abf7cd208bce17a` |
+
+Native C and Classic refuse each other before the match, and so do Native C of v0.7.0 and of v0.6.0, which had no movies. Classic of v0.7.0 and v0.6.0 play together: two Linux players agreed in 59 of 59 checks in all four combinations. None of this crossed the public internet.
+
 ### Release v0.6.0
 
 The [Windows and Linux downloads](handoff.md#release-v060-for-windows-and-linux) played the same 1,780-frame Versus recording over a private network on one Windows machine with Ubuntu in WSL2. Linux hosted the direct games. Windows hosted the games through the Linux relay. Both sides used the installed SDL players in software, 4:3, `PSX_NET_LAG=25:5` and four frames of input delay. Native C skips the Start presses for the logos. The state logs and final pictures matched byte for byte within each pair.

@@ -1,8 +1,31 @@
 # Handoff, December 2026
 
+## Release v0.7.0, for Windows and Linux
+
+**Start here.** Read [the C port](port.md) for the build, tests and known differences. **Native C is the whole game now.** It plays [the movies](port.md#the-movies), and none of the game's routines is left to translate. Andrei agreed that a new installation begins with it. An older one keeps the player that was chosen, and Classic if nobody has chosen. Classic stays, as the original to compare with.
+
+**Source.** [This build](https://github.com/CodaLilitari/OpenTerasKasi/commit/70bb2e3ca6dd2633a98f63c9acc41b05ed0e1f99) pins [psyq-recomp e24db12](https://github.com/CodaLilitari/psyq-recomp/tree/e24db12e3cce6edcecf0d478f9c2b15991420729). The standalone build lists 1,161 C functions and no translated code, and covers 1,082 of 1,082 game routines. v0.6.0 counted 1,084 with five missing. Two of those five were parts of the movies' decoder, not routines of their own.
+
+### The movies
+
+- **They are the disc's own.** On one clock, the logo, the whole intro and all nine endings match the original in every picture and every sample of sound. So do the other recorded runs.
+- **In the installed player** each movie begins and ends within two frames of Classic's. Two things needed care for that. The game waits for the next picture by counting, and C counts faster than a console, so [`TRIES`](https://github.com/CodaLilitari/psyq-recomp/blob/e24db12e3cce6edcecf0d478f9c2b15991420729/runtime/port.h) gives C a count of its own. And between a movie and the menu the console's display is off, which the software renderer now shows as black. It drew one frame of garbage there.
+- **Skipping** is described [with the movies](port.md#the-movies). An ending answers to **Start** alone. With every button it was gone before anyone saw it, because players still press buttons when the last fight ends.
+- **Recorded inputs fit both players now.** The tool that took three presses of **Start** out of them for Native C is gone. [native-runs-us.json](../data/native-runs-us.json) has eleven cases, and four of them are about movies: the logo, the whole intro, skipping, and playing without.
+- **For a new ending or another movie** see [movies.c](../src/movies.c). Fighters from Jedi Knight have none, so Arcade goes from their last fight to the credits, in both players.
+
+### The packages
+
+- [This run](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52997814903) built both and tried them on Windows, Ubuntu, Debian, Fedora, Arch Linux and openSUSE. All ten jobs passed. [v0.7.0.sha256](releases/v0.7.0.sha256) has the hashes. The [launcher](screenshots/README.md#launcher) has a new box on its **Picture** page, **Skip movies**.
+- **With those two files and the real disc,** on Ubuntu 24.04 and under Wine 9: Native C set up alone, in a few seconds, and its eleven runs; Classic added later without the disc, and its eight runs; every MCP preset, with the same pictures on both. The Linux package built all 34 fighters and six arenas from both Jedi Knight games. Updates of v0.5.1 on both, and of v0.6.0 on Linux, kept cards, settings and roster to the byte.
+- **Online** on one PC, Windows under Wine against Linux, each as host, directly and through the relay: 59 of 59 checks agree in all eight matches, four with each player. Native C and Classic refuse each other before the match. Classic also plays v0.6.0's Classic. The Native C of the two releases refuse each other, because v0.6.0's has no movies.
+- **On Andrei's PC,** with an RTX 5070 Ti: the logo in Native C and Classic, and a fight in widescreen, at 4× through Direct3D 12. At 1× through Vulkan the logo's picture is the software renderer's to the last pixel.
+- **v0.6.0 cannot be set up under Wine.** Its setup copies the player with `shutil.copy2`, which hangs there. Windows itself has no trouble with it.
+- **Not checked:** the movies' sound by ear, a match over the internet, a graphics card under Linux and a controller in someone's hands.
+
 ## Release v0.6.0, for Windows and Linux
 
-**Start here.** Read [the C port](port.md) for the build, tests and known differences. The [launchers](screenshots/README.md#launcher) offer **Native C (no movies)**. Classic remains the default. Both accept the same disc, cards, picture options and offline roster. Setup can install the C player alone, then add Classic later from local files. Rebuild older [fighter packs](roster.md#sounds) for the new takes.
+**It brought the standalone C player,** then called **Native C (no movies)**, with Classic as the default. Both accept the same disc, cards, picture options and offline roster. Setup can install the C player alone, then add Classic later from local files. Rebuild older [fighter packs](roster.md#sounds) for the new takes.
 
 **Source.** [This build](https://github.com/CodaLilitari/OpenTerasKasi/commit/c7774feb1921629e293f99e82f0c40b707cc162f) pins [psyq-recomp a81fe64](https://github.com/CodaLilitari/psyq-recomp/tree/a81fe64f469a43939060f96915325640792716b5). The standalone build reports 1,158 C entry points, zero translated bodies and 1,079 of 1,084 nonempty game routines covered. It needs retail data to play. The C path starts at the title, omits movies and returns from fights without playing character endings. Keep Classic for the original sequence.
 

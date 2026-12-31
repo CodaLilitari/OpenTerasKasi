@@ -2,9 +2,9 @@
 
 ## Launcher
 
-The launcher has the same screens on Windows and Linux. [Download](../../README.md#play-on-windows-or-linux) · [Windows guide](../windows-launcher.md) · [Linux guide](../linux-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.6.0)
+The launcher has the same screens on Windows and Linux. [Download](../../README.md#play-on-windows-or-linux) · [Windows guide](../windows-launcher.md) · [Linux guide](../linux-launcher.md) · [Release notes](https://github.com/CodaLilitari/OpenTerasKasi/releases/tag/v0.7.0)
 
-Extract the package and open `OpenTerasKasi.exe` on Windows, or `OpenTerasKasi` on Linux. Select your original US CUE. To start at the title and skip compilation, check **Native C (no movies)**. Leave it off for Classic with the movies. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
+Extract the package and open `OpenTerasKasi.exe` on Windows, or `OpenTerasKasi` on Linux. Select your original US CUE. Keep **Native C** checked, or clear it for Classic, which setup then compiles. Choose **Set up and play** once. The next time you open the launcher, choose **Play**. Select any image to view it at full size.
 
 ### Windows launcher
 
@@ -14,7 +14,7 @@ Extract the package and open `OpenTerasKasi.exe` on Windows, or `OpenTerasKasi` 
 
 #### During setup
 
-The launcher verifies your disc and, for Classic, builds the player locally. **View log** shows the current stage. The progress count below is illustrative.
+The launcher verifies your disc and, for Classic, builds the player locally, as here. **View log** shows the current stage. The progress count is illustrative.
 
 [![OpenTerasKasi building the player with the bundled compiler](windows-working.png)](windows-working.png)
 
@@ -26,9 +26,9 @@ The launcher verifies your disc and, for Classic, builds the player locally. **V
 
 #### The picture, and fighters from Jedi Knight
 
-| [Picture](../picture.md#the-settings) · What each setting does | [Fighters](../roster.md#build-the-roster-in-the-launcher) · How to build them |
+| [Picture](../picture.md#the-settings) · What each setting does, and **Skip movies** | [Fighters](../roster.md#build-the-roster-in-the-launcher) · How to build them |
 | --- | --- |
-| [![Screen shape, sharpness, life bars and Steady 3D](windows-picture.png)](windows-picture.png) | [![A folder for each of the two games, a switch to play with them and a button that builds](windows-roster.png)](windows-roster.png) |
+| [![Screen shape, sharpness, life bars, Steady 3D and Skip movies](windows-picture.png)](windows-picture.png) | [![A folder for each of the two games, a switch to play with them and a button that builds](windows-roster.png)](windows-roster.png) |
 
 ### Linux launcher
 
@@ -38,23 +38,21 @@ The launcher verifies your disc and, for Classic, builds the player locally. **V
 
 ### How these previews were made
 
-The Windows and Linux launchers came from the [v0.6.0 packages](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52774024577). Each rendered its own previews offscreen, using example progress, connection and installation states. They show no personal settings. The ready screens show Native C selected. Setup shows Classic, the default. The regular previews measure 848 × 594. The Windows Fighters page uses 1.025× scaling (869 × 609).
+The Windows and Linux launchers came from the [v0.7.0 packages](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52997814903). Each rendered its own previews offscreen, using example progress, connection and installation states. They show no personal settings. Native C is selected, as in a new installation. Only the page during setup shows Classic, which has something to compile. It is from [the build before](https://github.com/CodaLilitari/OpenTerasKasi/actions/runs/52997081488), whose previews had Native C off. The regular previews measure 848 × 594. The Windows Fighters page uses 1.025× scaling (869 × 609).
 
 To reproduce them from the extracted packages, run this in PowerShell on Windows
 
 ```powershell
 foreach ($state in 'setup', 'working', 'ready', 'controls', 'online', 'picture', 'roster') {
     $scale = if ($state -eq 'roster') { '1.025' } else { '1' }
-    $extra = @()
-    if ($state -eq 'ready') { $extra += '--native' }
-    .\OpenTerasKasi.exe --preview "windows-$state.png" --preview-state $state --preview-scale $scale @extra | Out-Host
+    .\OpenTerasKasi.exe --preview "windows-$state.png" --preview-state $state --preview-scale $scale | Out-Host
 }
 ```
 
 On Linux, run
 
 ```sh
-./OpenTerasKasi --preview linux-setup.png --preview-state setup
+./OpenTerasKasi --native --preview linux-setup.png --preview-state setup
 ./OpenTerasKasi --native --preview linux-ready.png --preview-state ready
 ```
 
