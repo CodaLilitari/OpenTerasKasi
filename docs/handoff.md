@@ -1,5 +1,21 @@
 # Handoff, December 2026
 
+## In progress: fighters from Shadows of the Empire
+
+**Branch `shadows-fighters`, saved on Andrei's PC and not pushed.** This repository is public, and the importer shows how Shadows' files are read. Ask him before publishing it. v0.7.0 is out and does not depend on this.
+
+- **Works:** `import_jk_roster.py --sote PATH` reads the PC version from a folder with `SDATA`, a drive or an image of the disc. All 14 characters build into a pack and stand in the game with their own bodies, guns and stances. [shadows.py](../tools/jk_roster/shadows.py) reads the files, [figures.py](../tools/jk_roster/figures.py) says who is where, [sote.py](../tools/jk_roster/sote.py) has the fighters and their first moves.
+- **Tried** with the files of Andrei's own disc (`F:\SWSOTE.img`). 1,161 of 1,256 textures match an earlier decoding; the other 95 have not been looked at.
+- **One of 198 tests fails:** `test_the_importer_is_packaged_with_what_it_needs (test_packages.WindowsPackage.test_the_importer_is_packaged_with_` (AssertionError: Items in the first set but not the second:). The limits in `anim.py` and `types.py` were changed on this branch.
+- **Not run yet:** the new pictures in `arms.py` (`box:`, `lump:`, `ball:`, `sote:`, `streak:`) are drawn but no fighter throws them, and `SHOT_IN_TURN` in `roster_shots.c` has only passed a syntax check.
+
+**Next, in this order**
+
+1. Moves in `sote.py`: most are still the templates'. Seekers and a disruptor for Dash, flame thrower and rocket for Boba Fett, ice and rocks for the wampas, a crate for the loader droid, laser, rocket and flames for the gladiator. The train guard's spear is still part of his hand; the template `ho` holds a staff.
+2. Boba Fett is too short, because his height counts the rocket on his back. The loader droid needs a pose for his arms. Andrei wants the wampas tall (now 3 metres) and the joints gone over in motion.
+3. A brown wampa darker than now, the swoop rider without his bike, voices checked.
+4. The launchers: a third row on the Fighters page, `roster_setup.py`, `setup_game.py --sote`, a new `VERSION`, guides and tests with made-up data. Shadows alone has to be enough.
+
 ## Release v0.7.0, for Windows and Linux
 
 **Start here.** Read [the C port](port.md) for the build, tests and known differences. **Native C is the whole game now.** It plays [the movies](port.md#the-movies), and none of the game's routines is left to translate. Andrei agreed that a new installation begins with it. An older one keeps the player that was chosen, and Classic if nobody has chosen. Classic stays, as the original to compare with.
