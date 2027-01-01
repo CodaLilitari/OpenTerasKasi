@@ -36,6 +36,7 @@
 - **With those two files and the real disc,** on Ubuntu 24.04 and under Wine 9: Native C set up alone, in a few seconds, and its eleven runs; Classic added later without the disc, and its eight runs; every MCP preset, with the same pictures on both. The Linux package built all 34 fighters and six arenas from both Jedi Knight games. Updates of v0.5.1 on both, and of v0.6.0 on Linux, kept cards, settings and roster to the byte.
 - **Online** on one PC, Windows under Wine against Linux, each as host, directly and through the relay: 59 of 59 checks agree in all eight matches, four with each player. Native C and Classic refuse each other before the match. Classic also plays v0.6.0's Classic. The Native C of the two releases refuse each other, because v0.6.0's has no movies.
 - **On Andrei's PC,** with an RTX 5070 Ti: the logo in Native C and Classic, and a fight in widescreen, at 4× through Direct3D 12. At 1× through Vulkan the logo's picture is the software renderer's to the last pixel.
+- **The published release** has the files that were tried. **Check now** finds it from v0.6.0 on Linux and from v0.5.1 for Windows, installs it and goes on into the game, with the cards, the settings and the roster kept.
 - **v0.6.0 cannot be set up under Wine.** Its setup copies the player with `shutil.copy2`, which hangs there. Windows itself has no trouble with it.
 - **Not checked:** the movies' sound by ear, a match over the internet, a graphics card under Linux and a controller in someone's hands.
 
