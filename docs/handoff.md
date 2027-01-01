@@ -1,20 +1,30 @@
-# Handoff, December 2026
+# OpenTerasKasi handoff • January 2027
 
-## In progress: fighters from Shadows of the Empire
+## Shadows development preview
 
-**Branch `shadows-fighters`, saved on Andrei's PC and not pushed.** This repository is public, and the importer shows how Shadows' files are read. Ask him before publishing it. v0.7.0 is out and does not depend on this.
+Use `native/shadows-roster` together with the pinned `psyq-recomp` checkout. This continues Red's local `shadows-fighters` work (`5f7414d`) and the documentation from `main` (`95efde5`). The toolkit branch is `launcher/multiple-sources`. Both repositories are public. Keep installation files, comparison models and local media private. The [v0.7.0 release](#release-v070-for-windows-and-linux) is independent of this branch.
 
-- **Works:** `import_jk_roster.py --sote PATH` reads the PC version from a folder with `SDATA`, a drive or an image of the disc. All 14 characters build into a pack and stand in the game with their own bodies, guns and stances. [shadows.py](../tools/jk_roster/shadows.py) reads the files, [figures.py](../tools/jk_roster/figures.py) says who is where, [sote.py](../tools/jk_roster/sote.py) has the fighters and their first moves.
-- **Tried** with the files of Andrei's own disc (`F:\SWSOTE.img`). 1,161 of 1,256 textures match an earlier decoding; the other 95 have not been looked at.
-- **One of 198 tests fails:** `test_the_importer_is_packaged_with_what_it_needs (test_packages.WindowsPackage.test_the_importer_is_packaged_with_` (AssertionError: Items in the first set but not the second:). The limits in `anim.py` and `types.py` were changed on this branch.
-- **Not run yet:** the new pictures in `arms.py` (`box:`, `lump:`, `ball:`, `sote:`, `streak:`) are drawn but no fighter throws them, and `SHOT_IN_TURN` in `roster_shots.c` has only passed a syntax check.
+[How to play](shadows.md) · [All moves](roster-moves.md#dash-rendar) · [Sources and setup](roster.md#build-the-roster-in-the-launcher)
 
-**Next, in this order**
+- The launcher accepts a third source. Choose a PC Shadows folder or CD image. Shadows alone builds 15 extra fighters, or combine it with both Jedi Knight games for 49 fighters and six stages. Both players use the same offline roster. Build a fresh pack with this branch before testing.
+- [Reader](../tools/jk_roster/shadows.py) and [bodies](../tools/jk_roster/figures.py). Shared curves in the PC executable use little-endian floats. Quads and triangles share a front face. The dismounted rider's chest in `DATA17` is the short regression case. The rig comes from [the rider](../tools/jk_roster/rider.py) and [the loader](../tools/jk_roster/loader.py) for the two models without suitable fighting motions.
+- [Visibility](shadows.md#surfaces-that-disappeared-in-a-turn). Check open edges across materials on the same moving part. Keep Shadows face order independent of the averaged normals, especially on the loader bridge. Check the two rear corners of the bridge, the shoulder plates from inside and the rider's far leg. The loader's mast shares a texture with its end plates but needs different face flags.
+- [Moves](../tools/jk_roster/sote.py). Test the whole group with [check_shadows.py](../tools/check_shadows.py). It checks both costumes of nine fighters for missing panels, validates the rider's chest and boots, plays [an ordinary Practice selection](../runs/roster-shadows.txt), then measures 30 Practice cases, including short and long piston travel, actual hits and which hand releases each shot of a twin volley. Use [check_roster_audio.py](../tools/check_roster_audio.py) for the sound tables and mixer. An imported start and a request returned to a template have separate trace events.
+- [Setup tests](../tests/test_launcher_setup.py) and [synthetic Shadows fixtures](../tests/test_shadows.py) require no game data. The earlier packaging failure was a string scan interpreting prose as an import. [The packaging test](../tests/test_packages.py) now inspects Python import statements.
+- [Linux launcher](../psyq-recomp/tools/linux/launcher.c). The shared toolkit supports one to three optional sources and an image button on a designated row. Game-specific options stay in [launcher.h](../launcher/linux/launcher.h). For cross-platform comparisons, use the versions of NumPy and Pillow pinned by the packaging tool. System versions can give a different rounded vertex or arena texture.
 
-1. Moves in `sote.py`: most are still the templates'. Seekers and a disruptor for Dash, flame thrower and rocket for Boba Fett, ice and rocks for the wampas, a crate for the loader droid, laser, rocket and flames for the gladiator. The train guard's spear is still part of his hand; the template `ho` holds a staff.
-2. Boba Fett is too short, because his height counts the rocket on his back. The loader droid needs a pose for his arms. Andrei wants the wampas tall (now 3 metres) and the joints gone over in motion.
-3. A brown wampa darker than now, the swoop rider without his bike, voices checked.
-4. The launchers: a third row on the Fighters page, `roster_setup.py`, `setup_game.py --sote`, a new `VERSION`, guides and tests with made-up data. Shadows alone has to be enough.
+The PC models drive the import. To check proportions, use the campaign and multiplayer references listed in [Checking the joints](shadows.md#checking-the-joints). Keep those private sources outside the checkout. The headless framebuffer lacks the new HUD. [Capture with the GPU player](screenshots/README.md#shadows-preview) via `tools/check_shadows.py --capture DIR`, or specify `--option hud=new` and `--frame-window` manually.
+
+### January 1 checkpoint
+
+Windows Native C, Windows Classic and Linux Native C passed the 30 Shadows attack checks. On the player clock, first contact in Windows Classic differed by one frame. Under the same virtual clock all 36 Shadows replays matched across 75,184 frames, with the same 431 selected events and 55,429,504 audio sample frames. The four GPU captures reproduced in each Windows player, including the new HUD. The broader 49-fighter comparison was stopped at the checkpoint. Rerun it and both full test suites before a release.
+
+### Open questions
+
+1. Check the source of any specific missed attack or disappearing part in game before making rig changes. A hit test alone missed the rider's chest. The input, pose, hit and image all matter.
+2. Dedicated PC combat recordings for Dash and the rider have not been identified. They use short soldier sounds. Fett uses his Teräs Käsi voice and PC weapon effects. Do not assign the long hero or death cues to short effort slots.
+3. Red recorded 95 differences in 1,256 comparisons with an earlier texture decoder. Her comparison files are unavailable here. Enumerating texture indices 0 through 1,258 on the PC CD tested here gave 1,257 decoded images and two absent entries (430 and 431). Exactly 95 have type 1, eight-bit grayscale. None of the 211 distinct texture IDs checked for these bodies and shot art uses that type. The equal count is a lead only. Compare the actual differing IDs before changing the reader.
+4. Balance, physical-controller feel and the remaining animations still need playtesting. Keep the original game sources, any extracted files, builds, recordings and private reports outside Git.
 
 ## Release v0.7.0, for Windows and Linux
 

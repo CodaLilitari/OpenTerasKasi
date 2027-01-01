@@ -227,7 +227,7 @@ class WindowsSetup(unittest.TestCase):
         built = list(self.built)
         self.assertEqual(self.build_roster("--jkdf2", jkdf2, "--mots", mots / "Resource/JKMRES.GOO"), 0)
         self.assertEqual(self.games, {"jkdf2": jkdf2, "mots": mots / "Resource"})
-        self.assertEqual(self.said(), "1 fighters and 1 arena are ready.")
+        self.assertEqual(self.said(), "1 fighter and 1 arena are ready.")
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), ["game", "roster"])
         self.assertEqual(self.built, built)                                  # nothing of the game is compiled again
         # What was built before goes, and what the player has changed in it stays.
@@ -242,13 +242,32 @@ class WindowsSetup(unittest.TestCase):
         self.assertEqual(self.build_roster("--disc", self.source, "--mots", mots), 0)
         self.assertEqual(len(self.built), 2 * len(built))
 
+    def test_shadows_alone_or_beside_jedi_knight(self):
+        self.install()
+        game = self.home.parent / "Shadows PC"
+        folder = game / "sDaTa"
+        folder.mkdir(parents=True)
+        (folder / "Shadows.exe").write_bytes(b"")
+        with mock.patch.object(setup.shutil, "disk_usage", return_value=mock.Mock(free=28_000_000)):
+            self.assertEqual(self.build_roster("--sote", game), 0)
+        self.assertEqual(self.games, {"sote": game})
+        untouched = (self.home / "roster/ready.json").read_bytes()
+        with self.assertRaisesRegex(ValueError, "SDATA"):
+            self.build_roster("--sote", game / "wrong.iso")
+        self.assertEqual((self.home / "roster/ready.json").read_bytes(), untouched)
+        jk, mots = self.jedi_knight(), self.jedi_knight("mots")
+        self.assertEqual(self.build_roster("--sote", folder, "--jkdf2", jk, "--mots", mots), 0)
+        self.assertEqual(self.games, {"jkdf2": jk, "mots": mots, "sote": folder})
+        with self.assertRaises(SystemExit):
+            setup.parse_args(["--sote", str(game)])
+
     def test_a_roster_that_fails_leaves_the_one_there_is(self):
         self.install()
         jkdf2, roster = self.jedi_knight(), self.home / "roster"
         self.assertEqual(self.build_roster("--jkdf2", jkdf2), 0)
         with self.assertRaisesRegex(ValueError, "No JKMRES.GOO there. Choose the folder where Mysteries .*, not .*jkdf2"):
             self.build_roster("--mots", jkdf2)
-        with self.assertRaisesRegex(ValueError, "Choose the folder of Jedi Knight"):
+        with self.assertRaisesRegex(ValueError, "Choose Jedi Knight, Mysteries of the Sith or Shadows"):
             self.build_roster()
         with mock.patch.object(setup.shutil, "disk_usage", return_value=mock.Mock(free=9_000_000)):
             with self.assertRaisesRegex(ValueError, "The fighters need 130 MB of space on .* but only 9 MB are free"):
@@ -267,12 +286,12 @@ class WindowsSetup(unittest.TestCase):
         def state():
             with mock.patch.object(setup.roster_setup, "places", return_value=[self.jedi_knight()]):
                 self.assertEqual(setup.main(["--roster-state"]), 0)
-            return [call.args[0] for call in setup.say.call_args_list[-3:]]
-        self.assertEqual(state(), [f"jkdf2={self.jedi_knight()}", "mots=",
-                                   "roster=Nothing is built yet. It takes a few minutes and 130 MB of space."])
+            return [call.args[0] for call in setup.say.call_args_list[-4:]]
+        self.assertEqual(state(), [f"jkdf2={self.jedi_knight()}", "mots=", "sote=",
+                                   "roster=Nothing is built yet. It takes a few minutes and up to 150 MB of space."])
         self.install()
         self.build_roster("--jkdf2", self.jedi_knight(), version=0)
-        self.assertEqual(state()[2], "roster=1 fighters and 1 arena are ready. This release makes better ones: build them again.")
+        self.assertEqual(state()[3], "roster=1 fighter and 1 arena are ready. Rebuild for the latest moves and fixes.")
 
     def test_play_with_the_roster(self):
         self.install()

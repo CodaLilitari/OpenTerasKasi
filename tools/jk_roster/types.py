@@ -1,4 +1,4 @@
-"""Shared dataclasses and engine constants for the JKDF2 / MotS roster importer.
+"""Shared dataclasses and engine constants for the PC roster importer.
 
 All geometry/texture structures are strictly clean-room data containers used
 between the Sith asset reader (`sith.py`), manifest (`manifest.py`), audio

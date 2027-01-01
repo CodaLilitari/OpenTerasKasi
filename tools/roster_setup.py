@@ -1,4 +1,4 @@
-"""The fighters from Jedi Knight for an installed game: where the player's own games are, and building the roster.
+"""The extra fighters for an installed game: where the player's own games are, and building the roster.
 
 launcher/setup_game.py uses this for the launchers' Fighters page (docs/roster.md). The converter is import_jk_roster.py.
 It needs numpy and Pillow, which the packages bring. Finding the games and saying what has been built needs neither.
@@ -14,8 +14,13 @@ import traceback
 
 from jk_roster import VERSION
 from jk_roster.sith import find_archive
+from jk_roster.sote_files import IMAGES, is_copy
 
-SPACE = 130_000_000                 # bytes. A roster has 103 MB in about 1,800 small files
+# Space for staging beside the last good build. About 15 MB for Shadows, 103 MB for both Jedi Knights.
+def space(games):
+    if set(games) == {"sote"}:
+        return 24_000_000
+    return 150_000_000 if "sote" in games else 130_000_000
 
 
 @dataclass(frozen=True)
@@ -26,7 +31,8 @@ class Source:
 
 
 GAMES = {"jkdf2": Source("Jedi Knight: Dark Forces II", "Res2.gob", "Res1hi.gob"),
-         "mots": Source("Mysteries of the Sith", "JKMRES.GOO", "JKMSNDLO.GOO")}
+         "mots": Source("Mysteries of the Sith", "JKMRES.GOO", "JKMSNDLO.GOO"),
+         "sote": Source("Shadows of the Empire", "SDATA/SHADOWS.EXE", "SDATA sounds")}
 
 
 # ---- finding the games
@@ -34,6 +40,8 @@ GAMES = {"jkdf2": Source("Jedi Knight: Dark Forces II", "Res2.gob", "Res1hi.gob"
 def has(folder, key):
     """Whether one of the games is in this folder."""
     try:
+        if key == "sote":
+            return is_copy(Path(folder))
         return find_archive(Path(folder), GAMES[key].archive) is not None
     except OSError:                 # no access, or a drive without a disc in it
         return False
@@ -73,7 +81,8 @@ def steam_games(steam):
     except OSError:
         pass
     for library in libraries:
-        yield from subfolders(library / "steamapps/common", "jediknight")
+        for game in ("jediknight", "shadowsoftheempire"):
+            yield from subfolders(library / "steamapps/common", game)
 
 
 def places():
@@ -91,7 +100,8 @@ def places():
                                           ".var/app/com.valvesoftware.Steam/.local/share/Steam")]
         data = [home / ".local/share"]
         for name in ("Games", "Games/Heroic", "GOG Games"):
-            yield from subfolders(home / name, "jediknight")
+            for game in ("jediknight", "shadowsoftheempire"):
+                yield from subfolders(home / name, game)
     for folder in steam:
         yield from steam_games(folder)
     for folder in data:
@@ -114,7 +124,14 @@ def find_games(known=()):
 
 def game_folder(path, key):
     """The folder that the player has chosen for one of the games. He may also have chosen a file in it."""
-    for folder in (path.expanduser(), path.expanduser().parent):
+    path = path.expanduser()
+    if key == "sote":
+        if is_copy(path):
+            return path
+        if path.is_file() and path.suffix.lower() not in IMAGES and is_copy(path.parent):
+            return path.parent
+        raise ValueError("Choose the PC Shadows of the Empire CD image or the folder with SDATA/SHADOWS.EXE.")
+    for folder in (path, path.parent):
         if has(folder, key):
             return folder
     raise ValueError(f"No {GAMES[key].archive} there. Choose the folder where {GAMES[key].name} is installed, not {path}.")
@@ -134,15 +151,16 @@ def contents(roster):
 def describe(roster):
     made = contents(roster)
     if not made:
-        return "Nothing is built yet. It takes a few minutes and 130 MB of space."
+        return "Nothing is built yet. It takes a few minutes and up to 150 MB of space."
     arenas, voices = len(made.get("arenas", ())), {}
     for fighter in made.get("fighters", ()):
         key = fighter["spec"]["source_game"]
         voices[key] = voices.get(key, 0) + fighter["voice_bytes"]
-    text = f"{made.get('fighter_count', 0)} fighters and {arenas} arena{'s' * (arenas != 1)} are ready."
+    count = made.get("fighter_count", 0)
+    text = f"{count} fighter{'s' * (count != 1)} and {arenas} arena{'s' * (arenas != 1)} are ready."
     if made.get("version", 0) < VERSION:
-        return text + " This release makes better ones: build them again."
-    missing = " and ".join(GAMES[key].sounds for key, size in voices.items() if not size)
+        return text + " Rebuild for the latest moves and fixes."
+    missing = " and ".join(GAMES[key].sounds for key, size in voices.items() if not size and key in GAMES)
     return text + f" Some are silent, for want of {missing}." * bool(missing)
 
 

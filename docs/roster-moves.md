@@ -2,7 +2,7 @@
 
 Written by the importer (`--move-list`) from what it puts into the pack; the pack has it as `moves.txt`.
 
-As for a fighter who looks to the right. Roll through the directions of `↓ ↘ → △` and press the button with the last one; hold the direction for `→+△`; press the buttons of `△ △` one after another, the next while the blow before it still runs. R2 draws the weapon and puts it away. ⚡ takes power from the bar.
+As for a fighter who looks to the right. Roll through the directions of `↓ ↘ → △` and press the button with the last one; hold the direction for `→+△`; press the buttons of `△ △` one after another, the next while the blow before it still runs. R2 draws or stows a carried weapon. ⚡ takes power from the bar.
 
 ## Kyle Katarn
 
@@ -459,4 +459,166 @@ Dirty: flash bombs, shins, and the butt of the gun. *BlasTech DL-44; built on Ha
 | ↓ ↓ △ | Fires upwards |
 | →+△ | Hits with the gun |
 | ← → △ | Flash bomb |
+| →→○ △ □ △ ✕ ○ ○ or →→○ △ □ △ △ □□ ✕ ○ | The long chain; two that stand together come quickly |
+
+## Dash Rendar
+
+Shoots from the hip or tracks a moving target with a seeker. *Dash's blaster; built on Han Solo.*
+
+| Keys | |
+| :--- | :--- |
+| △ | Dash's blaster |
+| ↓ ↘ → △ | Two quick shots |
+| ↓ ↓ △ | Fires upwards |
+| ↓ ↘ → □ | Seeker ⚡ |
+| ↓ ↙ ← □ | Disruptor ⚡ |
+| ✕△ □ △ □ ✕ □ △ □ or ✕△ □ △ □ △ △✕ △ | The long chain; two that stand together come quickly |
+
+## Snowtrooper
+
+Plants the rifle at the shoulder and holds the line with a sustained volley. *Blaster rifle; built on Boba Fett.*
+
+| Keys | |
+| :--- | :--- |
+| △ | Blaster rifle |
+| ↓ ↓ △ | Fires upwards |
+| ↓ ↘ → △ | Four-shot volley |
+| ✕△ □ △ □ ✕ □ △ □ or ✕△ □ △ □ △ △✕ △ | The long chain; two that stand together come quickly |
+
+## Stormtrooper
+
+Standard rifle drill and a quick three-shot burst. *Blaster rifle; built on Han Solo.*
+
+| Keys | |
+| :--- | :--- |
+| △ | Blaster rifle |
+| ↓ ↘ → △ | Three shots in a row |
+| ↓ ↓ △ | Fires upwards |
+| ✕△ □ △ □ ✕ □ △ □ or ✕△ □ △ □ △ △✕ △ | The long chain; two that stand together come quickly |
+
+## Coruscant Grd
+
+Closes with the butt of the rifle after a burst. *Blaster rifle; built on Chewbacca.*
+
+| Keys | |
+| :--- | :--- |
+| △ | Blaster rifle |
+| ↓ ↘ → △ | Three shots in a row |
+| ↓ ↓ △ | Fires upwards |
+| →+△ | Rifle butt |
+| →△+□ △ □ △ □ △ or →△+□ △ □ △ △ □△ | The long chain; two that stand together come quickly |
+
+## Army Commando
+
+Trades the rifle burst for a heavy shot with a longer wind-up. *Blaster rifle; built on Boba Fett.*
+
+| Keys | |
+| :--- | :--- |
+| △ | Blaster rifle |
+| ↓ ↓ △ | Fires upwards |
+| ↓ ↘ → △ | Heavy rifle shot |
+| △✕ □ □ △ ✕ ○ or △✕ □ □ △ △ □ △ △ ✕ | The long chain; two that stand together come quickly |
+
+## Boba Fett
+
+A wrist flamethrower up close and a jetpack rocket at range. *Blaster rifle; built on Boba Fett.*
+
+| Keys | |
+| :--- | :--- |
+| △ | Blaster rifle |
+| ↓ ↘ → △ | Three shots in a row |
+| ↓ ↓ △ | Fires upwards |
+| ↓ ↘ → □ | Wrist flamethrower |
+| ↓ ↙ ← □ | Jetpack rocket ⚡ |
+| △✕ □ □ △ ✕ ○ or △✕ □ □ △ △ □ △ △ ✕ | The long chain; two that stand together come quickly |
+
+## Train Guard
+
+Draws a fighting staff to sweep low or strike overhead. *Fighting staff; built on Hoar.*
+
+| Keys | |
+| :--- | :--- |
+| ↓ ↘ → △ | Overhead staff |
+| ↓ ↙ ← △ | Low staff sweep |
+
+## IG-88
+
+Fires the pulse cannon from one arm and flames from the other. *Pulse cannon; built on Chewbacca.*
+
+| Keys | |
+| :--- | :--- |
+| △ | Pulse cannon |
+| ↓ ↘ → △ | Three shots in a row |
+| ↓ ↓ △ | Fires upwards |
+| ↓ ↘ → □ | Wrist flamethrower |
+| →△+□ △ □ △ □ △ or →△+□ △ □ △ △ □△ | The long chain; two that stand together come quickly |
+
+## Assassin Droid
+
+Alternates fire from its two arms, then homes in with a missile. *Twin pulse cannons; built on Chewbacca.*
+
+| Keys | |
+| :--- | :--- |
+| ↓ ↘ → △ | Alternating pulse cannons |
+| ↓ ↙ ← △ | Tracking missile ⚡ |
+| →△+□ △ □ △ □ △ or →△+□ △ □ △ △ □△ | The long chain; two that stand together come quickly |
+
+## Palace Droid
+
+Opens fire with both arms in quick succession. *Twin blasters; built on Arden Lyn.*
+
+| Keys | |
+| :--- | :--- |
+| ↓ ↘ → △ | Twin blasters |
+| ↓ ↙ ← △ | Charged blast |
+| →→○ △ □ △ ✕ ○ ○ or →→○ △ □ △ △ □□ ✕ ○ | The long chain; two that stand together come quickly |
+
+## Wampa
+
+Sweeps with its claws and hurls ice or stone. *Claws; built on Chewbacca.*
+
+| Keys | |
+| :--- | :--- |
+| ↓ ↘ → △ | Raking claws |
+| ↓ ↙ ← △ | Hurl ice |
+| →△+□ △ □ △ □ △ or →△+□ △ □ △ △ □△ | The long chain; two that stand together come quickly |
+
+## Brown Wampa
+
+Sweeps with its claws and hurls ice or stone. *Claws; built on Chewbacca.*
+
+| Keys | |
+| :--- | :--- |
+| ↓ ↘ → △ | Raking claws |
+| ↓ ↙ ← △ | Hurl stone |
+| →△+□ △ □ △ □ △ or →△+□ △ □ △ △ □△ | The long chain; two that stand together come quickly |
+
+## Gladiator
+
+Raises twin laser cannons, launches a rocket or pours flame from the left arm. *Twin laser cannons; built on Chewbacca.*
+
+| Keys | |
+| :--- | :--- |
+| ↓ ↘ → △ | Alternating lasers |
+| ↓ ↙ ← △ | Rocket ⚡ |
+| ↓ ↘ → □ | Wrist flamethrower |
+| →△+□ △ □ △ □ △ or →△+□ △ □ △ △ □△ | The long chain; two that stand together come quickly |
+
+## Loader Droid
+
+Uses a hydraulic ram up close and pitches cargo at range. *Hydraulic arms; built on Chewbacca.*
+
+| Keys | |
+| :--- | :--- |
+| ↓ ↘ → △ | Hydraulic ram |
+| ↓ ↙ ← △ | Throw cargo crate |
+| →△+□ △ □ △ □ △ or →△+□ △ □ △ △ □△ | The long chain; two that stand together come quickly |
+
+## Swoop Rider
+
+Off the swoop, still fond of a running start. *Bare hands; built on Arden Lyn.*
+
+| Keys | |
+| :--- | :--- |
+| ↓ ↘ → △ | Swoop tackle |
 | →→○ △ □ △ ✕ ○ ○ or →→○ △ □ △ △ □□ ✕ ○ | The long chain; two that stand together come quickly |

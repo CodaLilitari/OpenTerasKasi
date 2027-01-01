@@ -197,6 +197,7 @@ int main(int argc, char **argv) {
         motk_sounds_load(0, argv[2]);
         motk_sounds_load(1, argv[2]);
         put_u8(0x800BEF5Bu, 1);
+        if (motk_sounds_instead(0, 2, 0, 0)) return 1;   /* a request that falls through to the template */
         for (int i = 0; i < 3; i++) {
             if (!motk_sounds_instead(0, 4, 24, 16)) break;
             printf("voice %u %d %d\n", last_sound_frames, last_left, last_right);
@@ -432,6 +433,8 @@ class TestRosterFight(unittest.TestCase):
         path = self.tmp / "trace.bin"
         path.write_bytes(self.bank())
         result = subprocess.run([str(self.binary), "trace", str(path)], text=True, capture_output=True, check=True)
+        fallbacks = [row for row in result.stderr.splitlines() if row.startswith("roster-audio fallback ")]
+        self.assertEqual(fallbacks, ["roster-audio fallback frame=100 side=0 slot=2"])
         events = [dict(item.split("=") for item in row.split()[2:])
                   for row in result.stderr.splitlines() if row.startswith("roster-audio play ")]
         self.assertEqual([(e["frame"], e["side"], e["slot"], e["take"]) for e in events], [

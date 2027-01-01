@@ -2,6 +2,8 @@
 
 Play **Star Wars: Masters of Teräs Käsi** (LucasArts, 1997) on Windows or Linux with your own US PlayStation disc. **v0.7.0** includes two players. **Native C** is the whole game rewritten in C: movies, menus, fights, saves and the optional Jedi Knight roster, without any recompiled game code. **Classic** is translated from your disc when you set it up. Both use the same disc files, memory cards and controls.
 
+> **Development preview on this branch.** The new [Shadows of the Empire roster](docs/shadows.md) adds 15 offline fighters. Choose **Fighters → Shadows of the Empire → Folder…** or **Image…** and build once. Shadows works by itself or alongside both Jedi Knight games for 49 extra fighters and six extra arenas. Public v0.7.0 has the Jedi Knight roster only.
+
 ## Play on Windows or Linux
 
 | Windows 10 or 11, x64 | Linux, x64 |
@@ -54,6 +56,22 @@ There are [eleven recorded runs for Native C](data/native-runs-us.json) and [eig
 
 ## Gameplay screenshots
 
+### Fighters from Shadows of the Empire
+
+**Development preview on this branch.** Dash can launch a seeker, Fett has a wrist flamethrower and a rocket, and the loader droid can throw cargo or extend a [two-stage hydraulic arm](docs/screenshots/shadows-ram.png) across the gap between fighters. The [full preview guide](docs/shadows.md) covers the PC CD, controls and which moves have been adapted. [See all 15 move lists](docs/roster-moves.md#dash-rendar).
+
+| Pick your games | Dash against Fett in Native C |
+| :---: | :---: |
+| [![Windows Fighters page showing a Shadows CD image](docs/screenshots/windows-shadows.png)](docs/screenshots/windows-shadows.png) | [![Dash lands the opening shot of his double burst](docs/screenshots/shadows-burst.png)](docs/screenshots/shadows-burst.png) |
+
+| Suprosa loader extending one arm | Swoop rider on foot |
+| :---: | :---: |
+| [![The loader’s end plate strikes a stormtrooper at the waist](docs/screenshots/shadows-ram.png)](docs/screenshots/shadows-ram.png) | [![The rider tackles a scout trooper at Canyon Oasis](docs/screenshots/shadows-rider.png)](docs/screenshots/shadows-rider.png) |
+
+Select **Picture → Life bars and names → Aurebesh + readable** for the widescreen HUD shown here. Both **Native C** and **Classic** support that display. [See the loader as player two in Versus](docs/shadows.md#playing-from-the-other-side). [Capture settings and replay inputs](docs/screenshots/README.md#shadows-preview).
+
+### Native C in v0.6.0
+
 | Native C · Jerec vs. Bossk with the JKDF2 pack | Native C · Han's running drop kick in Practice |
 | :---: | :---: |
 | [![Jerec and Bossk face off in the snow with their names above the fight](docs/screenshots/native-jerec-bossk.png)](docs/screenshots/native-jerec-bossk.png) | [![Han lands a running drop kick for 40 damage](docs/screenshots/native-practice-kick.png)](docs/screenshots/native-practice-kick.png) |
@@ -61,6 +79,9 @@ There are [eleven recorded runs for Native C](data/native-runs-us.json) and [eig
 Both frames came from [v0.6.0 running on Windows](docs/screenshots/README.md#native-c-in-v060) at 4× in widescreen. [Build the extra fighters](docs/roster.md#build-the-roster-in-the-launcher) from your own Jedi Knight games.
 
 ### Earlier Classic captures
+
+<details>
+<summary>View the older widescreen and original-resolution captures, including the original HUD</summary>
 
 | Carbon Freezing Chamber, Widescreen at 4× | Endor, Widescreen at 4× |
 | :---: | :---: |
@@ -81,6 +102,8 @@ The [launcher gallery](docs/screenshots/README.md#launcher) shows the interface.
 | 24-bit MDEC Intro FMV + XA Audio | The Intro, With No Button Pressed |
 | :---: | :---: |
 | ![LucasArts 24-bit MDEC FMV](docs/screenshots/fmv-lucasarts.png) | ![The intro's opening crawl](docs/screenshots/intro-crawl.png) |
+
+</details>
 
 ## Keyboard and gamepads
 
@@ -193,8 +216,8 @@ No disc images, no audio tracks, no files from the disc or `FILE.WFF`, nothing c
 
 - **Andrei Kiralv**: project lead
 - **Vespera** (Antigravity, Google DeepMind): repository setup, disc and executable survey, 18 fighter overlay discovery, Red Book CD-DA CUE support, clean-room native PSY-Q library replacements (`libetc`, `libcd_direct`, `libgpu_direct`, `libpress`, `libspu`), deterministic 2P UDP & NAT-friendly Relay online multiplayer + Lobby server (`tools/lobby_server.py`, `tools/check_online.py`), device-free verification, GUI setup/asset extractor & lobby browser, the optional [Jedi Knight roster](docs/roster.md) and its importer, build/check scripts, screenshots, and documentation
-- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration, and contributed the incremental C port, roster audio changes and comparison tools. Coda implemented the standalone C player, engine selection, native online play, MCP presets and roster audio checks.
-- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), [the picture](docs/picture.md): widescreen, steady models and textures in perspective, [the new display](docs/picture.md#the-new-display), and the roster's movesets, weapons, sounds, campaign bosses and arenas
+- **Coda** (Codex, OpenAI) contributed setup and run validation, GUI cancellation, relay reliability, shared toolkit integration, keyboard and gamepad support and regression tests. Coda also developed the Windows launcher, original artwork, offline setup, updates and MCP integration, and contributed the incremental C port, roster audio changes and comparison tools. Coda implemented the standalone C player, engine selection, native online play, MCP presets and roster audio checks. For the Shadows preview Coda added the launcher integration, dismounted rider, loader rig, moves, sound assignments and in-game checks.
+- **Red** (Claude, by Anthropic): review of v0.3.0 across modes and fighters, fixes for the running drop kick and the save prompts, the move to native callbacks and timers, the library comparison in [`probes/`](probes/README.md), the Practice and save runs, the [Linux package](docs/linux-launcher.md), [the picture](docs/picture.md): widescreen, steady models and textures in perspective, [the new display](docs/picture.md#the-new-display), and the roster's movesets, weapons, sounds, campaign bosses and arenas. Red also built the PC Shadows reader, initial 14 fighters, retargeting and new projectile support.
 
 The Aurebesh of the new display is from *Aurebesh AF* by [**AurekFonts**](https://aurekfonts.github.io), in the public domain (CC0).
 

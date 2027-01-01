@@ -1,0 +1,9 @@
+# Local Versus, controller 2. Choose the loader with Left twice and Cross.
+# Face left. Trigger the display, then do the forward roll and Triangle.
+988 LEFT 6
+1016 LEFT 6
+1070 CROSS 6
+1810 R2 6
+1900 DOWN 4
+1904 DOWN+LEFT 4
+1908 LEFT+TRIANGLE 4

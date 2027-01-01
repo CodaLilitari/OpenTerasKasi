@@ -39,6 +39,7 @@ enum {
     ACTOR_FRAME       = 0x34u,
     FRAME_MARKS       = 6u,
     MARK_FREE         = 0x200u,         /* another move may follow */
+    ADDR_DISTANCE     = 0x800AB7F4u,    /* g_distance, horizontal separation measured by the game */
     ADDR_CLOCK        = 0x800AAE04u,
     NODE_MARKS        = 0x8Cu,          /* of a joint's node: 2 strikes, 4 leaves a trail, 8 is "now" */
     NODE_PLACE        = 0x34u,          /* s32 x, y, z in the world */
@@ -97,6 +98,8 @@ enum {
     ROWS_STANCE       = 8u,             /* standing, crouching, steps and hops; what follows is blocking */
     BUTTONS_BYTES     = 0x120u,
     STRING_BYTES      = 8u,             /* +0 a move, +2 the button, +4 what follows; button 0: a sound that it begins with */
+    STRING_SLIDE      = 0x4000u,        /* one signed pose component translates one axis of a joint */
+    STRING_LIMIT      = 0x4001u,        /* optional reach envelope for the preceding slide */
     STRING_PARRY      = 0x8000u,        /* as the button: the move that sends shots back, and the sound of that */
     STRING_STATE      = 0x7F00u,        /* in a side's part of MOVES_SHOTS, which snapshots hold */
 
@@ -114,6 +117,7 @@ typedef struct side_moves {
     uint8_t *file;
     size_t   size;
     uint32_t moves, commands, combos, steps;
+    int slides;
     uint32_t near_far[2];
     uint32_t offset[PARTS], length[PARTS];
     uint32_t library, move_table, command_list, combo_list;     /* in the game's memory */
@@ -167,6 +171,20 @@ static int sound(side_moves *s) {
     for (uint32_t i = 0; i < s->combos; i++) {
         const uint8_t *p = f + s->offset[PART_COMBOS] + 8u * i;
         if (le32(p) > s->steps || le32(p + 4) > s->steps - le32(p)) return 0;
+    }
+    const uint8_t *records = f + s->offset[PART_STRINGS];
+    for (uint32_t i = 0; i < s->length[PART_STRINGS]; i += STRING_BYTES) {
+        if (le16(records + i + 2) == STRING_LIMIT) {
+            const uint8_t *p = records + i;
+            if (!i || le16(p - STRING_BYTES + 2) != STRING_SLIDE || !le16(p) || le16(p) > 2047u ||
+                le16(p + 4) >= le16(p + 6)) return 0;
+            continue;
+        }
+        if (le16(records + i + 2) != STRING_SLIDE) continue;
+        uint32_t key = le16(records + i), channel = (key >> 7) & 31u;
+        if (!(key & 31u) || ((key >> 5) & 3u) >= 3u || (key >> 12) >= 3u ||
+            channel >= 24u || channel >= le16(f + s->offset[PART_LIBRARY] + 8)) return 0;
+        s->slides = 1;
     }
     uint32_t end = MOVES_MEMORY;
     s->library = end;
@@ -451,6 +469,44 @@ void motk_moves_part(psx_cpu *c, psx_func original, uint32_t pc) {
         original(c);
         memcpy(c->r, saved, sizeof saved);
     }
+    original(c);
+}
+
+/* A piston slides without bending. An optional OMOV record maps a spare
+ * rotation component to displacement. Rebuild from the rest point on every
+ * displayed frame, including blends, pauses and restored snapshots. The normal
+ * model walk then puts the rendered part, its hit test and its shots together. */
+void motk_moves_pose(unsigned side, uint32_t frame) {
+    if (side >= 2 || !sides[side].slides || !sides[side].file || !frame) return;
+    const side_moves *s = &sides[side];
+    if (guest_u32(ADDR_LIBRARY + 4u * side) != s->library) return;
+    const uint8_t *p = s->file + s->offset[PART_STRINGS];
+    for (uint32_t i = 0; i < s->length[PART_STRINGS]; i += STRING_BYTES, p += STRING_BYTES) {
+        if (le16(p + 2) != STRING_SLIDE) continue;
+        uint32_t key = le16(p), id = key & 31u, axis = (key >> 5) & 3u;
+        uint32_t node = joint_node(side, id);
+        if (!node || guest_u32(node) != (0x1000u | id)) continue;
+        uint32_t channel = (key >> 7) & 31u, component = key >> 12;
+        int32_t value = guest_s16(frame + (1u + channel) * 8u + component * 2u);
+        /* Stop each stage at the same fraction of its maximum travel. A
+         * short jab inside that envelope still goes its full distance. */
+        if (value > 0 && i + STRING_BYTES < s->length[PART_STRINGS] && le16(p + STRING_BYTES + 2) == STRING_LIMIT) {
+            uint32_t gap = guest_u32(ADDR_DISTANCE);
+            uint32_t start = le16(p + STRING_BYTES + 4), end = le16(p + STRING_BYTES + 6);
+            uint32_t limit = le16(p + STRING_BYTES);
+            if (gap <= start) limit = 0;
+            else if (gap < end) limit = limit * (gap - start) / (end - start);
+            if ((uint32_t)value > limit) value = (int32_t)limit;
+        }
+        int32_t rest = (int16_t)le16(p + 4), gain = (int16_t)le16(p + 6);
+        put_u32(node + 0x1cu + axis * 4u, (uint32_t)(rest + value * gain / 4096));
+    }
+}
+
+void motk_moves_model(psx_cpu *c, psx_func original, uint32_t pc) {
+    (void)pc;
+    if (c->r[5] < 2 && sides[c->r[5]].slides)
+        motk_moves_pose(c->r[5], guest_u32(c->r[4] + ACTOR_FRAME));
     original(c);
 }
 

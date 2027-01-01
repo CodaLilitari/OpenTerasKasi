@@ -414,6 +414,7 @@ class Pose:
     world: dict[int, Mat3]
     pelvis: Vec3                    # metres
     gun: Vec3 = (0.0, 0.0, 1.0)     # where a gun in Jedi Knight's hand points
+    local: dict[int, Mat3] = field(default_factory=dict)     # optional attachments relative to their parent
 
 
 REST_HIP: Vec3 = (0.0, 0.0013, -0.0178)              # k_hip in all of the stock player models
@@ -460,7 +461,7 @@ def pose_frame(pose: Pose, scale: float, before: Frame | None = None, joints: in
     for joint in range(joints):
         near = before.turns[joint] if before else None
         if joint not in TK_PARENT:
-            turns.append(near or (0, 0, 0))
+            turns.append(matrix_turn(pose.local[joint], near) if joint in pose.local else near or (0, 0, 0))
             continue
         parent = TK_PARENT[joint]
         local = pose.world[joint] if parent < 0 else _mul(_transpose(pose.world[parent]), pose.world[joint])
@@ -561,6 +562,43 @@ def join(*movements: Movement, ease: int = 0) -> Movement:
     return out
 
 
+@dataclass(frozen=True)
+class Slide:
+    """A linear joint controlled by one component of a spare animation channel.
+
+    The signed gain is in 4096ths. Use the same rounding and absolute rest point
+    as the runtime, so reach includes the slider and never accumulates drift.
+    """
+
+    joint: int
+    axis: int
+    channel: int
+    component: int
+    rest: int
+    gain: int
+    travel: tuple[int, int, int] | None = None   # maximum sample, gap at zero and full travel
+
+    def pack(self) -> bytes:
+        if not (0 < self.joint < 32 and 0 <= self.axis < 3 and 0 <= self.channel < 24 and 0 <= self.component < 3):
+            raise ValueError("invalid linear joint")
+        key = self.joint | self.axis << 5 | self.channel << 7 | self.component << 12
+        record = struct.pack("<HHhh", key, 0x4000, self.rest, self.gain)
+        if self.travel is not None:
+            maximum, low, high = self.travel
+            if not (1 <= maximum <= 2047 and 0 <= low < high <= 65535):
+                raise ValueError("invalid stroke distances")
+            record += struct.pack("<HHHH", maximum, 0x4001, low, high)
+        return record
+
+    def at(self, frame: Frame, gap: int | None = None) -> int:
+        """Full reach for move authoring. Pass the distance to sample close contact."""
+        value = frame.turns[self.channel][self.component]
+        if self.travel is not None and gap is not None and value > 0:
+            maximum, low, high = self.travel
+            value = min(value, maximum * (max(low, min(gap, high)) - low) // (high - low))
+        return self.rest + int(value * self.gain / 4096)
+
+
 @dataclass
 class Body:
     """The joints of a finished model, to put a movement's feet on the ground and to see how far a blow goes."""
@@ -570,12 +608,14 @@ class Body:
     soles: dict[int, list[Vec3]]        # what is lowest of the feet, joints 3 and 6
     stretch: float = 1.0                # the game multiplies a frame's height by this
 
+    slides: list[Slide] = field(default_factory=list)
+
     @classmethod
-    def of(cls, root, stretch: float = 1.0) -> "Body":
+    def of(cls, root, stretch: float = 1.0, *, base: bool = False) -> "Body":
         """From a model as tk_disc.parse_bmd_bytes reads it."""
         parents: dict[int, int] = {}
         places: dict[int, Vec3] = {}
-        soles: dict[int, list[Vec3]] = {3: [], 6: []}
+        soles: dict[int, list[Vec3]] = {0: []} if base else {3: [], 6: []}
 
         def walk(node, above: int, at: Vec3) -> None:
             if node.id & 0x1000 and not node.id & 0x2000:
@@ -592,6 +632,8 @@ class Body:
         walk(root, -1, (0.0, 0.0, 0.0))
         for foot, points in soles.items():
             if not points:
+                if base:
+                    raise ValueError("no geometry on the base of the fighter")
                 points.append((0.0, -places[0][1] - sum(places[foot - i][1] for i in range(3)), 0.0))
             bottom = min(p[1] for p in points)
             soles[foot] = [p for p in points if p[1] < bottom + 90.0]
@@ -600,6 +642,8 @@ class Body:
     def lowest(self, frame: Frame) -> float:
         """How high the lower sole is with the hips at their rest height."""
         pose = movement_pose(frame, 1.0)
+        if 0 in self.soles:  # A machine resting on a solid base has no feet.
+            return self.places[0][1] + min(_apply(pose.world[0], p)[1] for p in self.soles[0])
         out = math.inf
         for thigh in (1, 4):
             y = self.places[0][1]
@@ -618,6 +662,8 @@ class Body:
     def fit(self, movement: Movement, other: "Body") -> Movement:
         """Bring a movement made for another body to this one: the feet as high as they were, for these legs."""
         def reach(body: "Body") -> float:
+            if 0 in body.soles:
+                return -min(p[1] for p in body.soles[0])
             return sum(math.dist((0.0, 0.0, 0.0), body.places[j]) for j in (2, 3)) - min(p[1] for p in body.soles[3])
 
         ratio = reach(self) / reach(other)
@@ -640,7 +686,11 @@ class Body:
         out = float(frame.root[1])
         while self.parents[joint] >= 0:
             parent = self.parents[joint]
-            out += _apply(turned(parent), self.places[joint])[2]
+            place = list(self.places[joint])
+            for slide in self.slides:
+                if slide.joint == joint:
+                    place[slide.axis] = slide.at(frame)
+            out += _apply(turned(parent), tuple(place))[2]
             joint = parent
         return out
 

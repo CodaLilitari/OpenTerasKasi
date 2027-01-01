@@ -13,7 +13,7 @@ DATA31.DLL a level each, and .WAV files. A level is a DLL that is little more th
   15     what the game does with all that, the animations too: big-endian words, for it comes from the Nintendo 64
 
 What to draw is a list of five words each: 4 sets the corners (address, count), 7 a triangle, 6 a square of the corners
-a b c d as a c b and a d c, 5 does nothing and 3 is the end. A corner has x, y, z, nothing, u, v as floats, then red,
+a b c d as a b c and a c d, 5 does nothing and 3 is the end. A corner has x, y, z, nothing, u, v as floats, then red,
 green, blue and how opaque as whole numbers. The colors are the level's light, so only their tint is of use here.
 
 The last table starts with its size and a bit for each word that is an address. The highest byte of such a word says
@@ -31,79 +31,20 @@ x, then y. Nothing here holds game data: it reads what the player's own copy has
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from functools import lru_cache
 from pathlib import Path
 import re
 import struct
-import sys
 
 import numpy as np
 
+from .sote_files import Files, PROGRAM, is_copy
 from .types import MatTexture
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "psyq-recomp/tools"))
-import psxdisc  # noqa: E402
-
-PROGRAM, SDATA = "SHADOWS.EXE", "SDATA"
 MOVING, GROUPED, CHOICE, BUNDLE = (0xD065, 0xD064), 0x5064, 0x5065, 0x3064
 _STRIDES = {5: 72, 6: 72, 7: 20, 8: 24, 9: 24}
 _TABLES = {1: (5, 72), 2: (6, 72), 3: (7, 20), 4: (8, 24), 5: (9, 24), 6: (10, 44), 7: (11, 12), 8: (12, 16)}
 _TURNS, _MOVES, _CURVES = 1, 2, 0x20
 ONE = np.vstack([np.eye(3), np.zeros(3)])
-
-
-# ---- where the files are ---------------------------------------------------------------------------
-def _folder(path: Path) -> Path | None:
-    """The folder with the program in it: this one, or SDATA in it."""
-    try:
-        entries = {entry.name.upper(): entry for entry in path.iterdir()}
-    except OSError:                                         # no access, or a drive without a disc
-        return None
-    if PROGRAM in entries:
-        return path
-    return _folder(entries[SDATA]) if SDATA in entries and entries[SDATA].is_dir() else None
-
-
-def is_copy(path: Path) -> bool:
-    """Whether the game's files are here: a folder, the CD's drive, or an image of the CD."""
-    if path.is_dir():
-        return _folder(path) is not None
-    try:
-        with psxdisc.Disc(str(path)) as disc:
-            return any(entry.path.upper().endswith(f"/{SDATA}/{PROGRAM}") for entry in disc.entries())
-    except (OSError, ValueError, IndexError, struct.error, psxdisc.DiscError):
-        return False
-
-
-class Files:
-    """The files of SDATA by name, from a folder or an image of the disc."""
-
-    def __init__(self, path: Path) -> None:
-        self._disc: psxdisc.Disc | None = None
-        if path.is_dir():
-            folder = _folder(path)
-            if folder is None:
-                raise FileNotFoundError(f"No {SDATA}/{PROGRAM} in {path}")
-            self._entries = {entry.name.upper(): entry for entry in folder.iterdir()}
-        else:
-            self._disc = psxdisc.Disc(str(path))
-            self._disc.__enter__()
-            self._entries = {entry.path.upper().rsplit("/", 1)[1]: entry for entry in self._disc.entries()
-                             if f"/{SDATA}/" in entry.path.upper()}
-            if PROGRAM not in self._entries:
-                self.close()
-                raise FileNotFoundError(f"No {SDATA}/{PROGRAM} on {path}")
-
-    def read(self, name: str) -> bytes:
-        entry = self._entries.get(name.upper())
-        if entry is None:
-            raise KeyError(f"Shadows of the Empire has no {name}")
-        return self._disc.read_file(entry) if self._disc else entry.read_bytes()  # type: ignore[arg-type,union-attr]
-
-    def close(self) -> None:
-        if self._disc:
-            self._disc.__exit__(None, None, None)
-            self._disc = None
 
 
 class Image:
@@ -143,6 +84,7 @@ class Mesh:
     uvs: np.ndarray
     colors: np.ndarray
     triangles: list[tuple[int, int, int]]
+    double_sided: bool = False
 
 
 @dataclass
@@ -278,7 +220,9 @@ class Level:
             elif kind == 7:
                 triangles.append((first + a, first + b, first + c))
             elif kind == 6:
-                triangles += [(first + a, first + c, first + b), (first + a, first + d, first + c)]
+                # Preserve the winding of neighbouring type 7s. The two triangles
+                # share a diagonal. Reversing both makes the front of the quad invisible.
+                triangles += [(first + a, first + b, first + c), (first + a, first + c, first + d)]
             elif kind == 3:
                 break
             elif kind != 5:
@@ -286,7 +230,12 @@ class Level:
             step += 20
         if not places:
             return Mesh(None, np.zeros((0, 3)), np.zeros((0, 2)), np.zeros((0, 3)), [])
-        return Mesh(self.texture_of(at), np.vstack(places), np.vstack(uvs), np.vstack(colors), triangles)
+        # Use bit 4 in the material word as a cue for surfaces like the
+        # snowtrooper's skirt, Fett's cape and the palace droid's shell.
+        # Some texture numbers are used by both kinds of material.
+        material = image.place(at + 36)
+        both = material is not None and bool(image.words(material)[0] & 0x10)
+        return Mesh(self.texture_of(at), np.vstack(places), np.vstack(uvs), np.vstack(colors), triangles, both)
 
     def joints(self, root: int) -> list["Joint"]:
         """The moving parts of a model, depth first, each with the meshes that move with it."""
@@ -416,9 +365,14 @@ class Shadows:
         self.files = Files(self.path)
         self._program: Image | None = None
         self._levels: dict[int, Level] = {}
+        self._tables: dict[bytes, int] = {}
+        self._textures: dict[int, MatTexture] = {}
 
     def close(self) -> None:
         self.files.close()
+        self._levels.clear()
+        self._textures.clear()
+        self._program = None
 
     def level(self, number: int) -> Level:
         if number not in self._levels:
@@ -439,13 +393,15 @@ class Shadows:
             self._program = Image(self.files.read(PROGRAM))
         return self._program
 
-    @lru_cache(maxsize=None)
     def _table(self, pattern: bytes) -> int:
         """The offset of a list of addresses, from the place in the code that reads it."""
+        if pattern in self._tables:
+            return self._tables[pattern]
         found = {match[1] for match in re.finditer(pattern, self.program.data, re.DOTALL)}
         if len(found) != 1:
             raise ValueError("This version of Shadows of the Empire keeps its textures where nobody has looked yet.")
-        return struct.unpack("<I", found.pop())[0] - self.program.base
+        self._tables[pattern] = struct.unpack("<I", found.pop())[0] - self.program.base
+        return self._tables[pattern]
 
     def curve(self, number: int, frames: int) -> np.ndarray:
         """One of the curves that all levels share, Dash's above all."""
@@ -453,13 +409,16 @@ class Shadows:
         at = self.program.place(self._table(rb"\x8b\x04\x8d(....)\x89\x03\x8b\x04\x8d\1\x50\xe8") + 4 * number)
         if at is None:
             raise ValueError(f"Shadows of the Empire has no curve {number}")
-        raw = self.program.data[at:at + 4 * frames]
-        ways = [np.frombuffer(raw, kind).astype(float) for kind in (">f4", "<f4")]
-        return next((way for way in ways if np.isfinite(way).all() and np.abs(way).max() < 1e5), np.zeros(frames))
+        # Shared curves are native PC floats in SHADOWS.EXE. Only the inline level tracks are big-endian.
+        values = np.frombuffer(self.program.data, "<f4", frames, at)
+        if not np.isfinite(values).all() or np.any(np.abs(values) >= 1e5):
+            raise ValueError(f"Invalid shared animation curve {number}")
+        return values.astype(float)
 
-    @lru_cache(maxsize=None)
     def texture(self, number: int) -> MatTexture:
         """A texture by its number, its colors as they are."""
+        if number in self._textures:
+            return self._textures[number]
         image = self.program
         # mov eax, [edx*4 + list]; mov [ecx], eax; mov ecx, [esi + 0x30]
         at = image.place(self._table(rb"\x8b\x04\x95(....)\x89\x01\x8b\x4e\x30") + 4 * number)
@@ -493,4 +452,5 @@ class Shadows:
             rgba = pixels(32).copy()
         else:
             raise ValueError(f"texture {number} is of kind {kind}")
-        return MatTexture(f"sote{number:04d}", width, height, rgba.astype(np.uint8).tobytes())
+        self._textures[number] = MatTexture(f"sote{number:04d}", width, height, rgba.astype(np.uint8).tobytes())
+        return self._textures[number]

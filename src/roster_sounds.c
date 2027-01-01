@@ -151,7 +151,13 @@ int motk_sounds_instead(unsigned side, uint32_t slot, int32_t pan, int32_t less)
      * its pan, and do not advance the other slot's rotation. */
     uint32_t voice = slot == 4 ? 3 : slot;
     if (voice < VOCALS && s->vocal_frame[voice] == psx_frames + 1) return 1;
-    if (!play(s, slot, pan, less)) return 0;
+    if (!play(s, slot, pan, less)) {
+        /* Returning zero asks the game for its original sound. The request alone cannot tell us it played. */
+        if (trace_audio && s->count)
+            fprintf(stderr, "roster-audio fallback frame=%llu side=%u slot=%u\n",
+                    (unsigned long long)psx_frames, side & 1u, slot);
+        return 0;
+    }
     if (voice < VOCALS) s->vocal_frame[voice] = psx_frames + 1;
     return 1;
 }

@@ -35,6 +35,7 @@ int motk_moves_parry(uint32_t player, int32_t *sound);
 #include "../port/roster_api.h"
 
 /* Wrappers registered in config/slus_00562.json. */
+void motk_moves_model(psx_cpu *c, psx_func original, uint32_t pc);      /* 0x80025994: pose an actor */
 void motk_moves_fighter(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x8002a36c: a fighter's record set up */
 void motk_moves_computer(psx_cpu *c, psx_func original, uint32_t pc);   /* 0x8004f484: the computer's repertoire */
 void motk_moves_pressed(psx_cpu *c, psx_func original, uint32_t pc);    /* 0x80036a1c: a frame's keys */

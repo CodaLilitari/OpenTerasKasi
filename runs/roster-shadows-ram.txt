@@ -1,0 +1,19 @@
+# Practice with --option roster_fight=loader_droid,stormtrooper,0
+# See docs/screenshots/README.md for the player settings.
+200 START 10
+350 START 10
+500 START 10
+650 START 10
+730 DOWN 6
+750 DOWN 6
+770 DOWN 6
+790 DOWN 6
+810 CROSS 8
+998 CROSS 8
+1096 CROSS 8
+1194 CROSS 8
+1292 CROSS 8
+1810 R2 6
+1900 DOWN 4
+1904 DOWN+RIGHT 4
+1908 RIGHT+TRIANGLE 4

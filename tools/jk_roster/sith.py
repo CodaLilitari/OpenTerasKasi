@@ -33,7 +33,7 @@ JK_NODE_TO_TK_BONE: dict[int, int] = {
     8: 0x1004,   # k_lthigh   -> L_THIGH
     3: 0x1005,   # k_lcalf    -> L_SHIN
     4: 0x1006,   # k_lfoot    -> L_FOOT
-    17: 0x1008,  # k_torso    -> CHEST (0x1007 WAIST is an empty passthrough)
+    17: 0x1008,  # k_torso    -> CHEST (0x1007 WAIST is empty on the JK players)
     16: 0x1009,  # k_neck     -> NECK
     15: 0x100A,  # k_head     -> HEAD
     13: 0x100B,  # k_rshouldr -> R_UARM
@@ -475,8 +475,8 @@ class SithAssets:
 
     def read_wav(self, member_or_name: str, prefer: str = "jkdf2") -> bytes | None:
         norm = member_or_name.replace("\\", "/").lstrip("/")
-        if prefer == "sote" and self.shadows is not None and (found := self.shadows.sound(norm)) is not None:
-            return found
+        if prefer == "sote":
+            return self.shadows.sound(norm) if self.shadows is not None else None
         candidates = [norm] if "/" in norm else [f"voice/{norm}", f"sound/{norm}"]
         for arch in self._ordered_wav_archives(prefer):
             for cand in candidates:
@@ -1206,6 +1206,24 @@ def _read_body(assets: SithAssets, spec: FighterSpec) -> tuple[_Raw3doModel, dic
     return raw_model, _decode_used_materials(assets, raw_model, prefer=spec.source_game, palette=spec.palette)
 
 
+# Optional hanging cloth on a Shadows fighter. The templates carrying it
+# have a free track after their weapons. Map the parent to the JK node index.
+CLOTH_PARENTS = {"k_cape": 17, "k_skirt": 2}
+CLOTH_JOINT = 21
+
+
+def _body_bones(spec: FighterSpec, nodes: dict[int, _Raw3doNode]) -> dict[int, int]:
+    """A separate lower spine should turn with the waist in both the match and the portraits."""
+    if spec.source_game != "sote":
+        return JK_NODE_TO_TK_BONE
+    bones = dict(JK_NODE_TO_TK_BONE)
+    if 1 in nodes and nodes[1].name == "k_waist":
+        bones[1] = 0x1007
+    if 18 in nodes and nodes[18].name in CLOTH_PARENTS:
+        bones[18] = 0x1000 | CLOTH_JOINT
+    return bones
+
+
 def load_jk_model(assets: SithAssets, spec: FighterSpec) -> LoadedJkModel:
     """Load a stock JKDF2 / MotS MP fighter into TK-axis T-posed `LoadedJkModel`."""
     raw_model, materials = _read_body(assets, spec)
@@ -1219,7 +1237,8 @@ def load_jk_model(assets: SithAssets, spec: FighterSpec) -> LoadedJkModel:
     nodes_by_idx = {nd.idx: nd for nd in raw_model.nodes}
     parts: dict[int, MeshPart] = {}
 
-    for jk_idx, tk_bone in JK_NODE_TO_TK_BONE.items():
+    bones = _body_bones(spec, nodes_by_idx)
+    for jk_idx, tk_bone in bones.items():
         node = nodes_by_idx[jk_idx]
         child_jk = JK_BONE_CHILD_NODE.get(jk_idx)
         child_pos = tpose_joints.get(child_jk) if child_jk is not None else None
@@ -1305,7 +1324,8 @@ def load_jk_model_world_pose(assets: SithAssets, spec: FighterSpec) -> LoadedJkM
     nodes_by_idx = {nd.idx: nd for nd in raw_model.nodes}
     parts: dict[int, MeshPart] = {}
 
-    for jk_idx, tk_bone in JK_NODE_TO_TK_BONE.items():
+    bones = _body_bones(spec, nodes_by_idx)
+    for jk_idx, tk_bone in bones.items():
         node = nodes_by_idx[jk_idx]
         rot = pose_rot.get(jk_idx, _mat3_identity())
         if jk_idx == 12 and (node.mesh_idx < 0 or len(raw_model.geoset0_meshes[node.mesh_idx].verts) == 0):

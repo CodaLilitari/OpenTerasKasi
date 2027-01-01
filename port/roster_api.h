@@ -12,6 +12,7 @@ int32_t motk_roster_sound(uint32_t bank, uint32_t index, int32_t pan, int32_t re
 
 void motk_roster_ambient(void);
 void motk_saber_colour(uint32_t obj);
+void motk_moves_pose(unsigned side, uint32_t frame);
 uint32_t motk_moves_entry(uint32_t owner, uint32_t entry);
 uint32_t motk_moves_partner(unsigned side, uint32_t joint);
 struct psx_cpu;

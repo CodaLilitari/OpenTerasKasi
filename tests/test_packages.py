@@ -1,6 +1,7 @@
 """What the release packages are made of, checked without building them."""
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 import re
@@ -12,7 +13,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import build_headless  # noqa: E402
-from jk_roster.manifest import ROSTER_SPECS  # noqa: E402
+from jk_roster.manifest import ROSTER_SPECS, SOTE_SPECS  # noqa: E402
 import roster_setup  # noqa: E402
 
 sys.path.insert(0, str(build_headless.toolkit() / "tools"))
@@ -101,7 +102,12 @@ class WindowsPackage(unittest.TestCase):
             self.assertIn(path.relative_to(ROOT).as_posix(), self.extras)
         imported = set()
         for name in filter(lambda name: name.endswith(".py"), self.extras):
-            imported |= set(re.findall(r"^\s*(?:from|import) (\w+)", (ROOT / name).read_text(encoding="utf-8"), re.M))
+            # Walk statements so prose like "from the nine fighters" cannot look like a dependency.
+            for node in ast.walk(ast.parse((ROOT / name).read_bytes(), filename=name)):
+                if isinstance(node, ast.Import):
+                    imported.update(alias.name.partition(".")[0] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+                    imported.add(node.module.partition(".")[0])
         ours = {Path(name).stem for name in self.extras} | {"jk_roster", "psxdisc"}
         self.assertEqual(imported - ours - set(sys.stdlib_module_names), {"numpy", "PIL"})
         self.assertEqual(self.wheels, ("numpy", "pillow"))
@@ -121,7 +127,7 @@ class WindowsPackage(unittest.TestCase):
         self.assertEqual([name.upper() for name in (game.name for game in roster_setup.GAMES.values())], json.loads(f"[{names}]"))
         self.assertEqual(json.loads(f"[{re.search(r'#define GAME_SOURCES (.+)', header)[1]}]"), ["--" + key for key in roster_setup.GAMES])
         self.assertEqual(json.loads(f"[{re.search(r' Sources = . (.+) .;', source)[1]}]"), list(roster_setup.GAMES))
-        self.assertIn(f'#define GAME_ADDON_READY "{len(ROSTER_SPECS)} fighters and ', header)
+        self.assertIn(f'#define GAME_ADDON_READY "{len(ROSTER_SPECS) + len(SOTE_SPECS)} fighters and ', header)
 
     def test_the_picture_options_are_known_without_a_graphics_driver(self):
         """The player refuses an option that nobody asks for, and without a driver nothing of picture.c but this runs."""

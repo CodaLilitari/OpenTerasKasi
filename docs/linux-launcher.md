@@ -38,6 +38,7 @@ Allow 320 MB for the extracted package and 500 MB for the installed game. Setup 
 - **Picture** has widescreen, sharpness, the life bars and more ([what each setting does](picture.md)).
 - Rebuild an older roster once to get the [updated voices and effects](roster.md#sounds). These fighters are available offline in both engines.
 - **Fighters** makes [up to 34 fighters and six arenas](roster.md) from your own copy of Jedi Knight or Mysteries of the Sith. It finds the games of Steam, also of its Flatpak and Snap, and those of OpenJKDF2. For any other, choose the folder that has `Res2.gob` or `JKMRES.GOO`, or the one above it.
+- In this [Shadows of the Empire preview](shadows.md), use **Folder…** or **Image…** on the third row of [Fighters](screenshots/linux-shadows.png). Clear any unused fields and press **Build**. Shadows alone adds 15 fighters. With all three games you get 49 and six arenas. You can also run `./OpenTerasKasi --build-roster --sote "/path/to/SWSOTE.img"`, then `./OpenTerasKasi --play --native --roster`.
 - Sound goes to PipeWire, PulseAudio or ALSA, whichever your system has.
 - [Keys, gamepads and player modes](../README.md#keyboard-and-gamepads) and [online play](windows-launcher.md#online-play) are as on Windows. For matches across Windows and Linux, use the same release, Native C setting and screen shape.
 

@@ -56,6 +56,48 @@ On Linux, run
 ./OpenTerasKasi --native --preview linux-ready.png --preview-state ready
 ```
 
+## Shadows preview
+
+These six images belong to the [Shadows development branch](../shadows.md). The v0.7.0 packages above predate the third source row.
+
+| [Windows Fighters page](windows-shadows.png) | [Linux Fighters page](linux-shadows.png) |
+| --- | --- |
+| ![Select two game folders and a Shadows folder or PC image on Windows](windows-shadows.png) | ![The same three sources on Linux](linux-shadows.png) |
+
+Both launchers rendered their own Fighters page offscreen with `--native --preview-state roster --preview FILE.png` at the default scale. The example fields do not show a user's installation.
+
+| Native C player | Recorded input | Match override | Frame |
+| --- | --- | --- | --- |
+| [Dash fires twice](shadows-burst.png) | [Normal character menus](../../runs/roster-shadows.txt) | None | 2206 |
+| [Loader at contact](shadows-ram.png) | [Ram](../../runs/roster-shadows-ram.txt) | `loader_droid,stormtrooper,0` | 1946 |
+| [Rider lands a tackle](shadows-rider.png) | [Tackle](../../runs/roster-shadows-rider.txt) | `swoop_rider,scout_trooper,oasis` | 1996 |
+| [Loader as player two](shadows-versus.png) | Versus [P1](../../runs/roster-shadows-p1.txt) and [P2](../../runs/roster-shadows-p2.txt) | None | 1944 |
+
+To repeat all four captures, use the [Shadows check](../../tools/check_shadows.py) with Pillow installed and the combined 49-fighter pack. Set `PLAYER` to the GPU player executable, `EXE` and `DISC` to the US game executable and CUE, and `PACK` to the built roster. Set `OUT` to an existing scratch folder outside the checkout. Start at the project root.
+
+```sh
+python3 -B tools/check_shadows.py --binary "$PLAYER" --exe "$EXE" --disc "$DISC" \
+  --roster "$PACK" --capture "$OUT/shadows"
+```
+
+The command creates a new folder and writes PNGs there. Choose another name for a second run. It checks the players selected, the renderer, the frame number and both lightsaber handles against the Versus picture above. A capture from the headless framebuffer will fail this check. Still inspect character poses, hits and the lettering by eye. Classic and Native C can reach a different instant of an attack at the same frame number.
+
+### Capturing one frame by hand
+
+We used the Windows Native C player with Direct3D 12, all three import sources and a cold start for each capture. For the ram, write a PPM with the following command. For a different row change the input, match override and frame number. Omit the entire `--option roster_fight=…` pair for Dash and for Versus. For Versus pass `--input runs/roster-shadows-p1.txt --input2 runs/roster-shadows-p2.txt`. Both controllers choose their fighters from the last page with the ordinary menus.
+
+```sh
+"$PLAYER" "$EXE" --disc "$DISC" --stack 0x801fff00 \
+  --disable-device sio0,cdrom,gpu,mdec,spu,dma,irq,timers \
+  --option "roster=$PACK" --texture-pack "$PACK/textures" \
+  --renderer gpu --res-scale 4 --aspect 16:9-wide --option smooth=1 \
+  --option hud=new --no-focus --mute --unthrottled \
+  --input runs/roster-shadows-ram.txt --option roster_fight=loader_droid,stormtrooper,0 \
+  --frames 1946 --frame-window 1280x720 --frame "$OUT/ram.ppm"
+```
+
+`--frame-window` captures the finished player window, including the overlaid life bars. The headless renderer gives the original console framebuffer. We converted the PPMs to PNG without cropping or retouching.
+
 ## Native C in v0.6.0
 
 | [Jerec and Bossk](native-jerec-bossk.png) | [Han's running drop kick](native-practice-kick.png) |

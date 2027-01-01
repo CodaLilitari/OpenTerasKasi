@@ -27,7 +27,7 @@ SECOND_BLADE = (0x15, 0x16, 0x17)   # Boc's, which the game does not know (bmd.p
 
 # What a template's program does with a body, read from the running game: its size (4096 is 1) and what a
 # movement's height is multiplied by.
-SIZE = {"hs": 2748, "al": 2610, "ch": 3160, "ls": 2610, "bf": 2748, "dv": 2995}
+SIZE = {"ho": 2748, "hs": 2748, "al": 2610, "ch": 3160, "ls": 2610, "bf": 2748, "dv": 2995}
 STRETCH = {"ls": 1 + 800 / 4096, "ch": 1 + 800 / 4096}
 # The places of a template's own sounds: a swing or shot, a hit, drawing the weapon, putting it away.
 SOUND_SWING, SOUND_HIT = 8, 9
@@ -69,7 +69,7 @@ class Style:
                  weapon: Weapon | None, model: bytes, rig: TemplateRig) -> None:
         self.spec, self.assets, self.weapon = spec, assets, weapon
         self.m = MoveSet(fighters(spec.template), fighters)
-        self.body = anim.Body.of(parse_bmd_bytes(model)[4], STRETCH.get(spec.template, 1.0))
+        self.body = anim.Body.of(parse_bmd_bytes(model)[4], STRETCH.get(spec.template, 1.0), base=spec.id == "loader_droid")
         self.barrel = HOLDS[spec.template][0] if weapon else None
         self.pictures = Pictures(assets)
         self.sounds = Sounds(assets, spec.snd_game)
@@ -81,6 +81,9 @@ class Style:
         self.left = bool(saber and saber.left)
         node = saber.hilts[0][2] if saber else ""
         self.own_saber = (node, "k_lhand" if self.left else "k_rhand") if node else None
+        if self.figure and self.figure.cloth:
+            from .sith import CLOTH_JOINT
+            self.m.library.widen(CLOTH_JOINT + 1)
         if saber and saber.second:
             self.m.library.widen(SECOND_BLADE[-1] + 1)
         if spec.own_body or self.left:
@@ -126,6 +129,9 @@ class Style:
         last = key.frames - 1 if end is None else end
         frames = self.body.ground(anim.key_movement(key, UNITS, 30.0 / pace, start, last, self.m.library.joints,
                                                     barrel=self.barrel, saber=self.own_saber))
+        if self.spec.id == "loader_droid":
+            from .loader import stroke
+            stroke(self, frames, name, start, last)
         if legs:
             fighter, index = self.m._donor(legs)
             frames = anim.layer(frames, fighter.library.movement(get_field(fighter.moves[index], "sequence")), 0.2)
@@ -247,18 +253,18 @@ class Style:
         self.m.change(index, sequence=self.m.library.add(movement))
         self.m.rows[(16 if armed else 0) + row] = index
 
-    def pose(self, slot: int, names: str, longest: int = 100, pace: float = 1.0, end: float | None = None, legs: str = "") -> None:
-        """A move that stays what it is, with his own animation: 74 the salute, 75 and 76 when he has won."""
+    def pose(self, slot: int, names: str, longest: int = 100, pace: float = 1.0, end: float | None = None,
+             legs: str = "", *, keep_timing: bool = False) -> None:
+        """Replace the motion. Keep a scripted move's length and event marks when its routine needs them."""
         frames = self.read(names, pace, 0.0, end, legs).frames
         old = self.m.library.movement(get_field(self.m.moves[slot].entry, "sequence"))
-        if len(frames) > longest:
-            frames = anim.resample(frames, longest)
+        count = len(old) if keep_timing else max(len(old), min(longest, len(frames)))
+        if len(frames) != count:
+            frames = anim.resample(frames, count)
         for frame, there in zip(frames, old):
             frame.root_marks = there.root_marks
-        if len(frames) <= len(old):                         # the program goes by the marks in it
-            frames = anim.resample(frames, len(old)) if len(frames) < len(old) else frames
-            for frame, there in zip(frames, old):
-                frame.root_marks, frame.marks = there.root_marks, list(there.marks)
+            if count == len(old):
+                frame.marks = list(there.marks)
         self.m.change(slot, sequence=self.m.library.add(frames))
 
     # -- keys -----------------------------------------------------------------------------------------
@@ -311,11 +317,13 @@ class Style:
 
     def act(self, slot: int | str | None, names: str, shot: str, pace: float = 1.0, at: int | None = None, aim: int = 0,
             free: int | None = None, start: float = 0.0, end: float | None = None, joint: int | None = None,
-            like: str = "hs:shoot_gun_straight", legs: str = "", **values: int) -> int:
+            like: str = "hs:shoot_gun_straight", legs: str = "", turn: float = 0.0, **values: int) -> int:
         """An animation that sends something out: when its marker says so, or at frame `at`, after `aim` still ones."""
         act = self.read(names, pace, start, end, legs)
         now = at if at is not None else act.now if act.now is not None else len(act.frames) // 3
         movement = act.frames
+        if turn:
+            anim.face(movement, turn)
         if aim:
             movement = anim.join(anim.still(movement, 0, aim), movement)
             now += aim

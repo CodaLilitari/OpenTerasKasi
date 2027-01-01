@@ -2,6 +2,7 @@
  * at the root. On a fighter, the head and weapon can both have an
  * override even when they share the same animation track. */
 #include "model.h"
+#include "roster_api.h"
 #include "body.h"
 #include "animation.h"
 #include "library.h"
@@ -199,6 +200,7 @@ void model_pose(ref object, int32_t actor) {
     w->matrix = ADDRESS(a->transform);
     w->model = a->model;
     w->frame = a->frame;
+    if ((uint32_t)actor < 2) motk_moves_pose((unsigned)actor, w->frame);
     const struct model_tree *model = AT(struct model_tree, w->model);
     psyq_matrix *m = AT(psyq_matrix, w->matrix);
     RotMatrix(a->angles, m);

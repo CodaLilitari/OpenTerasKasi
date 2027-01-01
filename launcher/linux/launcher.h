@@ -20,25 +20,26 @@
 #define GAME_DISPLAY "LIFE BARS AND NAMES"
 #define GAME_DISPLAY_OPTIONS "new", "aurebesh", "basic", "original"
 #define GAME_DISPLAY_NAMES "Aurebesh + readable", "Aurebesh", "Readable", "Original"
-/* A page for the fighters that setup_game.py makes from the player's own Jedi Knight games: --roster plays with them,
+/* A page for the fighters that setup_game.py makes from the player's own PC games: --roster plays with them,
  * --build-roster makes them, --roster-state says where the games are. The files are in roster/ beside the game. */
 #define GAME_ADDON "roster"
 #define GAME_ADDON_FILE "roster/roster.tsv"
 #define GAME_ADDON_BUTTON "Fighters"
-#define GAME_ADDON_TITLE "Fighters from Jedi Knight"
-#define GAME_ADDON_TEXT "Up to 34 fighters and six arenas, made on this PC from your own copy of one game or both."
+#define GAME_ADDON_TITLE "Extra fighters and arenas"
+#define GAME_ADDON_TEXT "Choose any of your PC games. Build up to 49 fighters and six arenas on this computer."
 #define GAME_ADDON_USE "Play with them"
-#define GAME_ADDON_NOTE "Up and Down turn the pages in the character select. Online play leaves them out."
-#define GAME_ADDON_USED "With the fighters from Jedi Knight: Up and Down turn the pages in the character select."
-#define GAME_ADDON_OFFLINE "Online matches are played without the fighters from Jedi Knight."
-#define GAME_ADDON_READY "34 fighters and 6 arenas are ready."
-#define GAME_ADDON_EXAMPLES "/home/kyle/.local/share/Steam/steamapps/common/Star Wars Jedi Knight", \
-                            "/home/kyle/.local/share/Steam/steamapps/common/Jedi Knight Mysteries of the Sith"
-#define GAME_ADDON_HELP "  --build-roster [--jkdf2 FOLDER] [--mots FOLDER]\n" \
-                        "                               Make fighters from your own Jedi Knight games\n" \
+#define GAME_ADDON_NOTE "Up and Down change pages at fighter select. Offline play only."
+#define GAME_ADDON_USED "Extra fighters enabled. Press Up and Down at fighter select to change pages."
+#define GAME_ADDON_OFFLINE "Online matches use the original roster."
+#define GAME_ADDON_READY "49 fighters and 6 arenas are ready."
+#define GAME_ADDON_EXAMPLES "/home/kyle/Games/Jedi Knight", "/home/kyle/Games/Mysteries of the Sith", "/home/kyle/Discs/Shadows.iso"
+#define GAME_ADDON_HELP "  --build-roster [--jkdf2 FOLDER] [--mots FOLDER] [--sote PATH]\n" \
+                        "                               Build fighters from your PC games. Shadows accepts a folder or CD image.\n" \
                         "  --roster                     Play with them"
-#define GAME_SOURCES "--jkdf2", "--mots"
-#define GAME_SOURCE_NAMES "JEDI KNIGHT: DARK FORCES II", "MYSTERIES OF THE SITH"
+#define GAME_SOURCE_IMAGE 2
+#define GAME_SOURCE_FILTER "cue;iso;bin;img"
+#define GAME_SOURCES "--jkdf2", "--mots", "--sote"
+#define GAME_SOURCE_NAMES "JEDI KNIGHT: DARK FORCES II", "MYSTERIES OF THE SITH", "SHADOWS OF THE EMPIRE"
 
 #define GAME_BODY 0x0b1725u
 #define GAME_FIELD 0x06101cu

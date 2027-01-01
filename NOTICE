@@ -26,6 +26,11 @@ OpenTerasKasi is developed by Andrei Kiralv with AI collaborators, credited by n
   display with lightsabers for life bars, and the roster's movesets, weapons, sounds,
   campaign bosses and arenas
 
+  For the Shadows of the Empire preview, Red (Claude, by Anthropic) contributed
+  the PC asset reader, first 14 fighters, animation mapping and projectile support.
+  Coda (Codex, OpenAI) contributed launcher integration, the dismounted rider,
+  loader rig, moves, audio selections, corrections and runtime checks.
+
 These credits are attribution notices under Section 4(d) of the Apache License,
 Version 2.0, and are covered by the OpenTerasKasi AI Attribution Addendum
 (LICENSE-ADDENDUM.md).

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Turn characters of Jedi Knight: Dark Forces II and Mysteries of the Sith into an
+"""Turn characters of Jedi Knight, Mysteries of the Sith or Shadows of the Empire into an
 external OpenTerasKasi optional fighter roster pack (`OTK-ROSTER v1`).
 
 Clean-room converter: reads the user's own local retail Teras Kasi Track 01 disc
 image (for template skeletons, weapon subtrees, WSF voice budgets and the nine
-fighters' moves and animations) plus the user's own JKDF2 and/or MotS game
-archives, and writes an external pack directory suitable for:
+fighters' moves and animations) plus the user's own PC game files, and writes an external pack directory suitable for:
 
     build/motk-play --disc <tk.cue> --option roster=<out-dir> --texture-pack <out-dir>/textures
 
@@ -30,9 +29,6 @@ if str(_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_TOOLS_DIR))
 
 from jk_roster import VERSION  # noqa: E402
-from jk_roster.bmd import build_fighter_bmds, validate_bmd  # noqa: E402
-from jk_roster.texpack import TextureAliases, emit_fighter_texpack  # noqa: E402
-from jk_roster.tk_disc import TkDiscExtractor  # noqa: E402
 from jk_roster.types import FighterSpec  # noqa: E402
 
 
@@ -88,7 +84,7 @@ def _parse_slug_filter(raw: str | None) -> list[str] | None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Build an external OTK-ROSTER v1 fighter pack from JKDF2 and/or MotS archives."
+        description="Build an external OTK-ROSTER v1 fighter pack from Jedi Knight, Mysteries of the Sith or Shadows of the Empire."
     )
     parser.add_argument(
         "--disc",
@@ -129,7 +125,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-voices",
         action="store_true",
-        help="Leave Jedi Knight's voices out (fighters keep the voice of the one they are built on)",
+        help="Leave out imported voices and effects and keep the template fighter's sounds",
     )
     parser.add_argument(
         "--no-arenas",
@@ -164,19 +160,11 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
         print("error: --out is required unless --dry-run is specified", file=sys.stderr)
         return 2
 
-    # Deferred imports so --help and roster.tsv helpers work independently
-    from jk_roster import arenas
-    from jk_roster.arena import write_textures
-    from jk_roster.audio import build_owsf_voice_bin
+    from contextlib import closing, ExitStack
+
     from jk_roster.manifest import select_roster
-    from jk_roster.movelist import as_page, as_text
-    from jk_roster.portraits import render_fighter_tims
-    from jk_roster.moves import Fighter
     from jk_roster.shadows import Shadows
-    from jk_roster.sith import SithAssets, load_jk_model, load_jk_model_world_pose
-    from jk_roster.sabers import load_saber
-    from jk_roster.styles import build_style
-    from jk_roster.weapons import arm
+    from jk_roster.sith import SithAssets
 
     slugs = _parse_slug_filter(args.fighter)
     specs = select_roster(
@@ -189,7 +177,28 @@ def run_import(args: argparse.Namespace, report=print, progress=lambda name, num
         print("error: no fighters matched the requested source/filter options", file=sys.stderr)
         return 1
 
-    assets = SithAssets(args.jkdf2, args.mots, Shadows(args.sote) if args.sote is not None else None)
+    with ExitStack() as stack:
+        shadows = stack.enter_context(closing(Shadows(args.sote))) if args.sote is not None else None
+        assets = stack.enter_context(SithAssets(args.jkdf2, args.mots, shadows))
+        return _build(args, specs, assets, report, progress)
+
+
+def _build(args, specs, assets, report, progress) -> int:
+    # Deferred imports so --help and roster.tsv helpers work independently
+    from jk_roster import arenas
+    from jk_roster.arena import write_textures
+    from jk_roster.audio import build_owsf_voice_bin
+    from jk_roster.bmd import build_fighter_bmds, validate_bmd
+    from jk_roster.movelist import as_page, as_text
+    from jk_roster.texpack import TextureAliases, emit_fighter_texpack
+    from jk_roster.tk_disc import TkDiscExtractor
+    from jk_roster.portraits import render_fighter_tims
+    from jk_roster.moves import Fighter
+    from jk_roster.sith import load_jk_model, load_jk_model_world_pose
+    from jk_roster.sabers import load_saber
+    from jk_roster.styles import build_style
+    from jk_roster.weapons import arm
+
     needed_templates = sorted({s.template for s in specs})
     places = [] if args.no_arenas else arenas.available(args.jkdf2 is not None, args.mots is not None)
     total = len(specs) + len(places)

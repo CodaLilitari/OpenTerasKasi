@@ -297,7 +297,7 @@ def maw(s: Style) -> None:
 # ---- the ones with guns ------------------------------------------------------------------------------------
 def gunman(s: Style, stand: str, fire: str, aim: int = 5, slow: int = 9, smack: str = "", hit: tuple[int, int] | None = None,
            damage: int = 24, reaction: int = -1, joints: tuple[int, ...] = BLADE, pace: float = 1.0, legs: str = "",
-           keep: bool = False, at: int | None = None) -> int:
+           keep: bool = False, at: int | None = None, start: float = 0, turn: float = 0) -> int:
     """A gun in hand: triangle fires it, the quarter circle is its second trigger, forward and triangle hits with it."""
     t = s.spec.template
     straight, up, slant, low, _ = SHOTS[t]
@@ -308,8 +308,8 @@ def gunman(s: Style, stand: str, fire: str, aim: int = 5, slow: int = 9, smack: 
     s.sounds.instead(SOUND_HIT, ["punch01", "punch02", "punch03"], turns=True)
     s.sounds.instead(SOUND_DRAW[t], [weapon.draw])
     s.sounds.instead(SOUND_AWAY[t], [weapon.away])
-    shot = s.act(None, fire, "fire", at=at, aim=aim, free=aim + slow, legs=legs)
-    s.act(straight, fire, "second", at=at, aim=aim + 4, free=aim + 4 + slow + 4, legs=legs)
+    shot = s.act(None, fire, "fire", at=at, aim=aim, free=aim + slow, legs=legs, start=start, turn=turn)
+    s.act(straight, fire, "second", at=at, aim=aim + 4, free=aim + 4 + slow + 4, legs=legs, start=start, turn=turn)
     for index in (up, slant, low):
         s.m.fires(index, "fire")
     s.press("D", shot, weapon.name)

@@ -80,9 +80,11 @@ For a local fight, **P1 chooses VS MODE** from the main menu.
 
 ### Fighters from Jedi Knight
 
-**Fighters** on the main page makes [up to 34 fighters and six arenas](roster.md) from your own copy of *Jedi Knight: Dark Forces II*, *Mysteries of the Sith* or both. Set the game up first. If the launcher does not find the folders of the two games, choose them. **Build** takes a few minutes and works offline. From then on **Play** starts with them. In the character select, **Up** and **Down** turn the pages.
+**Fighters** on the main page adds up to 34 offline fighters and six arenas from *Jedi Knight: Dark Forces II* and *Mysteries of the Sith* in v0.7.0. In this preview, [Shadows of the Empire for PC](shadows.md) adds 15 more. It works alone too.
 
-[![A folder for each of the two games, a switch to play with them and a button that builds](screenshots/windows-roster.png)](screenshots/windows-roster.png)
+Set up the PlayStation game first. Open **Fighters** and check the detected games. In the Shadows row use **Folder…** for a folder containing `SDATA` or **Image…** for the PC CD. Leave unused rows empty. Choose **Build** and leave **Play with them** checked. Go **Back** to **Play**. Press **Up** and **Down** at fighter select to change pages. [All combinations and controls](roster.md#build-the-roster-in-the-launcher).
+
+[![Windows preview with the player's three PC games](screenshots/windows-shadows.png)](screenshots/windows-shadows.png)
 
 ### Online play
 
@@ -137,7 +139,7 @@ Run these examples individually from the extracted folder in PowerShell. Piping 
 - `--play` starts directly. Select `--mode solo`, `two` or `mixed` and `--kb-layout classic` or `wasd`. Direct launches default to `solo` and `classic`. For one local player online, use `--host PORT`, `--join HOST:PORT` or `--relay HOST:PORT --room NUMBER`. The relay host adds `--relay-host`. Only hosts set `--input-delay FRAMES`.
 - `--widescreen`, `--res-scale 1`, `2`, `4` or `8`, `--display new`, `aurebesh`, `basic` or `original`, `--plain-3d`, `--smooth-textures` and `--fullscreen` set [the picture](picture.md) for this start. `--play` without them uses 4:3, 4×, the new display and Steady 3D, not your choice on the **Picture** page.
 - `--skip-movies` begins at the title and leaves out the endings. Online matches keep the movies.
-- `--build-roster` makes [the fighters from Jedi Knight](roster.md) for the installed game, from the games it finds or from `--jkdf2 FOLDER` and `--mots FOLDER`. `--play --roster` plays with them. Online play leaves them out.
+- `--build-roster` builds the [extra fighters](roster.md) for the installed game. Choose sources with `--jkdf2 FOLDER`, `--mots FOLDER` and, in this preview, `--sote PATH`. With no paths it looks for installed games. `--play --roster` plays with them. Online play leaves them out.
 - `--check-updates` alone performs a manual check and prints `CURRENT` or an offer such as `UPDATE v0.8.0`. It never installs an update.
 
 A successful command returns 0. Exit 10 means setup needs your disc. Exit 64 indicates invalid launcher arguments. Exit 70 can indicate an incomplete ZIP, a second running launcher or a process startup failure.

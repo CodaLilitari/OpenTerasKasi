@@ -36,7 +36,7 @@ ASKS = (("&Fighters", "Nothing is built yet"),)                   # and presses 
 MOVIE = "fmv-220"
 BUILD = 34_000_000                                                # bytes that setup needs beside its copy of the disc
 FINISHED = ("motk-native",)                                         # prebuilt C player without translated code
-ROSTER = "roster"                                                 # the fighters from Jedi Knight, a folder beside the game
+ROSTER = "roster"                                                 # optional extra fighters, a folder beside the game
 
 
 def player(target):
@@ -152,10 +152,10 @@ def picture_options(scale, widescreen):
 
 
 def roster_options(directory, *, textures=True):
-    """The player's options for the fighters from Jedi Knight that have been built for the game in `directory`."""
+    """The player's options for the extra fighters that have been built for the game in `directory`."""
     roster = directory.parent / ROSTER
     if not (roster / "roster.tsv").is_file():
-        raise ValueError("The fighters from Jedi Knight are not built yet. Choose Fighters in the launcher.")
+        raise ValueError("The extra fighters are not built yet. Choose Fighters in the launcher.")
     options = ["--option", f"roster=../{ROSTER}"]
     if textures and (roster / "textures").is_dir():
         options += ["--texture-pack", f"../{ROSTER}/textures"]
@@ -376,15 +376,15 @@ def add_classic(directory, manifest, ready):
 
 
 def install_roster(args, folder):
-    """Make fighters and arenas from the player's own Jedi Knight games, for the game that is installed."""
+    """Make fighters and arenas from the player's own PC games, for the game that is installed."""
     games = {key: roster_setup.game_folder(path, key) for key in roster_setup.GAMES if (path := getattr(args, key))}
     games = games or roster_setup.find_games()
     if not games:
-        raise ValueError("Choose the folder of Jedi Knight: Dark Forces II, of Mysteries of the Sith, or both.")
+        raise ValueError("Choose Jedi Knight, Mysteries of the Sith or Shadows of the Empire for PC.")
     current, old = folder / ROSTER, folder / f"previous-{ROSTER}"
     if old.exists():                                              # the last time was interrupted
         retire(old, ROSTER) if current.exists() else move(old, current)
-    check_space(folder, roster_setup.SPACE, "The fighters need")
+    check_space(folder, roster_setup.space(games), "The fighters need")
     with tempfile.TemporaryDirectory(prefix="setup-", dir=folder) as staging:
         new = Path(staging) / ROSTER
         roster_setup.build(folder / "game" / DISC, new, games, say)
@@ -406,11 +406,13 @@ def parse_args(argv):
     parser.add_argument("--kb-layout", choices=("classic", "wasd"), default="classic")
     parser.add_argument("--stick-dpad", action=argparse.BooleanOptionalAction, default=True)
     picture.add_options(parser)
-    group = parser.add_argument_group("fighters from Jedi Knight")
+    group = parser.add_argument_group("optional fighters and arenas")
     group.add_argument("--roster", action="store_true", help="play with them")
-    group.add_argument("--build-roster", action="store_true", help="make them from your own Jedi Knight games and exit")
+    group.add_argument("--build-roster", action="store_true", help="build from your own PC games and exit")
     for key, game in roster_setup.GAMES.items():
-        group.add_argument("--" + key, type=Path, metavar="FOLDER", help=f"where {game.name} is installed (default: look for it)")
+        help_text = ("Shadows of the Empire PC folder, SDATA, CD drive or CUE, ISO, BIN or IMG file" if key == "sote"
+                     else f"where {game.name} is installed (default: look for it)")
+        group.add_argument("--" + key, type=Path, metavar="PATH" if key == "sote" else "FOLDER", help=help_text)
     group.add_argument("--roster-state", action="store_true", help="for the launchers: where the games are, and what is built")
     online = parser.add_mutually_exclusive_group()
     online.add_argument("--host")
@@ -429,9 +431,9 @@ def parse_args(argv):
     if args.input_delay is not None and not (args.host or args.relay_host):
         parser.error("--input-delay requires --host or --relay-host.")
     if args.roster and (args.host or args.join or args.relay):
-        parser.error("Online matches are played without the fighters from Jedi Knight.")
-    if (args.jkdf2 or args.mots) and not args.build_roster:
-        parser.error("--jkdf2 and --mots require --build-roster.")
+        parser.error("Online matches use the original roster.")
+    if any(getattr(args, key) for key in roster_setup.GAMES) and not args.build_roster:
+        parser.error("--jkdf2, --mots and --sote require --build-roster.")
     return args
 
 

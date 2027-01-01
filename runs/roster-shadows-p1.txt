@@ -1,0 +1,12 @@
+# Local Versus, controller 1. From the retail page, go up one page and choose the assassin droid.
+# Use with roster-shadows-p2.txt, a complete Shadows group and no roster_fight override.
+200 START 10
+350 START 10
+500 START 10
+650 START 10
+730 DOWN 8
+770 CROSS 8
+950 UP 6
+1050 CROSS 6
+1190 CROSS 8
+1320 CROSS 8

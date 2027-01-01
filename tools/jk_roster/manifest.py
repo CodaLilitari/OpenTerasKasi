@@ -1,4 +1,4 @@
-"""The roster: 34 fighters from Jedi Knight: Dark Forces II and Mysteries of the Sith.
+"""The roster combines 34 Jedi Knight and Mysteries of the Sith fighters with 15 from Shadows of the Empire.
 
 The multiplayer characters of both games, without those that Star Wars: Masters of Teras Kasi has itself (Luke
 Skywalker, Darth Vader, Mara Jade / Dark Mara, Boba Fett / Jodo Kast, Stormtrooper, Tusken Raider / Hoar) and
@@ -9,7 +9,7 @@ All seven Dark Jedi have the bodies of the campaign. The player skins of Jerec, 
 robes, and Sariss has a ponytail there in place of her bun.
 
 Zero copyrighted game bytes live here — only identifiers, moveset/color metadata,
-and relative member paths inside the user's own local JKDF2 / MotS archives.
+and relative member paths inside the user's own PC games.
 """
 from __future__ import annotations
 
@@ -1014,6 +1014,7 @@ def select_roster(
     - MotS only         -> 30 fighters: JKMRES.GOO has the skins of JKDF2's multiplayer, but not the four bosses
                            who only fight in its campaign
     - JKDF2 only        -> 23 JKDF2 fighters
+    - Shadows adds its 15 to any of those groups and works on its own.
     """
     if has_mots:
         available = [spec if has_jkdf2 or not spec.own_body else

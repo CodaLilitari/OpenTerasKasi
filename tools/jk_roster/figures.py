@@ -7,6 +7,7 @@ animation is how far each part is turned from it.
 """
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, replace
 from functools import cached_property
 import math
@@ -14,8 +15,8 @@ import math
 import numpy as np
 
 from .anim import Pose, _apply, _mul, _transpose
-from .shadows import Animation, Joint, Level, Shadows, world
-from .sith import (JK_NODE_TO_TK_BONE, JKU_TO_METERS, Mat3, Vec3, _PLAYER_NODES, _arm_tpose_matrix, _build_part_from_raw,
+from .shadows import Animation, Joint, Mesh, Shadows, world
+from .sith import (CLOTH_JOINT, CLOTH_PARENTS, JK_NODE_TO_TK_BONE, JKU_TO_METERS, Mat3, Vec3, _PLAYER_NODES, _arm_tpose_matrix, _build_part_from_raw,
                    _mat3_identity, _Raw3doFace, _Raw3doMesh, _Raw3doModel, _Raw3doNode, jk_to_tk)
 from .types import MatTexture
 
@@ -39,8 +40,13 @@ class Figure:
     parts: str                      # what each moving part is, depth first; `+x` goes with part x, `-` is nothing
     stand: str = ""                 # the animation in which he stands
     height: float = 1.83            # metres
+    crown: tuple[int, ...] = ()     # when gear stands above the head, measure to these head materials
     gun: tuple[int, ...] = ()       # the textures of what he holds in his right hand
     without: tuple[int, ...] = ()   # textures of what to leave out
+    # Override material flags on machinery. The exposed caps of the
+    # Suprosa loader need their backs, but its central mast also uses the
+    # plate texture. Drawing inner machinery can cover the outer panels.
+    two_sided: tuple[tuple[int, int], ...] | None = None  # (part in the PC hierarchy, texture)
     front: int = -1                 # which way along y he looks
     tint: tuple[float, float, float] = (1.0, 1.0, 1.0)
     lean: tuple[tuple[str, float, float, float], ...] = ()      # parts that rest turned about x, y and z, in degrees
@@ -53,34 +59,61 @@ def _parts(text: str) -> str:
 
 _LIMBS_R, _LIMBS_L = "rshouldr rforearm rhand", "lshouldr lforearm lhand"
 _LEG_R, _LEG_L = "rthigh rcalf rfoot", "lthigh lcalf lfoot"
-_SOLDIER = _parts(f"- - - hip +torso torso {_LIMBS_R} {_LIMBS_L} head {_LEG_R} {_LEG_L}")
+_SOLDIER = _parts(f"- - - hip waist torso {_LIMBS_R} {_LIMBS_L} head {_LEG_R} {_LEG_L}")
 _WAMPA = _parts(f"- - - hip torso {_LIMBS_R} {_LIMBS_L} head rthigh rcalf lthigh lcalf")
 _STANDS = dict(stand="trSt")
 
 FIGURES: dict[str, Figure] = {
     "dash": Figure((8, 4, 10), frozenset((101, 102, 116, 214, 1167)), gun=(102,), stand="shoo", parts=_parts(
-        f"- - - hip {_LEG_L} {_LEG_R} +torso torso {_LIMBS_R} {_LIMBS_L} neck head -")),
-    "snowtrooper": Figure((4, 5), frozenset((999, 1000, 1010)), _SOLDIER + " +k_hip", gun=(1059,), **_STANDS),
+        f"- - - hip {_LEG_L} {_LEG_R} waist torso {_LIMBS_R} {_LIMBS_L} neck head -")),
+    "snowtrooper": Figure((4, 5), frozenset((999, 1000, 1010)), _SOLDIER + " k_skirt", gun=(1059,), **_STANDS),
     "stormtrooper": Figure((14, 15), frozenset((1052, 1053, 1064)), _SOLDIER, gun=(1059,), **_STANDS),
     "guard": Figure((25, 26, 27), frozenset((865, 866, 867)), _SOLDIER, gun=(1059,), **_STANDS),
     "commando": Figure((14, 22), frozenset((153, 154, 158)), _SOLDIER, gun=(1059,), **_STANDS),
-    "boba": Figure((15, 14), frozenset((45, 46, 47)), stand="BSTD", gun=(1059,), parts=_parts(
-        f"- - - hip +torso torso {_LIMBS_R} {_LIMBS_L} neck head +torso {_LEG_R} {_LEG_L}")),
-    "train_guard": Figure((8,), frozenset((1125, 1126, 1127)), stand="tgSt", height=1.86, parts=_parts(
-        f"- - - hip +torso torso head {_LIMBS_R} {_LIMBS_L} {_LEG_R} {_LEG_L}")),
+    "boba": Figure((15, 14), frozenset((45, 46, 47)), crown=(59, 60), stand="BSTD", gun=(1059,), parts=_parts(
+        f"- - - hip waist torso {_LIMBS_R} {_LIMBS_L} neck head cape {_LEG_R} {_LEG_L}")),
+    "train_guard": Figure((8,), frozenset((1125, 1126, 1127)), stand="tgSt", height=1.86, without=(1128, 1141), parts=_parts(
+        f"- - - hip waist torso head {_LIMBS_R} {_LIMBS_L} {_LEG_R} {_LEG_L}")),
     "ig88": Figure((10,), frozenset((603, 604, 607)), stand="ISTD", height=1.98, front=1, gun=(79, 809, 902, 903, 1059), parts=_parts(
-        f"- - - hip +torso torso neck head rshouldr rforearm +rforearm rhand lshouldr lforearm {_LEG_R} {_LEG_L}")),
+        f"- - - hip waist torso neck head rshouldr rforearm rhand +rhand lshouldr lforearm {_LEG_R} {_LEG_L}")),
     "wampa": Figure((4, 5), frozenset((1055, 1177, 1178, 1179)), _WAMPA, stand="waSt", height=3.0),
-    "brown_wampa": Figure((14,), frozenset((1055, 1177, 1178, 1179)), _WAMPA, stand="waSt", height=3.0, tint=(1.0, 0.74, 0.61)),
-    "gladiator": Figure((27,), frozenset((628, 852, 1173)), stand="GWLK", height=2.6, front=1, parts=_parts(
+    "brown_wampa": Figure((14,), frozenset((1055, 1177, 1178, 1179)), _WAMPA, stand="waSt", height=3.0, tint=(0.73, 0.48, 0.35)),
+    "gladiator": Figure((27,), frozenset((628, 852, 1173)), stand="GDUP", height=2.6, front=1, parts=_parts(
         f"- - - hip {_LEG_L} {_LEG_R} torso rshouldr rforearm lshouldr lforearm neck head")),
-    "loader": Figure((22,), frozenset((142, 637, 647)), height=2.2, parts=_parts(
-        "- - hip +hip +torso torso rshouldr rforearm +rhand +rhand rhand lshouldr lforearm +lhand +lhand lhand head +head")),
-    "assassin": Figure((26, 8, 27), frozenset((0, 1, 2)), stand="a2St", height=2.05, front=1, parts=_parts(
-        f"- - hip {_LEG_R} +torso torso rshouldr rforearm lshouldr lforearm neck head {_LEG_L}")),
+    # The boots share the bike's axes. Aligning their long axis with the
+    # calf still leaves both heels high. Level each DATA17 sole from its
+    # four outer corners, then turn the line between heel and toe forward.
+    "rider": Figure((17,), frozenset(range(89, 97)), "- -", height=1.84, front=1,
+                    lean=(("k_rfoot", 36.28, -1.96, 12.68), ("k_lfoot", 35.84, 3.02, -11.81))),
+    "loader": Figure((22,), frozenset((142, 637, 647)), height=2.65, stand="load_idle",
+                     two_sided=((6, 32), (11, 32), (10, 647), (15, 647)), parts=_parts(
+        "- - hip +hip +hip torso rshouldr rforearm +rhand +rhand rhand lshouldr lforearm +lhand +lhand lhand head +head")),
+    "assassin": Figure((26, 8, 27), frozenset((0, 1, 2)), stand="a2St", height=2.05, front=1,
+                       parts=_parts(
+        f"- - hip {_LEG_R} waist torso rshouldr rforearm lshouldr lforearm neck head {_LEG_L}")),
     "palace_droid": Figure((27, 26), frozenset((143,)), stand="a1St", height=1.95, parts=_parts(
         f"- - - hip torso rshouldr rforearm lshouldr lforearm neck head {_LEG_R} {_LEG_L}")),
 }
+
+
+def _expose_rims(part: _Raw3doMesh) -> None:
+    """Keep open cuffs and pouches visible when a fighting pose exposes their insides.
+
+    Count edges across the whole moving part, before splitting it into texture
+    batches. Different materials can use separate indices for the same corner.
+    Both halves of a quad need the flag even if only one has an open edge.
+    """
+    edges: Counter[tuple[Vec3, Vec3]] = Counter()
+    for face in part.faces:
+        points = [part.verts[i] for i in face.vert_idxs]
+        if len(set(points)) < 3:
+            continue
+        for a, b in zip(points, points[1:] + points[:1]):
+            edges[min(a, b), max(a, b)] += 1
+    rim = {v for pair, count in edges.items() if count == 1 for v in pair}
+    for face in part.faces:
+        if any(part.verts[i] in rim for i in face.vert_idxs):
+            face.face_type |= 1
 
 
 def _onto(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -125,11 +158,19 @@ class Loaded:
                 break
         else:
             raise KeyError(f"Shadows of the Empire has no {name}")
-        self.level: Level = level
         self.joints: list[Joint] = level.joints(root)
         self.animations: dict[str, Animation] = level.animations(root)
+        self.meshes: dict[int, Mesh] = {k: level.mesh(k) for joint in self.joints for k in joint.meshes
+                                        if level.texture_of(k) is not None}
+        if name == "rider":
+            from .rider import dismount
+            names, self.joints, self.meshes = dismount(list(self.meshes.values()))
+        elif name == "loader":
+            from .loader import rig
+            self.animations.update(rig(names, self.joints))
         self.names = names
         self.driver = {part: i for i, part in enumerate(names) if part.startswith("k_")}
+        self.cloth = next((part for part in CLOTH_PARENTS if part in self.driver), None)
         self.to_jk = np.diag([float(self.figure.front), float(self.figure.front), 1.0])     # from his own axes to Jedi Knight's
         self._lay_down()
 
@@ -141,12 +182,12 @@ class Loaded:
         return (1.0, np.zeros(3)) if i < FIRST else (size, joint.matrix[3])
 
     def _vertices(self, i: int) -> np.ndarray:
-        found = [self.level.mesh(at).places for at in self.joints[i].meshes if self._is(at, i) == "body"]
+        found = [self.meshes[at].places for at in self.joints[i].meshes if self._is(at, i) == "body"]
         return np.vstack(found) if found else np.zeros((0, 3))
 
     def _is(self, mesh: int, i: int) -> str:
         """Whether a mesh is of his body, the gun in his right hand, or nothing that is wanted."""
-        texture = self.level.texture_of(mesh)
+        texture = self.meshes[mesh].texture if mesh in self.meshes else None
         if texture is None or texture in self.figure.without:
             return ""
         return "gun" if texture in self.figure.gun and self.names[i].endswith("k_rhand") else "body"
@@ -208,12 +249,18 @@ class Loaded:
             if len(own):
                 heights = (own * size[i] @ turn.get(self.owner[i], self.to_jk) + places[i])[:, 2]
                 feet, top = min(feet, float(heights.min())), max(top, float(heights.max()))
+        if self.figure.crown:
+            # DATA15: the jetpack rocket (69) and rangefinder (1059) sit above the helmet.
+            head = self.driver["k_head"]
+            vertex = np.vstack([self.meshes[mesh].places for mesh in self.joints[head].meshes
+                                if mesh in self.meshes and self.meshes[mesh].texture in self.figure.crown])
+            top = float((vertex * size[head] @ turn["k_head"] + places[head])[:, 2].max())
         self.scale = self.figure.height / (top - feet) / JKU_TO_METERS       # his units in Jedi Knight's
 
     # -- the model -------------------------------------------------------------------------------------
     @cached_property
     def materials(self) -> dict[str, MatTexture]:
-        used = {self.level.texture_of(at) for joint in self.joints for at in joint.meshes}
+        used = {mesh.texture for mesh in self.meshes.values()}
         return {_name(number): self._painted(number) for number in sorted(n for n in used if n is not None)}
 
     def _laid(self, number: int, texture: MatTexture) -> tuple[tuple[int, int], tuple[int, int]]:
@@ -223,8 +270,8 @@ class Loaded:
         console's memory does not repeat. The picture is as good from any column on.
         """
         if number not in self._first:
-            corners = [mesh.uvs[np.array(mesh.triangles)] for joint in self.joints for at in joint.meshes
-                       if self.level.texture_of(at) == number and (mesh := self.level.mesh(at)).triangles]
+            corners = [mesh.uvs[np.array(mesh.triangles)] for mesh in self.meshes.values()
+                       if mesh.texture == number and mesh.triangles]
             uv = np.concatenate(corners) * (texture.width, texture.height)
             begin, repeat = [0, 0], [1, 1]
             for axis, size in enumerate((texture.width, texture.height)):
@@ -252,14 +299,21 @@ class Loaded:
             for at in self.joints[i].meshes:
                 if self._is(at, i) != what:
                     continue
-                mesh = self.level.mesh(at)
+                mesh = self.meshes[at]
                 texture, first = self.materials[_name(mesh.texture)], len(out.verts)
-                there = (mesh.places * self.size[i] @ turn + self.places[i] - origin) * self.scale
+                # Attachment points are expressed in the axis of the bone they
+                # follow. A folded arm may put two siblings on different bones.
+                driver = self.driver.get(self.owner[i], i)
+                local = mesh.places * self.size[i] + (self.places_at_zero[i] - self.places_at_zero[driver])
+                there = (local @ turn + self.places[driver] - origin) * self.scale
                 out.verts += [tuple(map(float, v)) for v in there]  # type: ignore[misc]
                 begin, repeat = self._first[mesh.texture]
                 whole = np.array([texture.width, texture.height], float)
                 once = whole / repeat
                 pixels = mesh.uvs * once - begin
+                panels = self.figure.two_sided
+                both = mesh.double_sided if panels is None else (i, mesh.texture) in panels
+                face_type = int(what == "body" and both)
                 for corners in mesh.triangles:
                     uv = pixels[list(corners)]
                     uv = uv - np.floor((uv.min(0) + _EDGE) / once) * once
@@ -267,8 +321,10 @@ class Loaded:
                         uv = np.clip(uv, 0.0, whole)
                     at_uv = len(out.uvs)
                     out.uvs += [(float(u), float(v) - texture.height) for u, v in uv]
-                    out.faces.append(_Raw3doFace(numbers[_name(mesh.texture)], 0, 4, 0, 0, [first + k for k in corners],
+                    out.faces.append(_Raw3doFace(numbers[_name(mesh.texture)], face_type, 4, 0, 0, [first + k for k in corners],
                                                  [at_uv, at_uv + 1, at_uv + 2]))
+        if what == "body" and self.figure.two_sided is None:
+            _expose_rims(out)
         return out
 
     def _place(self, part: str) -> np.ndarray:
@@ -297,11 +353,20 @@ class Loaded:
         numbers = {name: i for i, name in enumerate(self.materials)}
         middle = self._place("k_hip")
         meshes, nodes, places = [], [], {name: self._place(name) - middle for name in _INDEX}
-        for i, (name, parent, _) in enumerate(_PLAYER_NODES):
+        skeleton = list(_PLAYER_NODES)
+        if self.cloth:
+            skeleton.append((self.cloth, CLOTH_PARENTS[self.cloth], (0., 0., 0.)))
+            places[self.cloth] = self._place(self.cloth) - middle
+        if "k_waist" in self.driver:
+            # The otherwise empty parent of the chest can carry the lower
+            # spine. Teräs Käsi already has a matching joint, 0x1007.
+            skeleton[1] = ("k_waist", 2, (0., 0., 0.))
+            places["k_waist"] = self._place("k_waist") - middle
+        for i, (name, parent, _) in enumerate(skeleton):
             here = places.get(name, np.zeros(3))
-            above = places.get(_PLAYER_NODES[parent][0], np.zeros(3)) if parent >= 0 else np.zeros(3)
+            above = places.get(skeleton[parent][0], np.zeros(3)) if parent >= 0 else np.zeros(3)
             mesh = _Raw3doMesh(i, name, [], [], [])
-            if name in _INDEX:
+            if name in places:
                 mine = [k for k, owner in enumerate(self.owner) if owner == name]
                 mesh = self._mesh(name, mine, self.rest.get(name, self.to_jk), here + middle, numbers, "body")
             meshes.append(mesh)
@@ -394,9 +459,13 @@ class FigureKey:
                     above = "k_torso"
             turned[part] = turned[above]
         out = {JK_NODE_TO_TK_BONE[index] & 0xFFF: _mul(turned[part], _transpose(_arm_tpose_matrix(index))) for part, index in _INDEX.items()}
-        out[7] = out[0]
+        out[7] = turned.get("k_waist", out[0])
         moved = (hips - loaded.standing) @ loaded.to_jk @ TO_TK * loaded.scale * JKU_TO_METERS
-        return Pose(out, tuple(float(c) for c in moved), _apply(turned["k_rhand"], (0.0, -1.0, 0.0)))  # type: ignore[arg-type]
+        pose = Pose(out, tuple(float(c) for c in moved), _apply(turned["k_rhand"], (0.0, -1.0, 0.0)))  # type: ignore[arg-type]
+        if loaded.cloth:
+            parent = _PLAYER_NODES[CLOTH_PARENTS[loaded.cloth]][0]
+            pose.local[CLOTH_JOINT] = _mul(_transpose(turned[parent]), turned[loaded.cloth])
+        return pose
 
 
 def _name(number: int) -> str:

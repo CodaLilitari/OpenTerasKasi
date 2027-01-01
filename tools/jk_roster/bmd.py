@@ -40,11 +40,11 @@ from .types import (
     TriFace,
 )
 from .sabers import SaberMesh
-from .sith import JKU_TO_METERS
+from .sith import CLOTH_JOINT, CLOTH_PARENTS, JK_NODE_TO_TK_BONE, JKU_TO_METERS
 from .weapons import HOLDS, WeaponMesh, gun_axes, hang_mesh, held, stowed_place, turned
 
 # Canonical 17-bone body hierarchy (parent -> ordered children).
-# 0x1007 WAIST is an empty passthrough pivot between PELVIS and CHEST.
+# 0x1007 WAIST can carry the lower spine. It is empty on Jedi Knight's players.
 BODY_TREE_CHILDREN: dict[int, tuple[int, ...]] = {
     0x1000: (0x1001, 0x1004, 0x1007),
     0x1001: (0x1002,),
@@ -1031,6 +1031,8 @@ def _split_part_into_mesh_chunks(
     norms: list[tuple[float, float, float]],
     tris: list[TriFace],
     placements: dict[str, AtlasPlacement],
+    *,
+    preserve_winding: bool = False,
 ) -> list[tuple[int, int, list[tuple[int, int, int]], list[int], list[ParsedPolyGroup]]]:
     """Group faces by MAT and split into <=66-vert chunks ready for BMD nodes.
 
@@ -1093,8 +1095,10 @@ def _split_part_into_mesh_chunks(
                 uv1 = _uv_to_px(tri.uvs[1][0], tri.uvs[1][1], pl)
                 uv2 = _uv_to_px(tri.uvs[2][0], tri.uvs[2][1], pl)
 
-                # Retail verified rule: single-sided 0x0B00 triangles have (v1-v0)x(v2-v0) . n >= 0
-                if not tri.double_sided:
+                # TK normally expects the cross product to follow the lighting
+                # normals. On the PC loader, opposing faces share those normals.
+                # Flipping one to match makes both disappear from the same side.
+                if not tri.double_sided and not preserve_winding:
                     a, b, c = c_verts[i0], c_verts[i1], c_verts[i2]
                     ab = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
                     ac = (c[0] - a[0], c[1] - a[1], c[2] - a[2])
@@ -1108,9 +1112,8 @@ def _split_part_into_mesh_chunks(
                     if dot < 0.0:
                         i1, i2 = i2, i1
                         uv1, uv2 = uv2, uv1
-                    single_corners.extend([(i0, uv0[0], uv0[1]), (i1, uv1[0], uv1[1]), (i2, uv2[0], uv2[1])])
-                else:
-                    double_corners.extend([(i0, uv0[0], uv0[1]), (i1, uv1[0], uv1[1]), (i2, uv2[0], uv2[1])])
+                corners = double_corners if tri.double_sided else single_corners
+                corners.extend([(i0, *uv0), (i1, *uv1), (i2, *uv2)])
 
             # Pad vertex count to a multiple of 3 (required by GTE RTPT triplet loader)
             while len(c_verts) % 3 != 0:
@@ -1336,7 +1339,7 @@ def validate_bmd(data: bytes, is_shadow: bool = False) -> dict[str, int]:
 def own_rig(model: LoadedJkModel, rig: TemplateRig, units: float) -> TemplateRig:
     """The template's rig with the proportions of this body: Gorc's shoulders, Pic's legs."""
     def world(bone_id: int) -> tuple[int, int, int]:
-        x, y, z = model.parts[0x1008 if bone_id == 0x1007 else bone_id].jk_joint_world_m
+        x, y, z = model.parts[0x1008 if bone_id == 0x1007 and bone_id not in model.parts else bone_id].jk_joint_world_m
         hip = model.parts[0x1000].jk_joint_world_m
         return (round((x - hip[0]) * units), round(y * units), round((z - hip[2]) * units))
 
@@ -1447,19 +1450,22 @@ def _jk_weapon_nodes(
     template: str,
     units: float,
     placements: dict[str, AtlasPlacement],
+    *,
+    preserve_winding: bool,
 ) -> tuple[dict[int, list[ParsedBmdNode]], dict[int, tuple[tuple[float, float, float], ...]]]:
     """The gun in the palm and the one that is put away: bone -> nodes, and node id -> how its box lies."""
     held_axes = gun_axes(*HOLDS[template])
     verts, normals = turned(weapon, held_axes, units)
-    held_node = held(weapon, template, units,
-                     _split_part_into_mesh_chunks(0x1011, verts, normals, weapon.part.tris, placements))
+    chunks = _split_part_into_mesh_chunks(0x1011, verts, normals, weapon.part.tris, placements, preserve_winding=preserve_winding)
+    held_node = held(weapon, template, units, chunks)
     away = weapon.stowed or weapon
     bone, place, axes = stowed_place(away, hold, units)
     verts, normals = turned(away, axes, units)
     # A side has 32 joints at most, and a part with 0x2000 in its number counts as one. So the gun's further parts
     # go by a joint of their own, 0x101F, which src/roster_moves.c lets come and go with the gun.
     stowed = ParsedBmdNode(0x3000, place, 0, 0, 0, 0, [], [], [], [ParsedBmdNode(0x101F, (0, 0, 0), 0, 0, 0, 0, [], [], [], [])])
-    hang_mesh(stowed, _split_part_into_mesh_chunks(0x3000, verts, normals, away.part.tris, placements), 0x001F)
+    chunks = _split_part_into_mesh_chunks(0x3000, verts, normals, away.part.tris, placements, preserve_winding=preserve_winding)
+    hang_mesh(stowed, chunks, 0x001F)
     return {0x100D: [held_node], bone: [stowed]}, {0x1011: held_axes, 0x3000: axes}
 
 
@@ -1477,8 +1483,12 @@ def build_fighter_bmds(
     """
     # Collect all actually referenced material names across all parts
     used_mats_set: set[str] = set()
+    body = BODY_BONE_IDS
+    cloth = 0x1000 | CLOTH_JOINT
+    if cloth in model.parts:
+        body = body | {cloth}
     for bone_id, part in model.parts.items():
-        if bone_id in BODY_BONE_IDS:
+        if bone_id in body:
             for tri in part.tris:
                 used_mats_set.add(tri.mat_name)
     used_mats = sorted(used_mats_set)
@@ -1520,18 +1530,45 @@ def build_fighter_bmds(
     fitted_chunks: dict[int, list[tuple[int, int, list[tuple[int, int, int]], list[int], list[ParsedPolyGroup]]]] = {}
     used_body_cluts_set: set[int] = set()
 
-    for bone_id in sorted(BODY_BONE_IDS):
-        if bone_id == 0x1007:  # WAIST is always empty passthrough
-            continue
+    from_pc = spec.source_game == "sote"
+    moving_parts: dict[int, ParsedBmdNode] = {}
+    for bone_id in sorted(body):
         part = model.parts.get(bone_id)
         if part is None or not part.verts or not part.tris:
             continue
-        if bone_id in _TRUNK_BONES:
+        if from_pc and spec.own_body:
+            # These joints already carry the part's exact transform. Fitting a
+            # second time can distort boots, armour plates and rigid hardware.
+            v_i16 = [tuple(round(c * base_scale) for c in v) for v in part.verts]
+            n_f = list(part.normals)
+        elif bone_id in _TRUNK_BONES:
             v_i16, n_f = _fit_trunk_verts(bone_id, part, model, rig, base_scale, skeleton)
         else:
             v_i16, n_f = _retarget_part_verts(bone_id, part, rig, base_scale)
         fitted_verts[bone_id] = v_i16
-        chunks = _split_part_into_mesh_chunks(bone_id, v_i16, n_f, part.tris, placements)
+        tris = part.tris
+        if bone_id == cloth:
+            parent = JK_NODE_TO_TK_BONE[CLOTH_PARENTS[part.jk_node_name]]
+            origin = model.parts[parent].jk_joint_world_m
+            offset = tuple(round((x - y) * base_scale) for x, y in zip(part.jk_joint_world_m, origin))
+            (tp, cl, cv, cn, cg), = _split_part_into_mesh_chunks(bone_id, v_i16, n_f, tris, placements,
+                                                                  preserve_winding=from_pc)
+            moving_parts[parent] = ParsedBmdNode(bone_id, offset, 0, tp, 0, cl, cv, cn, cg, [])
+            used_body_cluts_set.add(cl)
+            continue
+        if spec.id == "loader_droid" and bone_id in (0x100C, 0x100F):
+            # Only the inner sleeve on this bone uses 644. It needs its own
+            # joint: a static chunk is appended to the housing's draw matrix.
+            from .loader import SLEEVES
+            tube = [t for t in tris if t.mat_name == "sote0644"]
+            tris = [t for t in tris if t.mat_name != "sote0644"]
+            (tp, cl, cv, cn, cg), = _split_part_into_mesh_chunks(bone_id, v_i16, n_f, tube, placements,
+                                                                  preserve_winding=from_pc)
+            moving_parts[bone_id] = ParsedBmdNode(id=0x1000 | SLEEVES[bone_id & 0xFFF],
+                                                  pos=(0, 0, 0), pad=0, tpage=tp, abr=0, clut=cl,
+                                                  verts=cv, normals=cn, groups=cg, children=[])
+            used_body_cluts_set.add(cl)
+        chunks = _split_part_into_mesh_chunks(bone_id, v_i16, n_f, tris, placements, preserve_winding=from_pc)
         fitted_chunks[bone_id] = chunks
         for tp, cl, _, _, _ in chunks:
             if tp == 0:
@@ -1544,7 +1581,8 @@ def build_fighter_bmds(
     if weapon is not None or saber_nodes:
         nodes = saber_nodes
         if weapon is not None:
-            nodes, weapon_axes = _jk_weapon_nodes(weapon, hold, spec.template, base_scale, weapon_placements)
+            nodes, weapon_axes = _jk_weapon_nodes(weapon, hold, spec.template, base_scale, weapon_placements,
+                                                  preserve_winding=from_pc)
         attachments = {}
         for bone_id, atts in rig.attachments.items():
             kept = [_strip_node_mesh(att) if att.id not in COSMETIC_STUB_IDS else att
@@ -1570,6 +1608,8 @@ def build_fighter_bmds(
         # Body skeleton children first (matches retail ordering)
         for child_bone in BODY_TREE_CHILDREN[bone_id]:
             children.append(build_main_node(child_bone))
+        if bone_id in moving_parts:
+            children.append(moving_parts[bone_id])
 
         # Transplanted weapon & VFX attachment subtrees for this bone
         for att in attachments.get(bone_id, ()):
@@ -1635,6 +1675,8 @@ def build_fighter_bmds(
         pts = fitted_verts.get(bone_id, [])
         sv, sn, sg = _build_shadow_box_mesh(pts)
         children = [build_shadow_node(cb) for cb in BODY_TREE_CHILDREN[bone_id]]
+        if bone_id in moving_parts:
+            children.append(build_shadow_att(moving_parts[bone_id]))
         for att in attachments.get(bone_id, ()):
             children.append(build_shadow_att(att))
         return ParsedBmdNode(

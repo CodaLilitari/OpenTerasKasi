@@ -1,0 +1,26 @@
+# Practice from normal character select. Requires the full Shadows group at the end.
+# No forced IDs, cheats or meter. Works with Shadows alone and after JKDF2 / MotS.
+200 START 10
+350 START 10
+500 START 10
+650 START 10
+730 DOWN 6
+750 DOWN 6
+770 DOWN 6
+790 DOWN 6
+810 CROSS 8
+# Up twice from retail reaches SOTE 1/2. Choose Dash and Boba.
+985 UP 6
+1020 UP 6
+1090 CROSS 8
+1170 LEFT 6
+1190 LEFT 6
+1210 LEFT 6
+1300 CROSS 8
+1420 CROSS 8
+1520 CROSS 8
+# Draw and fire twice.
+2056 R2 8
+2156 DOWN 4
+2160 DOWN+RIGHT 4
+2164 RIGHT+TRIANGLE 4

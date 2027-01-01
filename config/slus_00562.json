@@ -110,6 +110,7 @@
     "0x8001fdd0": "motk_panorama",
     "0x80020738": "motk_trail",
     "0x80022370": "motk_roster_set_ambient",
+    "0x80025994": "motk_moves_model",
     "0x8002a36c": "motk_moves_fighter",
     "0x80036a1c": "motk_moves_pressed",
     "0x8003a3fc": "motk_roster_saber_trail",

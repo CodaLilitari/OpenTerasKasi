@@ -1,8 +1,10 @@
-# Fighters from Jedi Knight
+# Extra fighters from your PC games
 
-If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of the Sith** (1998), OpenTerasKasi can bring their characters into the game: up to **34 fighters** on pages of their own in the character select. Each has a moveset, a weapon and sounds of his own, all made from your games. All seven Dark Jedi are there as in Jedi Knight's campaign, Boc with both his lightsabers. And they bring [six arenas](#the-arenas) along.
+In this preview **Shadows of the Empire for PC** adds [15 fighters](shadows.md), including Dash Rendar, IG-88 and the two wampas. You can build them on their own. The public **v0.7.0** launcher supports the two Jedi Knight games. It does not have the third row yet.
 
-**Neither this repository nor a release contains game data.** You build the roster on your computer, from your own *Masters of Teräs Käsi* disc and your own copy of Jedi Knight. Your games are only read. The same roster works in [Native C](port.md) and Classic. Both modes support offline fights with the extra fighters and arenas. Online matches use the original roster.
+*Jedi Knight: Dark Forces II* (1997) and *Mysteries of the Sith* (1998) supply up to **34 fighters** and [six arenas](#the-arenas). All seven Dark Jedi are there as in Jedi Knight's campaign, Boc with both his lightsabers. With all three PC games you can add **49 fighters**.
+
+You need your own US *Masters of Teräs Käsi* disc and at least one of the PC games. The importer reads them locally. Keep the generated files on your computer. The same roster works offline in [Native C](port.md) and Classic. Online matches use the original roster.
 
 | Character select, `JKDF2 1/3` | Boc against Gorc | Jerec's lightning |
 | :---: | :---: | :---: |
@@ -21,29 +23,38 @@ If you own **Star Wars Jedi Knight: Dark Forces II** (1997) or **Mysteries of th
 ## Build the roster in the launcher
 
 1. Set the game up first, on [Windows](windows-launcher.md#first-run) or [Linux](linux-launcher.md#first-run).
-2. Choose **Fighters**. The launcher looks where Steam, GOG, the old installers and OpenJKDF2 keep the two games. If a field stays empty, choose the folder with **Browse…**, drop it on the field, or paste its path.
-3. Choose **Build**. It takes a few minutes and 130 MB of space, and works offline.
-4. Go **Back** and choose **Play**. **Play with them** switches the roster off and on.
+2. Choose **Fighters**. Check the detected folders. Leave only the games you want to include in this build. Use **Folder…** to locate an installation. For Shadows, choose the folder with `SDATA`, `SDATA` itself, or **Image…** for the PC CD (`.img`, `.bin`, `.cue`, `.iso`). Keep a CUE together with its tracks.
+3. Choose **Build** or **Build again**. Allow a few minutes. Setup checks for 24 MB free for Shadows alone, 130 MB for either or both Jedi Knight games, or 150 MB for a mixed pack.
+4. Leave **Play with them** checked and go **Back** to **Play**. On character select press **Up** twice from the original page for `SOTE 1/2`. **Down** advances one page.
 
-[![The Fighters page: a folder for each of the two games, a switch to play with them and a button that builds](screenshots/windows-roster.png)](screenshots/windows-roster.png)
+| Windows preview | Linux preview |
+| --- | --- |
+| [![Windows Fighters page with a third row for a Shadows folder or CD image](screenshots/windows-shadows.png)](screenshots/windows-shadows.png) | [![Linux Fighters page with all three PC games](screenshots/linux-shadows.png)](screenshots/linux-shadows.png) |
 
-| You have | Fighters | Arenas |
+| Included PC games | Extra fighters | Extra arenas |
 | --- | --- | --- |
-| both games | all 34 | all six |
-| Jedi Knight | 23 | all but the Dromund Kaas temple |
-| Mysteries of the Sith | 30. Boc, Gorc, Pic and Maw are only in Jedi Knight's campaign. Jerec, Sariss and Yun wear their plainer player skins | Dromund Kaas temple |
+| Shadows | 15 | None |
+| Jedi Knight | 23 | Five |
+| Mysteries of the Sith | 30 | Dromund Kaas temple |
+| Jedi Knight and Mysteries | 34 | All six |
+| Jedi Knight and Shadows | 38 | Five |
+| Mysteries and Shadows | 45 | Dromund Kaas temple |
+| All three | 49 | All six |
 
-**Build it again** when you get the other game, or when the page says that a new release makes better ones. The roster is in the folder `roster` beside [the installed game](windows-launcher.md#saves-and-recovery). If you have put pictures of your own there, building again moves them to a folder named `preserved-…`. To be rid of the roster, delete the folder.
+Boc, Gorc, Pic and Maw need Jedi Knight's campaign. With Mysteries alone, Jerec, Sariss and Yun wear their multiplayer skins.
 
-**On the command line,** `--build-roster` builds and `--roster` plays with it: `./OpenTerasKasi --build-roster --jkdf2 FOLDER --mots FOLDER`, then `./OpenTerasKasi --play --roster`. Without a folder it takes the games it finds.
+**Build again** to change the games included or to update an older pack. Include all the games you want to keep. A successful rebuild replaces `roster` beside [the installed game](windows-launcher.md#saves-and-recovery). If you put pictures of your own there, setup keeps the previous folder as `preserved-…`. Uncheck **Play with them** to play without the pack.
+
+You can also use the packaged launcher from a terminal. Use `OpenTerasKasi.exe` on Windows. Supply one or more of the three paths to select exactly those sources. With no paths it tries the installed games it finds.
+
+```sh
+./OpenTerasKasi --build-roster --sote "/path/to/SWSOTE.img"
+./OpenTerasKasi --play --native --roster
+```
 
 ## Build it from source
 
-You need:
-
-- the US disc of *Masters of Teräs Käsi* (`SLUS-00562`) as a CUE and BIN image,
-- Jedi Knight, Mysteries of the Sith or both, as installed,
-- Python 3.10 or newer with `numpy` and `Pillow`, and about 130 MB of free space.
+Use the US disc (`SLUS-00562`, CUE and BIN), at least one PC game, and Python 3.10 or newer with NumPy and Pillow. Here is a full import.
 
 ```sh
 python3 -m pip install numpy Pillow
@@ -51,17 +62,18 @@ python3 -B tools/import_jk_roster.py \
   --disc "/path/to/Star Wars - Masters of Teras Kasi.cue" \
   --jkdf2 "/path/to/Star Wars Jedi Knight" \
   --mots "/path/to/Jedi Knight Mysteries of the Sith" \
-  --out "../psx-work/roster-jk-mots"
+  --sote "/path/to/SWSOTE.img" \
+  --out "../psx-work/roster"
 ```
 
-Keep the disc image, the games and the roster outside this repository. Leave out `--mots` or `--jkdf2` if you only have one of the two.
+Omit any PC game you do not have. Keep the disc images, installations and output outside the checkout.
 
-**Rebuild packs made before v0.6.0.** Check for `"version": 2` in `manifest.json`. Older packs still play, but you need to rebuild to hear [the new voice selections](#sounds).
+**Roster version 3** adds Shadows. Rebuild earlier packs to include the new group or pick up revised moves and sound assignments. Check the version in `manifest.json`.
 
 | Option | What it does |
 | --- | --- |
 | `--fighter kyle_katarn,jerec,bossk` | Builds only these. The names are in the [table](#the-fighters) |
-| `--no-voices` | Leaves Jedi Knight's voices out |
+| `--no-voices` | Keep template sounds and skip imported fighter voices and effects |
 | `--no-arenas` | Leaves the arenas out |
 | `--no-texture-pack` | Leaves out `textures/`, the textures in full size and color |
 | `--dry-run` | Tries everything and writes nothing |
@@ -89,14 +101,14 @@ python3 -B tools/build_play.py --native \
 
 ### In the character select
 
-- **Up** and **Down** turn the pages: `TERAS KASI`, `JKDF2 1/3` to `3/3`, `MOTS 1/2` and `2/2`.
+- **Up** and **Down** cycle through the original page and the groups you imported. The full pack has three `JKDF2` pages, two `MOTS` pages and two `SOTE` pages.
 - **`?`** in the middle picks someone at random, on these pages one of the roster.
 - **L1** held while you choose gives the second costume. If both players take the same fighter, the second gets it. Kyle's lightsaber is then yellow, Dark Kyle's red and Trainer Kyle's green. The others keep their colors.
 - **L2** and **R2** change the arena in Versus and Practice. The new ones follow the game's nine. Without a roster this has to be unlocked first; with one it is open.
 
 ## The fighters
 
-Each starts from one of the game's nine and gets moves of his own on top. **[What each of them can do](roster-moves.md)** is on a page of its own. The importer puts the same list into your roster as `moves.txt`.
+Each starts with an original fighter's moveset. The importer adds moves and can change the weapon, proportions and stance. **[What each of them can do](roster-moves.md)** is on a page of its own. The importer puts the same list into your roster as `moves.txt`.
 
 | # | Name | For `--fighter` | From | Built on | Weapon |
 | ---: | --- | --- | --- | --- | --- |
@@ -134,19 +146,34 @@ Each starts from one of the game's nine and gets moves of his own on top. **[Wha
 | 32 | ABRON MAR | `abron_mar` | MotS | Boba Fett | E-11 blaster rifle |
 | 33 | PIRATE RAIDER | `pirate_raider_1` | MotS | Chewbacca | Rail detonator |
 | 34 | PIRATE RAIDER2 | `pirate_raider_2` | MotS | Han Solo | BlasTech DL-44 |
+| 35 | DASH RENDAR | `dash_rendar` | Shadows | Han Solo | Dash's blaster |
+| 36 | SNOWTROOPER | `snowtrooper` | Shadows | Boba Fett | Blaster rifle |
+| 37 | STORMTROOPER | `stormtrooper` | Shadows | Han Solo | Blaster rifle |
+| 38 | CORUSCANT GRD | `coruscant_guard` | Shadows | Chewbacca | Blaster rifle |
+| 39 | ARMY COMMANDO | `sote_commando` | Shadows | Boba Fett | Blaster rifle |
+| 40 | BOBA FETT | `sote_boba` | Shadows | Boba Fett | Blaster rifle |
+| 41 | TRAIN GUARD | `train_guard` | Shadows | Hoar | Fighting staff |
+| 42 | IG-88 | `ig88` | Shadows | Chewbacca | Pulse cannon |
+| 43 | ASSASSIN DROID | `assassin_droid` | Shadows | Chewbacca | Twin pulse cannons |
+| 44 | PALACE DROID | `palace_droid` | Shadows | Arden Lyn | Twin blasters |
+| 45 | WAMPA | `wampa` | Shadows | Chewbacca | Claws |
+| 46 | BROWN WAMPA | `brown_wampa` | Shadows | Chewbacca | Claws |
+| 47 | GLADIATOR | `gladiator_droid` | Shadows | Chewbacca | Twin laser cannons |
+| 48 | LOADER DROID | `loader_droid` | Shadows | Chewbacca | Hydraulic arms |
+| 49 | SWOOP RIDER | `swoop_rider` | Shadows | Arden Lyn | Bare hands |
 
-Characters that *Masters of Teräs Käsi* has itself are left out: Luke, Vader, Mara Jade, Boba Fett and Jodo Kast, the stormtrooper and the Tusken Raider. So are the team colors of Jedi Knight's multiplayer.
+The Jedi Knight group omits the original game's characters and multiplayer team colors. The Shadows group deliberately includes its own Boba Fett and stormtrooper. The two versions stay selectable on their respective pages.
 
 ### Moves
 
-- **Their animations** are Teräs Käsi's, from all nine fighters, and Jedi Knight's, turned into moves for this game. Jerec's slash and shred, Yun's flip and Boc's leap are those of the duels in Jedi Knight. The computer plays them too.
+- **Animations** combine Teräs Käsi moves with actions adapted from the PC games. See [how the Shadows rigs work](shadows.md#movement). Jerec's slash and shred, Yun's flip and Boc's leap are those of the duels in Jedi Knight. The computer plays them too.
 - **Strings.** Press the next button while the blow before it still runs.
 - **Long chains** like those of the game's own fighters are there for everyone.
 - **The Force** takes power from the bar, as the game's own powers do. Lightning, grip and deadly sight hold the opponent as long as they last.
 
 ### Weapons
 
-- **They are Jedi Knight's,** models and pictures of the shots included. Who carries what follows the campaigns' characters and the personalities of MotS's multiplayer. Bossk has the concussion rifle, the scout trooper an E-11 with a scope. Most have a second way to fire.
+- **Jedi Knight** supplies its weapon models and shot pictures. Shadows uses models from the PC game, the template staff, and a mix of imported and procedural effects. Who carries what follows the campaigns' characters and the personalities of MotS's multiplayer. Bossk has the concussion rifle, the scout trooper an E-11 with a scope. Most have a second way to fire.
 - **Damage** is on this game's scale. A pistol's shot costs about a sixteenth of a full life; Han Solo's costs a tenth. A repeater's cost less each, a charge from the rail detonator more.
 - **Lightsabers** have the colors, lengths and hilts of Jedi Knight, and lie in the hand as they do there. A blade that is only held up turns every third blaster bolt aside. **△+□** is a short wave of the Force, and everything that the roster's weapons fire flies back at the one who fired it. The guns of the game's own fighters are not touched by either.
 
@@ -154,7 +181,9 @@ Characters that *Masters of Teräs Käsi* has itself are left out: Luke, Vader, 
 
 The game mixes voices, swings, hits, shots and powers from your installed games with the normal match audio. The effects slider sets their level. Each sound rotates through its own takes, so a swing can no longer make the next grunt skip a recording. When a shot and the hit reaction both request a pain sound in the same frame, the fighter cries out once. The opponent can still react independently.
 
-**v0.6.0 uses roster version 2.** Rebuild older packs to get Jerec’s campaign breaths and growls in place of Kyle’s borrowed grunts. The importer uses short sections from `i00je04z.wav` and `i00je03z.wav` when available, with a short fade at each cut. An installation missing the campaign takes can still use the earlier alternatives. Rebuilding with `--no-voices` keeps the template fighter’s voice, even if a previous import left a `voice.bin` in the folder.
+**Jedi Knight.** Rebuild older packs to get Jerec’s campaign breaths and growls in place of Kyle’s borrowed grunts. The importer uses short sections from `i00je04z.wav` and `i00je03z.wav` when available, with a short fade at each cut. An installation missing the campaign takes can still use the earlier alternatives. Rebuilding with `--no-voices` keeps the template fighter’s voice, even if a previous import left a `voice.bin` in the folder.
+
+**Shadows.** Thirteen fighters use the same hit reactions as the Shadows mod. Rebuild your pack to hear them. The importer gets those recordings from your PC game. Dash and the rider share soldier clips. The loader plays the Suprosa impact effect, and Fett keeps his Teräs Käsi voice. [Recording sources and exceptions](shadows.md#sound).
 
 The main bank holds 16-bit PCM at the recording’s sample rate. It trims silence and adjusts peaks. A smaller compressed overlay fits the template’s audio budget and covers a missing main bank. Some fighters share recordings where their source game has no unique performance.
 

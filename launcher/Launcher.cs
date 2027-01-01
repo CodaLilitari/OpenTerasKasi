@@ -54,20 +54,20 @@ namespace DiscLauncher {
         // Life bars, names and lettering. The game's own come last.
         public static readonly string[] Displays = { "new", "aurebesh", "basic", "original" };
         public static readonly string[] DisplayNames = { "Aurebesh + readable", "Aurebesh", "Readable", "Original" };
-        // A page for the fighters that setup_game.py makes from the player's own Jedi Knight games: --roster plays with
+        // A page for the fighters that setup_game.py makes from the player's own PC games: --roster plays with
         // them, --build-roster makes them, --roster-state says where the games are. The files are in roster beside the game.
-        public static readonly string[] Sources = { "jkdf2", "mots" };
-        public static readonly string[] SourceNames = { "JEDI KNIGHT: DARK FORCES II", "MYSTERIES OF THE SITH" };
-        public static readonly string[] SourceExamples = { @"C:\Program Files (x86)\Steam\steamapps\common\Star Wars Jedi Knight",
-            @"C:\Program Files (x86)\Steam\steamapps\common\Jedi Knight Mysteries of the Sith" };
+        public static readonly string[] Sources = { "jkdf2", "mots", "sote" };
+        public static readonly string[] SourceNames = { "JEDI KNIGHT: DARK FORCES II", "MYSTERIES OF THE SITH", "SHADOWS OF THE EMPIRE" };
+        public static readonly string[] SourceExamples = { @"D:\Games\Jedi Knight",
+            @"D:\Games\Mysteries of the Sith", @"D:\Discs\Shadows of the Empire.iso" };
         public const string Addon = "roster", AddonFile = @"roster\roster.tsv", AddonButton = "&Fighters";
-        public const string AddonTitle = "Fighters from Jedi Knight", AddonUse = "Play with them";
-        public const string AddonText = "Up to 34 fighters and six arenas, made on this PC from your own copy of one game or both.";
-        public const string AddonNote = "Up and Down turn the pages in the character select. Online play leaves them out.";
-        public const string AddonUsed = "With the fighters from Jedi Knight: Up and Down turn the pages in the character select.";
-        public const string AddonOffline = "Online matches are played without the fighters from Jedi Knight.";
-        public const string AddonReady = "34 fighters and 6 arenas are ready.";
-        public const string AddonHelp = "Make fighters from your own Jedi Knight games";
+        public const string AddonTitle = "Extra fighters and arenas", AddonUse = "Play with them";
+        public const string AddonText = "Choose any of your PC games. Build up to 49 fighters and six arenas on this computer.";
+        public const string AddonNote = "Up and Down change pages at fighter select. Offline play only.";
+        public const string AddonUsed = "Extra fighters enabled. Press Up and Down at fighter select to change pages.";
+        public const string AddonOffline = "Online matches use the original roster.";
+        public const string AddonReady = "49 fighters and 6 arenas are ready.";
+        public const string AddonHelp = "Build fighters from your PC games. Shadows accepts a folder or CD image.";
         public static readonly bool Fire = false, Movies = true;      // the picture page can leave the movies out
 #endif
         public const string Home = Name + @"\us";
@@ -156,7 +156,7 @@ namespace DiscLauncher {
                 throw new ArgumentException("Choose --display " + String.Join(", ",Game.Displays) + ".");
             bool checks = o.Prepare || o.Smoke || o.Verify || o.BuildAddon;
             if (!o.BuildAddon && Array.Exists(o.Sources,delegate(string s) { return s!=null; }))
-                throw new ArgumentException("The folders of other games go with --build-" + Game.Addon + ".");
+                throw new ArgumentException("PC game paths go with --build-" + Game.Addon + ".");
             if (o.Play && checks) throw new ArgumentException("Choose play or setup checks.");
             if (o.Host != null || o.Join != null || o.Relay != null) {
                 if (checks) throw new ArgumentException("Setup checks cannot start an online match.");
@@ -312,7 +312,7 @@ namespace DiscLauncher {
                     if (Game.Displays.Length > 0) Console.WriteLine("  [--display " + String.Join("|",Game.Displays) + "]");
                     if (Game.Movies) Console.WriteLine("  --skip-movies                Start at the title and leave out the endings, except online");
                     if (Game.Sources.Length > 0) {
-                        Console.WriteLine("  --build-" + Game.Addon + " [--" + String.Join(" FOLDER] [--",Game.Sources) + " FOLDER]");
+                        Console.WriteLine("  --build-" + Game.Addon + " [--" + String.Join(" PATH] [--",Game.Sources) + " PATH]");
                         Console.WriteLine("                               " + Game.AddonHelp);
                         Console.WriteLine(("  --" + Game.Addon).PadRight(31) + Game.AddonUse);
                     }
@@ -699,6 +699,8 @@ namespace DiscLauncher {
         readonly Panel main=new Panel(), help=new Panel(), network=new Panel(), history=new Panel(), look=new Panel(), addon=new Panel();
         readonly TextBox[] folders=new TextBox[Game.Sources.Length];
         readonly MenuButton[] finders=new MenuButton[Game.Sources.Length];
+        MenuButton sourceImage;
+        const int SourceTop=70, SourcePitch=54;
 #if TERAS
         readonly UpdateCheckBox usePort=new UpdateCheckBox();
         bool withPort;
@@ -1027,18 +1029,27 @@ namespace DiscLauncher {
         // What setup makes for this game from the player's own copies of others.
         void AddonPage() {
             Caption(addon,Game.AddonTitle,38,0,772,36,25,Game.Text,true);
-            Caption(addon,Game.AddonText,39,42,772,30,15,Game.Soft);
+            Caption(addon,Game.AddonText,39,34,772,28,15,Game.Soft);
             for (int i=0;i<folders.Length;i++) {
-                int n=i, y=79+79*i;
-                Caption(addon,Game.SourceNames[i],40,y,600,22,13,Game.Accent,true);
-                folders[i]=Field(addon,Game.SourceNames[i],40,y+24,601);
-                Cue(folders[i],"The folder where it is installed");
-                finders[i]=ButtonAt(addon,"Browse…",653,y+24,155,46,delegate {
+                int n=i, y=SourceTop+SourcePitch*i;
+                bool image=Game.Sources[i]=="sote";
+                Caption(addon,Game.SourceNames[i],40,y+13,211,23,13,Game.Accent,true);
+                folders[i]=Field(addon,Game.SourceNames[i],254,y,image ? 336 : 449);
+                Cue(folders[i],image ? "PC folder or CD image" : "Game folder");
+                finders[i]=ButtonAt(addon,"Folder…",image ? 600 : 713,y,95,46,delegate {
                     using (var picker=new FolderBrowserDialog { Description="Where is it installed?  "+Game.SourceNames[n],
-                            ShowNewFolderButton=false, SelectedPath=folders[n].Text })
+                            ShowNewFolderButton=false, SelectedPath=Directory.Exists(folders[n].Text) ? folders[n].Text : "" })
                         if (picker.ShowDialog(this)==DialogResult.OK) SetFolder(n,picker.SelectedPath);
                 });
-                finders[i].AccessibleName="Browse: "+Game.SourceNames[i];
+                finders[i].AccessibleName="Browse folder: "+Game.SourceNames[i];
+                if (image) {
+                    sourceImage=ButtonAt(addon,"Image…",705,y,103,46,delegate {
+                        using (var picker=new OpenFileDialog { Title=Game.SourceNames[n]+" (PC)",
+                                Filter="CD images (*.cue, *.iso, *.bin, *.img)|*.cue;*.iso;*.bin;*.img", RestoreDirectory=true })
+                            if (picker.ShowDialog(this)==DialogResult.OK) SetFolder(n,picker.FileName);
+                    });
+                    sourceImage.AccessibleName="Browse CD image: "+Game.SourceNames[i];
+                }
             }
             useAddon.Text=Game.AddonUse; useAddon.Font=FontAt(15,false); useAddon.ForeColor=Game.Text; useAddon.Cursor=Cursors.Hand;
             Place(addon,useAddon,40,231,170,30);
@@ -1061,6 +1072,7 @@ namespace DiscLauncher {
             addonProgress.Style=ProgressBarStyle.Marquee;
             foreach (var field in folders) field.ReadOnly=active;
             foreach (var button in finders) button.Enabled=!active;
+            if (sourceImage!=null) sourceImage.Enabled=!active;
             leave.Enabled=build.Enabled=close.Enabled=!active;
             useAddon.Enabled=built && !active;
             useAddon.Checked=built && withAddon;
@@ -1099,7 +1111,7 @@ namespace DiscLauncher {
             var o=new Options { BuildAddon=true };
             for (int i=0;i<folders.Length;i++) o.Sources[i]=folders[i].Text.Trim().Trim('"');
             if (Array.TrueForAll(o.Sources,delegate(string s) { return s==""; })) {
-                SayAddon("Choose the folder of at least one game.",Game.Gold);
+                SayAddon("Choose at least one game folder or CD image.",Game.Gold);
                 return;
             }
             SetBuilding(true);
@@ -1290,7 +1302,9 @@ namespace DiscLauncher {
                     DiscMode(true);
                     disc.Text=files[0];
                 } else if (!busy && addon.Visible && files!=null && files.Length==1) {      // into the field that is nearer
-                    SetFolder(addon.PointToClient(new Point(e.X,e.Y)).Y>S(165) ? 1 : 0,files[0]);
+                    int y=addon.PointToClient(new Point(e.X,e.Y)).Y, row=0;
+                    while (row+1<folders.Length && y>=S(SourceTop+(row+1)*SourcePitch-4)) row++;
+                    SetFolder(row,files[0]);
                 }
             };
         }
